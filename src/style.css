@@ -299,8 +299,9 @@ aside {
   display: flex;
   flex-direction: column;
 }
-#full {
-  width: 100%;
+#mapFrame {
+  position: relative;
+  overflow: hidden;
   flex: 1;
   min-height: 215px;
   height: 0;
@@ -400,8 +401,8 @@ footer {
   aside {
     margin-top: 20px;
   }
-  #full {
-    min-height: 26vh;
+  #mapFrame {
+    min-height: clamp(160px, 26dvh, 320px);
   }
   #notice {
     top: 14%;
@@ -409,4 +410,195 @@ footer {
 }
 [hidden] {
   display: none !important;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#view {
+  width: 100vw;
+  height: 100dvh;
+}
+dialog {
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#location {
+  height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+#full.dragging {
+  cursor: grabbing;
+}
+#zoom {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: grid;
+  gap: 2px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+#zoom button {
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: #101a20eb;
+  font-size: 20px;
+}
+#zoom button:hover {
+  color: var(--gold);
+}
+#zoom button:disabled {
+  color: #77858a;
+  cursor: default;
+}
+#zoom svg {
+  width: 17px;
+}
+aside button {
+  padding: 0;
+  margin: 0;
+  justify-content: center;
+  touch-action: manipulation;
+}
+#destination {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 68px;
+  margin-top: 8px;
+}
+#street {
+  display: block;
+  font-size: 15px;
+  line-height: 1.23;
+  overflow-wrap: anywhere;
+}
+#hint {
+  display: block;
+  font-size: 12px;
+  color: #c0cfd2;
+  margin-top: 3px;
+}
+#actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+#actions button {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+#confirmTravel {
+  background: var(--gold);
+  color: #111b20;
+}
+#confirmTravel:hover {
+  background: #ffe785;
+}
+aside footer {
+  margin: 0;
+  justify-content: flex-end;
+}
+@media (max-width: 920px) {
+  #actions button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  #street {
+    font-size: 13px;
+  }
+  #hint {
+    font-size: 11px;
+  }
+}
+@media (max-height: 490px) and (min-width: 581px) {
+  dialog {
+    padding: 12px 18px;
+  }
+  #keys,
+  dialog p {
+    display: none;
+  }
+  dialog h2 {
+    font-size: 30px;
+  }
+  dialog button {
+    height: 32px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  #mapFrame {
+    min-height: 145px;
+  }
+  #destination {
+    min-height: 53px;
+  }
+  dialog .eyebrow {
+    margin-bottom: 6px;
+  }
+  footer {
+    font-size: 10px;
+  }
+}
+@media (max-width: 580px) {
+  dialog {
+    padding: 14px;
+  }
+  dialog h2 {
+    font-size: 29px;
+  }
+  dialog p {
+    display: none;
+  }
+  dialog[open] section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  dialog section .eyebrow {
+    display: none;
+  }
+  dialog section button {
+    margin: 0;
+  }
+  #restart {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+  #recover {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  aside {
+    margin-top: 12px;
+  }
+  #destination {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 95px;
+    gap: 6px;
+  }
+  #actions button {
+    flex: 1;
+  }
+  #mapFrame {
+    min-height: clamp(176px, calc(90dvh - 330px), 440px);
+  }
 }

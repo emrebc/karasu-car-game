@@ -76,9 +76,27 @@
       </section>
       <aside>
         <div class="eyebrow" id="location">KONUM SEÇ</div>
-        <canvas id="full"></canvas>
+        <div id="mapFrame">
+          <canvas id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
+          <div id="zoom">
+            <button id="zoomIn" aria-label="Haritayı yakınlaştır">+</button>
+            <button id="zoomOut" aria-label="Haritayı uzaklaştır">−</button>
+            <button id="fitMap" aria-label="Tüm mahalleyi göster" title="Tüm mahalleyi göster">
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="destination">
+          <div aria-live="polite">
+            <strong id="street">Haritadan bir yol seç</strong>
+            <span id="hint">Yakınlaştırabilir ve haritayı sürükleyebilirsin.</span>
+          </div>
+          <div id="actions" hidden>
+            <button id="cancelTravel">Vazgeç</button>
+            <button id="confirmTravel">Işınlan</button>
+          </div>
+        </div>
         <footer>
-          Bir yola dokunarak oradan başla.
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
             >© OpenStreetMap katkıcıları · ODbL</a
           >

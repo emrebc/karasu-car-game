@@ -1,3 +1,4 @@
+import { streets } from './navigation'
 import type { Drive } from './drive'
 import type { createWorld } from './world'
 type Point = [number, number]
@@ -10,7 +11,9 @@ export function hud(
   world: ReturnType<typeof createWorld>,
   s: Drive,
   boundary: Point[],
-  travel: (x: number, z: number) => void,
+  near: ReturnType<typeof streets>,
+  valid: (x: number, z: number) => boolean,
+  travel: (target: ReturnType<typeof near>) => void,
 ) {
   const mini = canvas('mini'),
     dial = canvas('dial'),
@@ -75,31 +78,166 @@ export function hud(
     ctx.strokeStyle = '#1a1f20'
     ctx.stroke()
   }
+  const named = streets(world.roads.filter((r) => r.name))
+  type Target = ReturnType<typeof near>
+  let pending: Target | undefined
+  let zoom = 1,
+    cx = raster.width / 2,
+    cy = raster.height / 2
+  let drag: { id: number; x: number; y: number; moved: boolean } | undefined
   function full() {
-    const w = (f.width = f.clientWidth * 2),
-      h = (f.height = f.clientHeight * 2)
-    k = Math.min(w / raster.width, h / raster.height)
-    mx = (w - raster.width * k) / 2
-    my = (h - raster.height * k) / 2
+    if (!f.clientWidth || !f.clientHeight) return
+    const w = f.clientWidth * 2,
+      h = f.clientHeight * 2
+    if (f.width !== w) f.width = w
+    if (f.height !== h) f.height = h
+    k = Math.min(w / raster.width, h / raster.height) * zoom
+    const clamp = (center: number, size: number, visible: number) => {
+      const edge = Math.min(size / 2, visible / (2 * k))
+      return Math.max(edge, Math.min(size - edge, center))
+    }
+    cx = clamp(cx, raster.width, w)
+    cy = clamp(cy, raster.height, h)
+    mx = w / 2 - cx * k
+    my = h / 2 - cy * k
     map.fillStyle = '#192429'
     map.fillRect(0, 0, w, h)
     map.drawImage(raster, mx, my, raster.width * k, raster.height * k)
+    map.textAlign = 'center'
+    map.fillStyle = '#a8dbdf'
+    map.font = 'bold 17px sans-serif'
+    map.fillText('K A R A D E N İ Z', mx + raster.width * k * 0.55, my + raster.height * k * 0.22)
     map.save()
     map.translate(mx + (ox + s.x) * scale * k, my + (oz + s.z) * scale * k)
     arrow(map, s.yaw)
     map.restore()
-    map.textAlign = 'center'
-    map.fillStyle = '#a8dbdf'
-    map.font = 'bold 17px sans-serif'
-    map.fillText('K A R A D E N İ Z', mx + w * 0.55, my + raster.height * k * 0.22)
+    if (pending) {
+      map.save()
+      map.translate(mx + (ox + pending.x) * scale * k, my + (oz + pending.z) * scale * k)
+      map.fillStyle = '#101a20'
+      map.strokeStyle = gold
+      map.lineWidth = 5
+      map.beginPath()
+      map.arc(0, 0, 19, 0, Math.PI * 2)
+      map.fill()
+      map.stroke()
+      map.fillStyle = gold
+      map.beginPath()
+      map.arc(0, 0, 8, 0, Math.PI * 2)
+      map.fill()
+      map.restore()
+    }
+    el<HTMLButtonElement>('zoomOut').disabled = zoom <= 1
+    el<HTMLButtonElement>('zoomIn').disabled = zoom >= 10
   }
   const project = (a: number, b: number) => ({
     x: (a * 2 - mx) / k / scale - ox,
     z: (b * 2 - my) / k / scale - oz,
   })
-  f.onclick = (e) => {
-    const { x, z } = project(e.offsetX, e.offsetY)
-    travel(x, z)
+  function fit() {
+    zoom = 1
+    cx = raster.width / 2
+    cy = raster.height / 2
+    full()
+  }
+  function magnify(factor: number, a = f.clientWidth / 2, b = f.clientHeight / 2) {
+    const next = Math.max(1, Math.min(10, zoom * factor))
+    const offset = (1 - zoom / next) / k
+    cx += (2 * a - f.clientWidth) * offset
+    cy += (2 * b - f.clientHeight) * offset
+    zoom = next
+    full()
+  }
+  el('fitMap').onclick = fit
+  el('zoomIn').onclick = () => magnify(1.6)
+  el('zoomOut').onclick = () => magnify(1 / 1.6)
+  f.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      magnify(
+        Math.exp(-Math.max(-0.45, Math.min(0.45, e.deltaY * (e.ctrlKey ? 0.009 : 0.0025)))),
+        e.offsetX,
+        e.offsetY,
+      )
+    },
+    { passive: false },
+  )
+  for (const event of ['gesturestart', 'gesturechange', 'gestureend'])
+    f.addEventListener(event, (e) => e.preventDefault(), { passive: false })
+  function targetAt(a: number, b: number) {
+    const { x, z } = project(a, b)
+    const p = near(x, z, s.yaw)
+    if (!valid(x, z) || p.distance > Math.min(85, Math.max(10, 32 / k / scale)) || !valid(p.x, p.z)) return
+    return p
+  }
+  function label(p: Target) {
+    if (p.name !== 'Yalı Mahallesi') return p.name
+    const closest = named(p.x, p.z)
+    return 'İsimsiz yol · ' + closest.name + ' (' + Math.round(closest.distance) + ' m)'
+  }
+  function select(p?: Target, invalid = false) {
+    pending = p
+    el('actions').hidden = !p
+    el('location').textContent = p ? 'SEÇİLEN KONUM' : 'KONUM SEÇ'
+    el('street').textContent = p ? label(p) : invalid ? 'Burada uygun bir yol yok' : 'Haritadan bir yol seç'
+    el('hint').textContent = p
+      ? 'Bu noktaya ışınlanmak istiyor musun?'
+      : invalid
+        ? 'Mahalle sınırları içindeki bir yola dokun.'
+        : 'Yakınlaştırabilir ve haritayı sürükleyebilirsin.'
+    full()
+  }
+  function cancel() {
+    if (!pending) return false
+    select()
+    return true
+  }
+  el('cancelTravel').onclick = cancel
+  el('confirmTravel').onclick = () => {
+    if (pending) travel(pending)
+  }
+  f.onpointerdown = (e) => {
+    if (e.button !== 0 || drag) return
+    f.setPointerCapture(e.pointerId)
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+  }
+  f.onpointermove = (e) => {
+    if (drag && drag.id === e.pointerId) {
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return
+      drag.moved = true
+      drag.x = e.clientX
+      drag.y = e.clientY
+      f.classList.add('dragging')
+      cx -= (dx * 2) / k
+      cy -= (dy * 2) / k
+      full()
+    } else if (!pending && !drag) {
+      const p = targetAt(e.offsetX, e.offsetY)
+      el('location').textContent = p ? label(p) : 'KONUM SEÇ'
+    }
+  }
+  f.onpointerleave = () => {
+    if (!pending) el('location').textContent = 'KONUM SEÇ'
+  }
+  f.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId || drag.moved) return
+    select(targetAt(e.offsetX, e.offsetY), true)
+  }
+  f.onlostpointercapture = () => {
+    drag = undefined
+    f.classList.remove('dragging')
+  }
+  new ResizeObserver(full).observe(f)
+  function openMap() {
+    drag = undefined
+    f.classList.remove('dragging')
+    zoom = 1
+    cx = raster.width / 2
+    cy = raster.height / 2
+    select()
   }
   let last = -1
   function update(name: string, t: number) {
@@ -171,5 +309,5 @@ export function hud(
     dial.stroke()
     dial.restore()
   }
-  return { update, full, project }
+  return { update, full, openMap, cancel }
 }

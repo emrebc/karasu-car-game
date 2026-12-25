@@ -20,6 +20,8 @@ Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yere
 | Esc / mini harita | Duraklat, konum seç, hava ve görüntü ayarları |
 | H / M | Göstergeler / ses |
 
+Haritada tekerlek veya +/− ile yakınlaştır, sürükleyerek gezin. Bir yola tıkladığında sarı halka aracın gideceği noktayı gösterir. Yol adını kontrol edip **Işınlan** ile onayla. Adı haritada kayıtlı olmayan yollarda en yakın adı bilinen yola olan kuş uçuşu mesafe gösterilir. **Vazgeç** veya **Esc** seçimi temizler. Seçim yokken **Esc** sürüşe döner.
+
 Standart oyun kolunda sol çubuk yön, RT gaz, LT fren, A el freni, Y kamera, B kurtarma, Start duraklatma. Dokunmatik cihazda sol tarafta direksiyon, sağ tarafta gaz ve fren bulunur.
 
 ## Kaynaktan çalıştır

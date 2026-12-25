@@ -37,17 +37,18 @@ async function init() {
     view.style.filter = weather === 2 ? 'saturate(.60) brightness(.87) contrast(.98)' : 'none'
     el('weather').querySelector('strong')!.textContent = ['Yağmur sonrası', 'Açık hava', 'Yağmurlu'][weather]
   }
-  const ui = hud(world, s, world.boundary, (x, z) => {
-    const p = near(x, z, s.yaw)
-    if (p.distance < 85 && inside(p.x, p.z, world.boundary) && !inside(p.x, p.z, seaBoundary)) reset(p)
-    else el('location').textContent = 'Lütfen mahalle içinde bir yol seç'
-  })
-  const map = el<HTMLCanvasElement>('full')
-  map.onpointermove = (e) => {
-    const { x, z } = ui.project(e.offsetX, e.offsetY),
-      p = near(x, z)
-    el('location').textContent = p.distance < 85 && inside(p.x, p.z, world.boundary) ? p.name : 'KONUM SEÇ'
-  }
+  const ui = hud(
+    world,
+    s,
+    world.boundary,
+    near,
+    (x, z) => inside(x, z, world.boundary) && !inside(x, z, seaBoundary),
+    (p) => {
+      if (clearance(p.x, p.z, p.yaw, 7) < 5 && clearance(p.x, p.z, p.yaw + Math.PI, 7) > 6)
+        p = { ...p, yaw: p.yaw + Math.PI }
+      reset(p)
+    },
+  )
   const keys = new Set<string>()
   let t = 0,
     last = 0,
@@ -78,7 +79,7 @@ async function init() {
     safe = { ...p }
     keys.clear()
     menu.close()
-    notice(road.name)
+    notice(road.name === 'Yalı Mahallesi' ? 'İsimsiz yol' : road.name)
   }
   function pause() {
     if (menu.open) {
@@ -87,9 +88,9 @@ async function init() {
     }
     keys.clear()
     audio.tick(s, 0, true)
+    drag = false
     menu.showModal()
-    el('location').textContent = 'KONUM SEÇ'
-    ui.full()
+    ui.openMap()
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight
@@ -103,6 +104,12 @@ async function init() {
     renderer.setSize(innerWidth, innerHeight, false)
     if (menu.open) ui.full()
   }
+  menu.addEventListener('close', () => {
+    drag = false
+    turn = 0
+    last = 0
+    resize()
+  })
   resize()
   window.addEventListener('resize', resize)
   el('quality').onclick = () => {
@@ -127,13 +134,13 @@ async function init() {
   el('recover').onclick = () => reset()
   menu.oncancel = (e) => {
     e.preventDefault()
-    menu.close()
+    if (!ui.cancel()) menu.close()
   }
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
     if ((e.code === 'Tab' && !menu.open) || e.code === 'Escape') {
       e.preventDefault()
-      pause()
+      if (!menu.open || !ui.cancel()) pause()
       return
     }
     if (e.code === 'KeyR') {
@@ -253,6 +260,8 @@ async function init() {
         z: s.z,
         speed: s.speed,
         yaw: s.yaw,
+        fov: camera.fov,
+        aspect: camera.aspect,
         mode,
         weather,
         quality,

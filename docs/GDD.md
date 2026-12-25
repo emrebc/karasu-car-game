@@ -4,5 +4,6 @@ Yalı Mahallesi'ni kaput veya takip kamerasından tanımak temel amaçtır. Sahi
 
 - Mahalle dışına çıkıldığında, denize girildiğinde veya yol ağından 70 metreden fazla uzaklaşıldığında araç son güvenli yol noktasına alınır.
 - Motor, vites, direksiyon ve el freni sabit adımlarla ilerler. Kaplama dışında tutuş azalır.
-- Menüde haritada bir yola tıklamak aracı oraya götürür. Otomatik, yüksek ve ekonomik görüntü seçenekleri vardır.
+- Haritada bir yola tıklayınca hedef işaretlenir ve yol adı gösterilir. Oyuncu “Işınlan” ile onay verince araç seçilen yola taşınır. Harita yakınlaştırması sürüş kamerasından bağımsızdır.
+- Otomatik, yüksek ve ekonomik görüntü seçenekleri vardır.
 - Trafik, yayalar, araçtan inme, araç içi kamera ve çevrimiçi mod ilk sürümün kapsamında yoktur.
