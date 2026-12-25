@@ -93,7 +93,7 @@ export function reflections(
       )
   }
   const direction = new T.Vector3()
-  const probeTarget = new T.WebGLCubeRenderTarget(128, {
+  const probeTarget = new T.WebGLCubeRenderTarget(256, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -122,7 +122,35 @@ export function reflections(
       if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) {
         if (o.material.envMap === pm!.texture) return
         o.material.envMap = pm!.texture
-        o.material.envMapIntensity = o.material.transparent ? 1.36 : 1.1
+        o.material.envMapIntensity = o.material.transparent
+          ? 1.26
+          : o.material.name === 'bodyPaint'
+            ? 1.32
+            : 1.12
+        if (o.material.name === 'bodyPaint' && !o.material.userData.shadowOffset) {
+          // On mirrored panels with two-sided materials the normal can
+          // point into the shell. Always bias the receiver toward the sun.
+          const material = o.material
+          const before = material.onBeforeCompile.bind(material)
+          const key = material.customProgramCacheKey()
+          material.customProgramCacheKey = () => key + '-car-receiver'
+          material.onBeforeCompile = (shader, renderer) => {
+            before(shader, renderer)
+            shader.vertexShader = shader.vertexShader.replace(
+              '#include <shadowmap_vertex>',
+              T.ShaderChunk.shadowmap_vertex.replace(
+                'vec4 shadowWorldPosition;',
+                `
+              #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+                vec3 biasAxis=vec3(directionalShadowMatrix[0][0].z,directionalShadowMatrix[0][1].z,directionalShadowMatrix[0][2].z);
+                if(dot(shadowWorldNormal,biasAxis)>0.)shadowWorldNormal*=-1.;
+              #endif
+              vec4 shadowWorldPosition;`,
+              ),
+            )
+          }
+          material.userData.shadowOffset = true
+        }
         o.material.needsUpdate = true
       }
     })

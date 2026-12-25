@@ -47,6 +47,9 @@ try {
       straight: [0, 0.85, -5.5],
       side: [-4, 2, 5],
       front: [5, 0.93, -4],
+      opposite: [4, 2, 5],
+      lowFront: [-4.3, 0.58, -4.4],
+      overhead: [0.01, 8.65, -0.18],
       elevated: [-1.5, 3.6, 6],
     }
     for (const [name, pose] of Object.entries(views)) {

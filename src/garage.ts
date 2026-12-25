@@ -1,7 +1,7 @@
 import { asset } from './asset'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { showroom, studioGlass } from './showroom'
 import { paintKey, chosen, findModel, models, paintCar, retire, type Selection } from './car'
 import { el } from './hud'
 import './garage.css'
@@ -14,26 +14,7 @@ function studio(canvas: HTMLCanvasElement) {
   renderer.toneMappingExposure = 0.91
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(22, 1, 0.05, 70)
-  const room = new RoomEnvironment()
-  // Wide overhead strip lights make the curvature of the paint readable.
-  for (const side of [-1, 1]) {
-    const box = new T.Mesh(
-      new T.BoxGeometry(0.06, 0.88, 8),
-      new T.MeshBasicMaterial({ color: new T.Color(5, 5.3, 5.6) }),
-    )
-    box.position.set(side * 4, 2.5, 0)
-    room.add(box)
-  }
-  const pm = new T.PMREMGenerator(renderer)
-  scene.environment = pm.fromScene(room, 0.025).texture
-  scene.environmentIntensity = 0.66
-  pm.dispose()
-  room.dispose()
-  const sun = new T.DirectionalLight(0xffedd9, 1.95)
-  sun.position.set(-5, 6, -4)
-  const rim = new T.DirectionalLight(0xcbe0ff, 2.5)
-  rim.position.set(3, 3, 2)
-  scene.add(sun, rim)
+  showroom(renderer, scene)
   // The floor is visible only through the blurred reflection of the actual
   // tyres and body. Render only on interaction, never in the driving loop.
   const floor = new Reflector(new T.PlaneGeometry(24, 24), {
@@ -134,6 +115,7 @@ function studio(canvas: HTMLCanvasElement) {
         if (preview) retire(preview)
         model = next
         preview = next.createCar(scene)
+        studioGlass(preview.root, scene.environment)
       }
       paintCar(preview, chosen(model.spec, draft.paints))
       queue()

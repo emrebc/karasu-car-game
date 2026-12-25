@@ -50,7 +50,7 @@ export function createCar(scene: T.Scene) {
     line,
     add,
     fillet,
-    ridge,
+    duct,
     clearLens,
     patch,
     stroke,
@@ -105,26 +105,60 @@ export function createCar(scene: T.Scene) {
     6,
   )
   panel(carbon, 28, 5, (u, v) => deck((0.427 + 0.187 * v) * (u * 2 - 1), 1.914 + 0.256 * v, 0.007))
-  panel(black, 32, 2, (u, v) => back((u * 2 - 1) * 0.634, 0.778 + 0.05 * v, 0.011))
+  // The four lamp sockets and central bridge lie on one level.
+  panel(black, 42, 6, (u, v) => back((u * 2 - 1) * 0.596, 0.726 + 0.053 * v, 0.011))
   line(
     stop,
-    samples(12, (t) => back((t - 0.5) * 0.392, 0.811, 0.016)),
-    0.006,
-    15,
+    samples(24, (t) => back((t - 0.5) * 0.374, 0.778, 0.014)),
+    0.0034,
+    24,
   )
-  line(
-    brakeLens,
-    samples(12, (t) => back((t - 0.5) * 0.389, 0.801, 0.018)),
-    0.005,
-    15,
-  )
-  // The lower valance is one continuous black undertray, with a deep
-  // centre tunnel and vertical fences behind each rear tyre.
-  panel(carbon, 46, 8, (u, v) => {
-    const x = (u * 2 - 1) * 0.836,
-      h = 0.303 - 0.096 * ramp((abs(x) - 0.31) / 0.53)
-    return back(x, mix(0.113, h, v), 0.011)
+  panel(black, 46, 9, (u, v) => {
+    const x = (u * 2 - 1) * 0.816
+    return back(x, mix(0.102, 0.309 - 0.062 * ramp((abs(x) - 0.37) / 0.344), v), 0.013)
   })
+  patch(
+    black,
+    back,
+    fillet(
+      [
+        [-0.23, 0.389],
+        [0.23, 0.389],
+        [0.095, 0.19],
+        [-0.095, 0.19],
+      ],
+      0.029,
+    ),
+    0.017,
+  )
+  patch(
+    red,
+    back,
+    fillet(
+      [
+        [-0.135, 0.367],
+        [0.135, 0.367],
+        [0.082, 0.233],
+        [-0.082, 0.233],
+      ],
+      0.029,
+    ),
+    0.027,
+  )
+  patch(
+    lacquer,
+    back,
+    fillet(
+      [
+        [-0.087, 0.369],
+        [0.087, 0.369],
+        [0.056, 0.276],
+        [-0.056, 0.276],
+      ],
+      0.019,
+    ),
+    0.032,
+  )
   for (const s of both) {
     const aft = (x: number, y: number, p = 0.01) => back(s * x, y, p)
     const fore = (x: number, y: number, p = 0.01) => nose(s * x, y, p)
@@ -136,34 +170,29 @@ export function createCar(scene: T.Scene) {
       const d = deck(s * 0.811, p[2], 0.005)
       return k.blend(p, d, b)
     })
-    // Canted inset for two superelliptical LED tail lights on each side.
-    patch(
-      lacquer,
-      aft,
-      fillet(
-        [
-          [0.415, 0.751],
-          [0.451, 0.783],
-          [0.837, 0.764],
-          [0.864, 0.715],
-          [0.831, 0.657],
-          [0.465, 0.661],
-        ],
-        0.036,
-      ),
-      0.009,
+    const socket = fillet(
+      [
+        [0.482, 0.789],
+        [0.788, 0.795],
+        [0.843, 0.765],
+        [0.829, 0.709],
+        [0.519, 0.695],
+        [0.488, 0.707],
+      ],
+      0.031,
     )
+    patch(lacquer, aft, socket, 0.017)
     for (let i = 0; i < 2; i++) {
-      const cx = 0.543 + i * 0.188,
-        cy = 0.718 + i * 0.001
+      const cx = 0.56 + i * 0.175,
+        cy = 0.745 + i * 0.003
       const ring = (a: number, r: number, d: number): P => {
         const power = (x: number) => sign(x) * abs(x) ** 0.568
-        return aft(cx + r * 0.089 * power(cos(a)), cy + r * 0.053 * power(sin(a)), d)
+        return aft(cx + r * 0.078 * power(cos(a)), cy + r * 0.049 * power(sin(a)), d)
       }
       panel(graphite, 32, 3, (u, v) => ring(u * PI * 2, 1 - 0.053 * v, 0.011 + 0.017 * v))
       panel(red, 32, 4, (u, v) => ring(u * PI * 2, 0.942 * v, 0.032))
-      panel(tail, 36, 3, (u, v) => ring(u * PI * 2, 0.59 + 0.28 * v, 0.037 + 0.004 * sin(v * PI)))
-      panel(brakeLens, 30, 2, (u, v) => ring(u * PI * 2, 0.485 * v, 0.039))
+      panel(tail, 36, 3, (u, v) => ring(u * PI * 2, 0.646 + 0.167 * v, 0.037 + 0.004 * sin(v * PI)))
+      panel(brakeLens, 30, 2, (u, v) => ring(u * PI * 2, 0.587 * v, 0.039))
       line(
         red,
         samples(36, (t) => ring(t * PI * 2, 0.93, 0.032)),
@@ -177,332 +206,247 @@ export function createCar(scene: T.Scene) {
         14,
       )
     }
-    panel(glow, 16, 2, (u, v) => aft(0.403 + 0.453 * u, 0.581 + 0.274 * v, 0.051))
+    panel(glow, 16, 2, (u, v) => aft(0.47 + 0.359 * u, 0.655 + 0.18 * v, 0.051))
     // High-mounted circular exhausts. The stepped inner pipe projects
     // through a rubber gasket just below the painted horizontal bridge.
     const exhaust = (u: number, r: number, d: number): P => {
-      const x = 0.308 + r * cos(2 * PI * u),
-        y = 0.572 + r * sin(2 * PI * u)
+      const x = 0.261 + r * cos(2 * PI * u),
+        y = 0.563 + r * sin(2 * PI * u)
       const p = aft(x, y, d)
-      const tip = aft(0.308, 0.572, d)
+      const tip = aft(0.261, 0.563, d)
       p[2] = mix(p[2], tip[2] + 0.032, ramp((d - 0.009) / 0.029))
       return p
     }
-    panel(black, 40, 3, (u, v) => exhaust(u, 0.096 * v, 0.009))
-    panel(gunmetal, 40, 3, (u, v) => exhaust(u, 0.074 + 0.006 * v, 0.011 + 0.028 * v))
-    panel(chrome, 40, 2, (u, v) => exhaust(u, 0.069 + 0.011 * v, 0.042))
-    panel(black, 40, 2, (u, v) => exhaust(u, 0.068, 0.041 - 0.026 * v))
+    panel(black, 40, 3, (u, v) => exhaust(u, 0.084 * v, 0.009))
+    panel(gunmetal, 40, 3, (u, v) => exhaust(u, 0.064 + 0.006 * v, 0.011 + 0.028 * v))
+    panel(graphite, 40, 4, (u, v) => exhaust(u, 0.059 + 0.013 * v, 0.042 + 0.003 * sin(v * PI)))
+    panel(black, 40, 2, (u, v) => exhaust(u, 0.059, 0.041 - 0.026 * v))
     panel(graphite, 36, 2, (u, v) => exhaust(u, 0.049 + 0.013 * v, 0.018))
-    // Rising diffuser cheeks and thin vertical reflectors on the corners.
-    const inlet: Pair[] = [
-      [0.215, 0.192],
-      [0.267, 0.333],
-      [0.411, 0.456],
-      [0.631, 0.468],
-      [0.747, 0.397],
-      [0.823, 0.151],
-      [0.799, 0.122],
-    ]
-    patch(graphite, aft, fillet(inlet, 0.049), 0.016)
+    // The mesh is high and shallow. A separate deep carbon pod
+    // stands proud of the mesh and encloses the four diffuser fences.
+    const inlet = fillet(
+      [
+        [0.164, 0.443],
+        [0.429, 0.498],
+        [0.669, 0.526],
+        [0.804, 0.492],
+        [0.851, 0.205],
+        [0.206, 0.193],
+      ],
+      0.077,
+    )
+    patch(black, aft, inlet, 0.011)
     patch(
       mesh,
       aft,
-      [
-        [0.284, 0.25],
-        [0.405, 0.413],
-        [0.632, 0.421],
-        [0.692, 0.374],
-        [0.746, 0.234],
-      ],
-      0.022,
+      fillet(
+        [
+          [0.201, 0.437],
+          [0.647, 0.517],
+          [0.765, 0.486],
+          [0.818, 0.274],
+          [0.219, 0.252],
+        ],
+        0.071,
+      ),
+      0.018,
     )
-    stroke(
-      carbon,
-      aft,
-      [
-        [0.218, 0.179],
-        [0.292, 0.314],
-        [0.411, 0.454],
-        [0.626, 0.464],
-        [0.743, 0.392],
-        [0.821, 0.16],
-      ],
-      0.026,
-      0.012,
-    )
-    stroke(
-      red,
-      aft,
-      [
-        [0.374, 0.293],
-        [0.683, 0.3],
-      ],
-      0.029,
-      0.014,
-    )
-    stroke(
-      tail,
-      aft,
-      [
-        [0.398, 0.294],
-        [0.672, 0.301],
-      ],
-      0.034,
-      0.004,
-    )
-    stroke(
-      reverse,
-      aft,
-      [
-        [0.38, 0.245],
-        [0.654, 0.252],
-      ],
-      0.034,
-      0.006,
-    )
-    for (const x of [0.071, 0.209, 0.337, 0.703]) {
-      const a = aft(x, 0.133, 0.028),
-        b = aft(x, 0.287, 0.028)
-      panel(carbon, 4, 4, (u, v) => {
-        const p = k.blend(a, b, v)
-        return [p[0], p[1] - 0.025 * (1 - u), p[2] - 0.45 * (1 - u)]
-      })
-      line(graphite, [a, b], 0.007, 1)
+    const pod = (u: number, v: number, push: number) => {
+      const end = 0.836 - 0.023 * v
+      const x = mix(0.221 + 0.085 * v, end, u)
+      const top = 0.397 + 0.054 * u - 0.046 * u ** 8
+      const y = mix(0.137, top, v)
+      return aft(x, y, push + 0.071 * sin(0.5 * PI * v) * (0.721 + 0.279 * sin(PI * u)))
     }
-    // Curved side intake and raised spine over the rear buttress.
-    const scoop: Pair[] = [
-      [0.196, 0.65],
-      [0.349, 0.723],
-      [0.586, 0.767],
-      [0.861, 0.748],
-      [0.803, 0.691],
-      [0.594, 0.57],
-      [0.464, 0.531],
-    ]
-    patch(black, flank, fillet(scoop, 0.045), 0.008)
-    patch(
-      mesh,
-      flank,
-      [
-        [0.336, 0.65],
-        [0.524, 0.735],
-        [0.806, 0.74],
-        [0.61, 0.601],
-        [0.483, 0.559],
-      ],
-      0.012,
-    )
-    ridge(
-      paint,
-      flank,
-      [
-        [0.161, 0.632],
-        [0.407, 0.713],
-        [0.651, 0.771],
-        [0.835, 0.756],
-        [0.891, 0.723],
-      ],
-      0.086,
-      0.052,
-    )
-    ridge(
-      paint,
-      flank,
-      [
-        [0.158, 0.652],
-        [0.412, 0.531],
-        [0.551, 0.534],
-        [0.803, 0.687],
-      ],
-      0.056,
-      0.027,
-    )
-    patch(
-      lacquer,
-      haunch,
-      [
-        [0.773, 0.614],
-        [0.838, 0.56],
-        [0.906, 0.842],
-        [0.881, 1.067],
-        [0.791, 0.906],
-      ],
-      0.009,
-    )
+    panel(carbon, 25, 11, (u, v) => pod(u, v, 0.024))
+    for (const edge of [0, 1]) {
+      panel(graphite, 8, 3, (u, v) => k.blend(pod(edge, u, 0.024), pod(edge, u, -0.077), v))
+    }
+    panel(graphite, 26, 3, (u, v) => k.blend(pod(u, 1, 0.024), pod(u, 1, -0.077), v))
+    panel(black, 18, 4, (u, v) => pod(0.076 + 0.857 * u, 0.594 + 0.151 * v, 0.028))
+    panel(red, 18, 3, (u, v) => pod(0.158 + 0.604 * u, 0.631 + 0.066 * v, 0.033))
+    panel(reverse, 14, 2, (u, v) => pod(0.216 + 0.483 * u, 0.695 + 0.014 * v, 0.035))
+    panel(black, 16, 4, (u, v) => pod(0.037 + 0.909 * u, 0.017 + 0.361 * v, 0.03))
+    for (const x of [0.113, 0.308, 0.531, 0.791]) {
+      panel(black, 6, 3, (u, v) => {
+        const p = pod(x + 0.049 * (1 - v), v * 0.413, 0.057)
+        return [p[0], p[1] - 0.017 * (1 - v), p[2] - 0.34 * u]
+      })
+    }
+    // Narrow extraction gap at the outer rear seam and two gills over
+    // the arch. They follow the corner rather than ending at the lamp.
+    panel(black, 4, 25, (u, v) => aft(0.85 - 0.023 * v ** 2 + 0.011 * u, 0.182 + 0.523 * v, 0.021))
+    for (const y of [0.652, 0.692]) {
+      panel(red, 17, 3, (u, v) => flank(1.709 + 0.43 * u, y + 0.037 * u + 0.014 * v * sin(PI * u), 0.005))
+    }
+    // A compact intake on top of the haunch, just behind the
+    // C-pillar, follows the turn from the door skin onto the deck.
+    const channel = (u: number, v: number, push: number): P => {
+      const z = mix(0.399, 0.736, v) + u * mix(0.12, 0.286, v)
+      const a = flank(z, 0.707 + 0.02 * u, 0.006)
+      const b = haunch(k.width(z) * (0.859 + 0.039 * u), z, 0.007)
+      const p = k.blend(a, b, v)
+      p[0] += s * (0.033 * sin(PI * v) + push)
+      p[1] += 0.009 * sin(PI * v) + push
+      return p
+    }
+    panel(black, 19, 14, (u, v) => channel(u, v, 0.012))
+    panel(graphite, 15, 8, (u, v) => channel(0.083 + 0.32 * u, v, 0.014))
+    panel(paint, 20, 6, (u, v) => {
+      const top = channel(u, 0.962, 0.017)
+      const edge = haunch(k.width(top[2]) * (0.801 + 0.101 * u), top[2] + 0.074, 0.002)
+      const p = k.blend(top, edge, v)
+      p[1] += 0.004 * sin(PI * v)
+      return p
+    })
+    panel(paint, 14, 6, (u, v) => {
+      const rim = channel(1, u, 0.013)
+      const edge = haunch(k.width(rim[2]) * (1 - 0.097 * u), rim[2] + 0.067, 0.001)
+      return k.blend(rim, edge, v)
+    })
+    panel(paint, 11, 14, (u, v) => {
+      const p = channel(0.009, v, 0.018)
+      const b = haunch(k.width(p[2]) * 0.78, p[2] - 0.058, 0.004)
+      return k.blend(p, b, u)
+    })
     for (const path of [
       [
-        [-0.901, 0.621],
-        [-0.874, 0.398],
-        [-0.734, 0.19],
-        [0.223, 0.178],
-        [0.483, 0.305],
-        [0.588, 0.46],
-        [0.629, 0.565],
+        [-0.901, 0.626],
+        [-0.878, 0.375],
+        [-0.818, 0.195],
+        [-0.126, 0.205],
+        [0.204, 0.304],
+        [0.363, 0.47],
+        [0.438, 0.704],
       ],
       [
-        [-0.917, 0.624],
-        [-0.669, 0.648],
-        [-0.106, 0.637],
-        [0.198, 0.647],
-      ],
-      [
-        [0.825, 0.714],
-        [0.905, 0.553],
-        [0.925, 0.387],
-        [0.864, 0.185],
+        [-0.902, 0.62],
+        [-0.668, 0.631],
+        [-0.059, 0.625],
+        [0.292, 0.644],
+        [0.438, 0.704],
       ],
     ] as Pair[][])
-      stroke(black, flank, path, 0.006, 0.0028)
-    // Rising lower-door blade and recessed flush handle.
-    panel(paint, 26, 4, (u, v) => {
-      const z = mix(-0.741, 0.813, u)
-      const y = 0.171 + u * u * 0.182 + v * (0.023 + 0.047 * u)
-      return flank(z, y, 0.013 * sin(PI * u) * sin(PI * v))
+      stroke(black, flank, path, 0.006, 0.0021)
+    panel(carbon, 26, 7, (u, v) => {
+      const z = mix(-0.89, 0.829, u)
+      const y = 0.111 + (0.038 + 0.091 * Math.exp(-(((u - 0.667) / 0.215) ** 2))) * v
+      return flank(z, y, 0.017 + 0.023 * sin(PI * v))
     })
     line(
       graphite,
-      samples(6, (t) => flank(0.012 + 0.126 * t, 0.619, 0.008)),
-      0.012,
-      7,
-    )
-    line(
-      paint,
-      samples(6, (t) => flank(0.023 + 0.106 * t, 0.621, 0.017)),
-      0.007,
+      samples(6, (t) => flank(0.119 + 0.104 * t, 0.615, 0.012)),
+      0.006,
       7,
     )
     panel(emblem, 8, 6, (u, v) => flank(-0.884 + s * (0.5 - u) * 0.077, 0.607 + v * 0.092, 0.007))
-    // Low wrap-around grille with the central spear rising into the nose.
-    patch(
-      mesh,
-      fore,
+    // A horizontal splitter extends under the two wide radiator mouths.
+    // The painted nose carries straight across their top, over a black keel.
+    const slot = fillet(
       [
-        [0.024, 0.18],
-        [0.091, 0.321],
-        [0.283, 0.351],
-        [0.604, 0.34],
-        [0.764, 0.246],
-        [0.778, 0.197],
-        [0.618, 0.163],
-        [0.197, 0.151],
+        [0.121, 0.322],
+        [0.392, 0.339],
+        [0.709, 0.366],
+        [0.787, 0.353],
+        [0.873, 0.189],
+        [0.813, 0.157],
+        [0.401, 0.148],
+        [0.178, 0.151],
       ],
-      0.009,
+      0.039,
     )
-    ridge(
-      paint,
-      fore,
+    duct(fore, slot, 0.033)
+    panel(black, 12, 7, (u, v) => fore(u * mix(0.118, 0.182, v), 0.122 + 0.207 * v, 0.041))
+    panel(carbon, 10, 6, (u, v) =>
+      fore(0.113 + 0.054 * u + 0.069 * v, 0.127 + 0.196 * v, 0.034 + 0.039 * sin(PI * u)),
+    )
+    panel(paint, 34, 6, (u, v) => {
+      const x = 0.151 + 0.711 * u
+      return fore(x, 0.119 + 0.049 * v + 0.017 * u ** 3, 0.041 + 0.044 * sin(PI * v))
+    })
+    panel(carbon, 36, 4, (u, v) =>
+      fore(0.88 * u, 0.102 + 0.025 * v + 0.018 * u ** 4, 0.042 + 0.043 * sin(v * PI)),
+    )
+
+    // The SF90 headlight is a C wrapped around a red, body-height shelf.
+    // The lower black slit extends inward, below the lit outer staircase.
+    const upper = fillet(
       [
-        [0.0, 0.128],
-        [0.109, 0.176],
-        [0.187, 0.229],
-        [0.274, 0.339],
-        [0.493, 0.36],
-        [0.731, 0.286],
-        [0.796, 0.189],
+        [0.559, -2.238],
+        [0.574, -2.139],
+        [0.673, -2.089],
+        [0.886, -2.005],
+        [0.843, -2.232],
+        [0.71, -2.246],
       ],
-      0.063,
-      0.044,
+      0.016,
     )
-    patch(
-      black,
-      fore,
+    const lower = fillet(
       [
-        [0.0, 0.154],
-        [0.0, 0.335],
-        [0.121, 0.317],
-        [0.226, 0.206],
-        [0.225, 0.146],
+        [0.472, -2.394],
+        [0.636, -2.351],
+        [0.722, -2.285],
+        [0.747, -2.201],
+        [0.876, -2.178],
+        [0.814, -2.331],
+        [0.68, -2.373],
       ],
-      0.013,
+      0.017,
     )
-    line(
-      carbon,
-      samples(26, (t) => fore(0.788 * t, 0.133 + 0.021 * t ** 2, 0.023)),
-      0.019,
-      27,
-      7,
-    )
-    stroke(
-      carbon,
-      fore,
-      [
-        [0.731, 0.176],
-        [0.786, 0.223],
-        [0.769, 0.27],
-      ],
-      0.013,
-      0.011,
-    )
-    // A deep rectangular projector bay, wrapped in the two-level SF90
-    // white light blade. The aperture fans out over the sculpted fender.
-    const lamp = (u: number, v: number, d: number): P => {
-      const x = 0.408 + 0.436 * u + 0.023 * v - 0.016 * (2 * u - 1) ** 9 * (2 * v - 1) ** 8
-      const near = -2.244 + 0.022 * u + 0.108 * u ** 4
-      const far = -1.993 + 0.089 * u + 0.058 * u ** 4
-      const p = bonnet(x, mix(near, far, v), d)
-      p[1] += 0.012 * sin(PI * u) * sin(PI * v)
-      return p
+    for (const part of [upper, lower]) {
+      patch(black, bonnet, part, 0.005)
+      stroke(graphite, bonnet, [...part, part[0]], 0.006, 0.003)
+      patch(clearLens, bonnet, part, 0.021)
     }
-    panel(lacquer, 30, 12, (u, v) => lamp(u, v, 0.008))
-    panel(clearLens, 23, 9, (u, v) => lamp(u, v, 0.017 + 0.017 * sin(PI * u) * sin(PI * v)))
-    for (const e of [0, 1]) {
-      line(
-        black,
-        samples(21, (t) => lamp(t, e, 0.008)),
-        0.006,
-        22,
+    for (let i = 0; i < 3; i++) {
+      const cx = 0.596 + i * 0.07
+      panel(gunmetal, 8, 3, (u, v) =>
+        bonnet(cx + 0.055 * u, -2.209 + i * 0.021 + 0.071 * v, 0.011 + 0.005 * sin(PI * u)),
       )
-      line(
-        black,
-        samples(8, (t) => lamp(e, t, 0.009)),
-        0.005,
-        8,
+      panel(k.tint, 16, 4, (u, v) =>
+        bonnet(
+          cx + 0.027 + 0.021 * v * cos(PI * 2 * u),
+          -2.17 + i * 0.021 + 0.033 * v * sin(PI * 2 * u),
+          0.014 + 0.005 * (1 - v * v),
+        ),
+      )
+      stroke(
+        chrome,
+        bonnet,
+        [
+          [cx + 0.005, -2.202 + i * 0.021],
+          [cx + 0.046, -2.196 + i * 0.021],
+        ],
+        0.017,
+        0.0025,
       )
     }
-    panel(carbon, 22, 5, (u, v) => lamp(0.025 + 0.87 * u, 0.234 + 0.456 * v, 0.011))
-    panel(head, 30, 3, (u, v) => lamp(0.025 + 0.923 * u, 0.681 + 0.132 * v + 0.037 * sin(PI * u), 0.021))
-    line(
-      head,
-      samples(9, (t) => lamp(0.022 + 0.022 * t * t, 0.704 - 0.564 * t, 0.022)),
-      0.0075,
-      11,
-      6,
-    )
-    line(
-      head,
-      samples(22, (t) => lamp(0.04 + 0.79 * t, 0.149 + 0.028 * t, 0.022)),
-      0.0063,
-      25,
-      6,
-    )
-    for (let j = 0; j < 4; j++) {
-      const u = 0.086 + 0.137 * j
-      panel(gunmetal, 5, 3, (t, v) => lamp(u + t * 0.101, 0.241 + 0.351 * v, 0.018))
-      panel(j === 1 || j === 2 ? head : chrome, 5, 2, (t, v) => lamp(u + t * 0.079, 0.29 + 0.197 * v, 0.021))
+    for (let i = 0; i < 3; i++) {
+      const z = -2.317 + 0.047 * i
+      panel(head, 12, 3, (u, v) => bonnet(0.688 + 0.026 * i + 0.118 * u, z + 0.023 * v + 0.021 * u, 0.016))
     }
-    panel(paint, 18, 4, (u, v) => lamp(0.431 + 0.535 * u, 0.32 + 0.132 * v + 0.153 * u, 0.025))
-    for (let j = 0; j < 4; j++)
-      line(
-        graphite,
-        [lamp(0.663 + j * 0.077, 0.135, 0.018), lamp(0.689 + j * 0.077, 0.326, 0.018)],
-        0.0035,
-        2,
-      )
+    panel(paint, 18, 5, (u, v) => {
+      const x = mix(0.5, 0.731, u)
+      const z = mix(-2.368 + 0.076 * u, -2.245 + 0.012 * u, v)
+      return bonnet(x, z, 0.017 * sin(PI * u) + 0.007 * v)
+    })
+    // The two hood depressions flow all the way to the cut line.
     stroke(
       graphite,
       bonnet,
       [
-        [0.106, -2.283],
-        [0.333, -2.16],
-        [0.552, -1.731],
-        [0.593, -1.467],
-        [0.513, -1.102],
+        [0, -2.246],
+        [0.276, -2.228],
+        [0.547, -2.196],
+        [0.62, -1.941],
+        [0.641, -1.458],
+        [0.554, -1.068],
       ],
       0.005,
       0.0027,
     )
     panel(paint, 20, 6, (u, v) =>
-      bonnet(0.256 + 0.314 * u - 0.074 * v, -2.163 + 0.968 * u, 0.027 * sin(PI * u) * sin(PI * v)),
+      bonnet(0.256 + 0.314 * u - 0.074 * v, -2.163 + 0.968 * u, 0.013 * sin(PI * u) * sin(PI * v)),
     )
     stroke(
       black,
@@ -554,8 +498,10 @@ export function createCar(scene: T.Scene) {
       bevelSize: 0.002,
       bevelThickness: 0.002,
       bevelSegments: 1,
-    }).translate(0, 0.589, back(0, 0.59, 0.009)[2]),
+    })
+      .scale(0.645, 0.645, 1)
+      .translate(0, 0.714, back(0, 0.714, 0.023)[2]),
   )
-  panel(black, 16, 3, (u, v) => back((u - 0.5) * 0.518, 0.418 + (v - 0.5) * 0.124, 0.015))
+  panel(black, 16, 3, (u, v) => back((u - 0.5) * 0.518, 0.411 + (v - 0.5) * 0.124, 0.029))
   return k.finish()
 }

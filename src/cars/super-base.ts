@@ -128,10 +128,10 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   })
   const glass = new T.MeshPhysicalMaterial({
     color: 0x112128,
-    metalness: 0.42,
+    metalness: 0.33,
     roughness: 0.067,
     clearcoat: 0.95,
-    opacity: 0.74,
+    opacity: 0.776,
     transparent: true,
     side: T.DoubleSide,
   })
@@ -159,7 +159,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       float flake=speck(carP*432.);
       float dust=speck(carP*147.);
       float rearSpray=1.-smoothstep(.17,.66,carP.y);
-      float film=rearSpray*(.12+.24*smoothstep(.74,.97,dust));
+      float film=rearSpray*(.092+.13*smoothstep(.74,.97,dust));
       roughnessFactor+=flake*.035+.31*film;
       diffuseColor.rgb=mix(diffuseColor.rgb*(.947+flake*.085),vec3(.107,.078,.062),film);
     `,
@@ -205,6 +205,24 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   splash.position.set(0, 0.035, rear + 0.24)
   root.add(splash)
   const carbon = mat(0x16181d, 0.35, 0.29)
+  // Fade the woven finish into satin black once each strand occupies
+  // less than a pixel. This keeps distant trim stable while driving.
+  carbon.onBeforeCompile = (shader) => {
+    shader.vertexShader = carVertex(shader.vertexShader)
+    shader.fragmentShader =
+      carVaryings +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      vec2 weave=vec2(carP.x+carP.y,carP.y-carP.z)*184.;
+      float coverage=1.-smoothstep(.28,.79,max(fwidth(weave.x),fwidth(weave.y)));
+      float twill=sin(weave.x*3.14159)*sin((weave.y+weave.x*.5)*3.14159);
+      roughnessFactor+=coverage*twill*.033;
+      diffuseColor.rgb*=1.+coverage*twill*.18;
+    `,
+      )
+  }
   const lacquer = mat(0x101317, 0.5, 0.125)
   const gold = mat(0xffc21b, 0.22, 0.32)
   const seat = mat(0x222127, 0.05, 0.65)
@@ -215,10 +233,10 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   // centre-line bonnet/deck, crest and armature of the wing.
   const stations = sf
     ? [
-        [front, 0.838, 0.438, 0.519, 0.425],
-        [-2.24, 0.879, 0.503, 0.606, 0.516],
-        [-1.94, 0.93, 0.573, 0.713, 0.62],
-        [-1.57, 0.964, 0.627, 0.798, 0.699],
+        [front, 0.871, 0.391, 0.434, 0.359],
+        [-2.24, 0.921, 0.486, 0.568, 0.452],
+        [-1.94, 0.941, 0.563, 0.683, 0.573],
+        [-1.57, 0.964, 0.609, 0.774, 0.697],
         [-1.31, 0.963, 0.648, 0.806, 0.72],
         [-0.97, 0.931, 0.684, 0.772, 0.693],
         [-0.62, 0.897, 0.706, 0.74, 0.673],
@@ -231,9 +249,9 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         [rear, 0.88, 0.834, 0.82, 0.74],
       ]
     : [
-        [front, 0.852, 0.402, 0.461, 0.391],
-        [-2.245, 0.92, 0.495, 0.556, 0.47],
-        [-1.91, 0.978, 0.57, 0.708, 0.621],
+        [front, 0.883, 0.422, 0.457, 0.396],
+        [-2.245, 0.948, 0.506, 0.536, 0.445],
+        [-1.91, 0.978, 0.563, 0.695, 0.622],
         [-1.54, 0.996, 0.635, 0.784, 0.709],
         [-1.28, 0.997, 0.653, 0.793, 0.731],
         [-0.96, 0.954, 0.678, 0.742, 0.691],
@@ -241,10 +259,10 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         [0.02, 0.9, 0.73, 0.771, 0.73],
         [0.45, 0.924, 0.758, 0.827, 0.75],
         [0.84, 0.988, 0.786, 0.878, 0.789],
-        [1.37, 1.015, 0.82, 0.898, 0.805],
-        [1.81, 1.004, 0.852, 0.891, 0.818],
-        [2.1, 0.966, 0.866, 0.88, 0.814],
-        [rear, 0.923, 0.86, 0.851, 0.788],
+        [1.37, 1.015, 0.842, 0.939, 0.864],
+        [1.81, 1.004, 0.853, 0.913, 0.855],
+        [2.1, 0.982, 0.841, 0.863, 0.832],
+        [rear, 0.935, 0.823, 0.836, 0.794],
       ]
   function section(z: number, col: number) {
     let i = 0
@@ -268,14 +286,17 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     const end = z < 0 ? front : rear
     const start = axle + 0.365
     const t = ramp((abs(z) - start) / (abs(end) - start))
-    const depth = sf ? (z < 0 ? 0.352 : 0.302) : z < 0 ? 0.277 : 0.246
+    const depth = sf ? (z < 0 ? 0.291 : 0.302) : z < 0 ? 0.247 : 0.246
     const mag = sf ? 0.56 : 0.35
-    const plan = mag * k * k + (1 - mag) * k ** 8
-    const slope = sf ? 1.05 : 1.22
+    const plan =
+      !sf && z < 0
+        ? 0.17 * abs(k) + 0.28 * softHinge(abs(k) - 0.514, 0.032) + 0.694 * abs(k) ** 8
+        : mag * k * k + (1 - mag) * k ** 8
+    const slope = z < 0 ? (sf ? 1.53 : 1.82) : sf ? 1.05 : 1.22
     const weight = t * t * (3 - slope + (slope - 2) * t)
     // Curl the bumper around the rear tyre and undercut the lower
     // valance. The middle of the tail still carries the full overhang.
-    const lower = smooth((0.572 - y) / 0.472)
+    const lower = smooth((0.612 - y) / 0.517)
     const tail = z > 0 ? (sf ? 0.097 : 0.078) * lower + (sf ? 0.035 : 0.018) * smooth((y - 0.714) / 0.136) : 0
     return z - Math.sign(z) * weight * (depth * plan + tail * (0.44 + 0.56 * k * k))
   }
@@ -291,10 +312,10 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       r = min(1, abs(k))
     const tip = z < 0 ? z - front : rear - z
     const crown = sf ? 0.011 : 0.005
-    const fairing = bell(tip, sf ? 0.092 : 0.064) * (sf ? 0.026 : 0.014)
+    const fairing = bell(tip, sf ? 0.092 : 0.064) * (z < 0 ? 0.007 : sf ? 0.026 : 0.014)
     let y
     if (sf) {
-      const t = smooth((r - 0.278) / 0.538)
+      const t = smooth((r - 0.305) / 0.511)
       const q = ramp((r - 0.816) / 0.184)
       // Superelliptic outer radius rolls the deck into the wheel flank.
       y = mix(c, crest, t) - (crest - edge) * (1 - sqrt(max(0, 1 - q ** 2.56)))
@@ -306,7 +327,48 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       const q = ramp((r - 0.926) / 0.074)
       y = c + slope - (crest - 0.013 + d * 0.074 - edge) * (1 - sqrt(max(0, 1 - q * q)))
     }
-    return y + crown * (1 - r * r) - fairing * (1 - r ** 6)
+    if (!sf && z < -1.298) {
+      // The wing climbs smoothly into the wheel arch from the lower
+      // edge of the lamp. Its steepest part lies under the projector.
+      const recessed = 0.059 * bell(z + 2.244, 0.196) * smooth((r - 0.432) / 0.294)
+      const camber = mix(c, crest, smooth((r - 0.432) / 0.479)) - recessed
+      const roll = ramp((r - 0.916) / 0.084)
+      const facet = edge + (camber - edge) * sqrt(max(0, 1 - roll * roll))
+      y = mix(y, facet, smooth((-1.298 - z) / 0.493))
+    }
+    const hood = bell(z + 1.754, 0.507)
+    const crease = sf ? 0.035 * bell(r - 0.36, 0.078) : 0.007 * bell(r - 0.492, 0.101)
+    return y + crown * (1 - r * r) - fairing * (1 - r ** 6) - hood * crease
+  }
+  // Depth of the front air duct, separate from the outline in plan.
+  // The Aventador carries a tall painted crash bar between its intakes.
+  function setback(end: number, y: number, k: number, edge: number) {
+    if (end > 0) {
+      const rim = 1 - smooth((abs(k) - 0.87) / 0.13)
+      if (sf)
+        return (
+          edge +
+          0.066 * smooth((0.4 - y) / 0.269) +
+          0.061 * bell(y - 0.429, 0.158) -
+          0.018 * bell(y - 0.645, 0.058) +
+          0.012 * bell(y - 0.735, 0.045)
+        )
+      return (
+        edge * 0.52 +
+        0.059 * smooth((0.344 - y) / 0.19) +
+        0.074 * rim * smooth((y - 0.388) / 0.115) * smooth((0.84 - y) / 0.129) -
+        0.023 * bell(y - 0.389, 0.061)
+      )
+    }
+    if (sf) return edge + 0.128 * smooth((0.36 - y) / 0.119) - 0.067 * smooth((0.222 - y) / 0.093)
+    const central = 1 - smooth((abs(k) - 0.399) / 0.153)
+    const start = 0.406 - 0.155 * central
+    return (
+      edge * 0.42 +
+      0.077 * smooth((start - y) / 0.146) +
+      0.02 * smooth((0.407 - y) / 0.195) -
+      0.067 * smooth((0.214 - y) / 0.107)
+    )
   }
   function deck(x: number, z: number, push = 0): P {
     const k = x / width(z)
@@ -317,10 +379,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     const y = top(z, k)
     const end = z < 0 ? -1 : 1
     const lift = sf ? 0.021 : 0.015
-    const depth =
-      (end > 0 ? (sf ? 0.045 : 0.038) : 0.071) * bell(y - (end > 0 ? 0.434 : 0.262), end > 0 ? 0.168 : 0.089)
-    const shoulder = (end > 0 ? 0.021 : 0.014) * bell(y - (end > 0 ? 0.667 : 0.38), 0.079)
-    return [outerX, y + push, curveZ(z, k, y) - end * (lift + depth - shoulder) * (1 - k ** 6) * t * t]
+    return [outerX, y + push, curveZ(z, k, y) - end * setback(end, y, k, lift) * (1 - k ** 6) * t * t]
   }
   function breadth(z: number, y: number) {
     const h = section(z, 4)
@@ -330,17 +389,27 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     const wing = bell(abs(z) - axle, 0.483)
     const sculpt = sf ? 0.057 * sin(PI * low) ** 2 : 0.041 * (1 - Math.sqrt((low - 0.56) ** 2 + 0.006) * 1.71)
     const outer = max(0, abs(z) - axle - 0.41)
-    const tuck = sf ? 0.078 : 0.062
+    const tuck = z < -axle ? 0.026 : sf ? 0.078 : 0.062
     const drop = smooth((0.5 - y) / 0.46)
     const tail = smooth((z - axle - 0.273) / 0.461)
     const shoulder = (sf ? 0.029 : 0.018) * smooth((y - 0.582) / 0.198)
     const hollow = (sf ? 0.033 : 0.022) * bell(y - 0.47, 0.131)
+    const upper = 0.659 + 0.079 * (z + 0.88)
+    const lower = 0.235 + 0.085 * (z + 0.88)
+    const door = sf
+      ? 0
+      : 0.107 *
+        smooth((z + 1.04) / 1.56) *
+        smooth((0.856 - z) / 0.244) *
+        smooth((upper - y) / 0.091) *
+        smooth((y - lower) / 0.067)
     return (
       width(z) -
       waist * max(0, sculpt) -
+      door -
       tuck * low ** 3.05 -
       0.017 * wing * low ** 1.25 -
-      0.059 * outer * drop +
+      (z < 0 ? 0.016 : 0.059) * outer * drop +
       0.012 * sin(PI * low) * bell(outer - 0.32, 0.33) -
       tail * (shoulder + hollow + 0.028 * drop)
     )
@@ -356,15 +425,11 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     const cap = top(z, k)
     const t = ramp((cap - y) / 0.092)
     const edge = (sf ? 0.021 : 0.015) * (1 - t) ** 2
-    const taper = (s > 0 ? 0.063 : 0.042) * smooth((0.391 - y) / 0.294)
-    const intake =
-      (s > 0 ? (sf ? 0.045 : 0.038) : 0.071) * bell(y - (s > 0 ? 0.434 : 0.262), s > 0 ? 0.168 : 0.089)
-    const shoulder = (s > 0 ? 0.021 : 0.014) * bell(y - (s > 0 ? 0.667 : 0.38), 0.079)
-    return [x, y, curveZ(z, k, y) + s * (push - (edge + taper + intake - shoulder) * (1 - k ** 6))]
+    return [x, y, curveZ(z, k, y) + s * (push - setback(s, y, k, edge) * (1 - k ** 6))]
   }
   const wrap = (z: number, x: number, y: number) => {
     const available = breadth(z, y)
-    const maxX = z < 0 ? (sf ? 0.792 : 0.842) : sf ? 0.835 : 0.892
+    const maxX = z < 0 ? (sf ? 0.932 : 0.938) : sf ? 0.835 : 0.892
     return x - Math.sign(x) * max(0, maxX - available + 0.006) * smooth((abs(x) - 0.36) / (maxX - 0.36))
   }
   const back = (x: number, y: number, push = 0.006) => face(1, wrap(rear, x, y), y, push)
@@ -400,9 +465,32 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       uv: number[] = [],
       tri: number[] = []
     const M = 36,
-      H = 18
+      H = sf ? 18 : 22
     const sectionK = (i: number) => 1 - (1 - i / M) ** 1.48
     const heightT = (i: number) => 0.5 - 0.5 * cos((i / H) * PI)
+    // Sample both door folds explicitly. A coarse grid across a deep
+    // chamfer would leave the edge of the intake behind its own door.
+    function flankY(z: number, j: number) {
+      const h = section(z, 4),
+        base = arch(z)
+      const linear = mix(h, base, heightT(j))
+      if (sf || abs(z) > 0.928) return linear
+      const upper = min(h - 0.006, 0.659 + 0.079 * (z + 0.88))
+      const lower = 0.235 + 0.085 * (z + 0.88)
+      const slices = [
+        [0, h],
+        [2, upper],
+        [7, upper - 0.091],
+        [13, lower + 0.067],
+        [18, lower],
+        [22, base],
+      ]
+      let q = 1
+      while (j > slices[q][0]) q++
+      const [a, y0] = slices[q - 1],
+        [b, y1] = slices[q]
+      return mix(linear, mix(y0, y1, (j - a) / (b - a)), smooth((0.928 - abs(z)) / 0.087))
+    }
     function vertex(p: P) {
       const idx = pos.length / 3
       pos.push(...p)
@@ -422,7 +510,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         const z = zs[i]
         for (let j = 0; j <= M; j++)
           row.push(j === 0 ? centerLine[i] : vertex(deck(s * sectionK(j) * width(z), z)))
-        for (let j = 1; j <= H; j++) row.push(vertex(side(s, z, mix(section(z, 4), arch(z), heightT(j)))))
+        for (let j = 1; j <= H; j++) row.push(vertex(side(s, z, flankY(z, j))))
         ids.push(row)
         if (i === 0) continue
         const mid = (zs[i - 1] + z) * 0.5
@@ -563,10 +651,14 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       32,
       6,
     )
-  const quarter = (s: number): P => deck(s * (sf ? 0.751 : 0.795), sf ? 0.755 : 0.874, 0.012)
+  const quarter = (s: number): P => {
+    const p = deck(s * (sf ? 0.748 : 0.795), sf ? 0.636 : 0.817, 0.012)
+    if (sf) p[1] += 0.061
+    return p
+  }
   const base = (s: number, t: number): P => {
     const p = blend(cowl(s), quarter(s), t)
-    p[1] = top(p[2], p[0] / width(p[2])) + 0.008
+    p[1] = top(p[2], p[0] / width(p[2])) + 0.008 + (sf ? 0.061 * smooth((t - 0.719) / 0.281) : 0)
     p[0] += s * 0.027 * sin(t * PI)
     return p
   }
@@ -578,6 +670,11 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   }
   panel(tint, 20, 5, (u, v) => rearCabin(u * 2 - 1, v))
   for (const s of both) {
+    if (sf)
+      panel(paint, 20, 6, (u, v) => {
+        const p = base(s, u)
+        return blend(p, deck(p[0] + s * 0.037, p[2], 0.003), v)
+      })
     panel(glass, 30, 11, (u, v) => {
       const p = blend(base(s, u), roof(u, s), v)
       const bend = windshield(s, v),
@@ -676,28 +773,37 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     }
     // A thin forged stalk and two-colour exterior mirror.
     const mirrorX = sf ? 1.02256 : 1.00557
-    const foot = deck(s * 0.792, -0.676, 0.008)
-    line(lacquer, [foot, [s * 0.93, 0.826, -0.607], [s * mirrorX, 0.857, -0.619]], 0.021, 12, 7)
+    const foot = side(s, sf ? -0.589 : -0.645, sf ? 0.654 : 0.646, -0.016)
+    const stem = sf ? carbon : paint
+    const mount = side(s, foot[2], foot[1] + 0.017, 0.002)
+    add(stem, new T.SphereGeometry(1, 14, 6).scale(0.021, 0.023, 0.053).translate(...mount))
+    panel(stem, 14, 9, (u, v) => {
+      const a = 2 * PI * u
+      const p = blend(foot, [s * (mirrorX - 0.005), 0.834, -0.699], v)
+      p[0] += s * (0.017 + 0.007 * v) * cos(a)
+      p[2] += (sf ? 0.032 : 0.037) * sin(a) - 0.006 * sin(v * PI)
+      return p
+    })
     add(
       lacquer,
       new T.SphereGeometry(1, 18, 9)
         .scale(0.129, 0.058, 0.093)
         .rotateY(s * 0.212)
-        .translate(s * mirrorX, 0.867, -0.629),
+        .translate(s * mirrorX, 0.851, -0.68),
     )
     add(
       paint,
       new T.SphereGeometry(1, 20, 8, 0, 2 * PI, 0, 1.52)
         .scale(0.13, 0.057, 0.093)
         .rotateY(s * 0.212)
-        .translate(s * mirrorX, 0.877, -0.627),
+        .translate(s * mirrorX, 0.861, -0.678),
     )
     add(
       chrome,
       new T.SphereGeometry(1, 16, 7)
         .scale(0.106, 0.043, 0.009)
         .rotateY(-s * 0.167)
-        .translate(s * mirrorX, 0.868, -0.554),
+        .translate(s * mirrorX, 0.852, -0.605),
     )
   }
   block(seat, [1.31, 0.167, 0.4], [0, 0.619, -0.722], 0.05)
@@ -834,24 +940,34 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       ])
     })
   }
-  // A pressed ridge with rolled edges and tapered ends, in the UV plane
-  // of the host panel. Its base is flush even on a double-curved surface.
-  function ridge(m: T.Material, map: Mapping, path: UV[], span: number, height: number) {
-    const curve = new T.CatmullRomCurve3(path.map(([x, y]) => new T.Vector3(x, y, 0)))
-    panel(m, 30, 7, (u, v) => {
-      const p = curve.getPointAt(u),
-        dir = curve.getTangentAt(u)
-      const fade = 0.24 + 0.76 * smooth(min(u, 1 - u) / 0.17)
-      const w = (v - 0.5) * span * fade
-      return map(p.x - w * dir.y, p.y + w * dir.x, 0.001 + fade * height * sin(PI * v))
-    })
-  }
   const clearLens = glass.clone()
   clearLens.color.setHex(0xaebed1)
-  clearLens.opacity = 0.067
+  clearLens.opacity = 0.042
   clearLens.depthWrite = false
   clearLens.metalness = 0.22
   clearLens.roughness = 0.118
+  // A flared perimeter, a return wall, and the recessed grille. All
+  // three share the same boundary so they read as one opening from low angles.
+  function duct(mapping: Mapping, path: UV[], depth: number, wall: T.Material = black) {
+    const cx = path.reduce((n, p) => n + p[0], 0) / path.length
+    const cy = path.reduce((n, p) => n + p[1], 0) / path.length
+    const count = path.length
+    const inner = path.map(([x, y]): UV => [mix(x, cx, 0.1), mix(y, cy, 0.18)])
+    patch(mesh, mapping, inner, 0.009)
+    for (let i = 0; i < count; i++) {
+      const a = path[i],
+        b = path[(i + 1) % count],
+        c = inner[i],
+        d = inner[(i + 1) % count]
+      const n = max(1, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.031))
+      panel(wall, n, 4, (u, v) => {
+        const x = mix(mix(a[0], b[0], u), mix(c[0], d[0], u), v)
+        const y = mix(mix(a[1], b[1], u), mix(c[1], d[1], u), v)
+        return mapping(x, y, mix(depth, 0.009, v * v))
+      })
+      panel(wall, n, 2, (u, v) => mapping(mix(a[0], b[0], u), mix(a[1], b[1], u), mix(depth, 0.001, v)))
+    }
+  }
   // Subdivide convex patches onto the local body surface, avoiding planar
   // decals floating over the rolled corners of a bumper.
   function patch(m: T.Material, map: Mapping, path: UV[], lift = 0.008) {
@@ -923,13 +1039,13 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
           y = j * 16 + (i % 2) * 8
         c.beginPath()
         for (let n = 0; n <= 6; n++) c.lineTo(x + 8 * cos((n * PI) / 3), y + 8 * sin((n * PI) / 3))
-        c.strokeStyle = '#484c50'
+        c.strokeStyle = '#42454a'
         c.lineWidth = 1.25
         c.stroke()
       }
   })
   grate.map!.wrapS = grate.map!.wrapT = T.RepeatWrapping
-  const mesh = mat(0xffffff, 0.15, 0.46)
+  const mesh = mat(0xced0d4, 0.31, 0.61)
   mesh.map = grate.map
   const emblem = paintedLabel(256, 320, (c) => {
     const path = new Path2D(
@@ -998,18 +1114,17 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     c.fillText(sf ? 'Ferrari' : 'Lamborghini', 384, 107, 740)
   })
   word.side = T.DoubleSide
-  const plateY = sf ? 0.418 : 0.497
-  panel(plate, 16, 3, (u, v) => back((u - 0.5) * 0.495, plateY + (v - 0.5) * 0.108, 0.023))
-  panel(word, 16, 3, (u, v) =>
-    back((u - 0.5) * (sf ? 0.227 : 0.325), (sf ? 0.722 : 0.701) + (v - 0.5) * 0.046, 0.022),
-  )
+  const plateY = sf ? 0.411 : 0.544
+  panel(plate, 16, 3, (u, v) => back((u - 0.5) * 0.495, plateY + (v - 0.5) * 0.108, 0.036))
+  if (sf) panel(word, 16, 3, (u, v) => deck((u - 0.5) * 0.214, 1.936 + (v - 0.5) * 0.054, 0.015))
+  else panel(word, 16, 3, (u, v) => back((u - 0.5) * 0.296, 0.746 + (v - 0.5) * 0.04, 0.024))
   panel(emblem, 6, 4, (u, v) =>
     deck((0.5 - u) * (sf ? 0.042 : 0.067), front + 0.149 + 0.078 * (v - 0.5), 0.008),
   )
   // Rotating wheels with staggered tyres, drilled iron rotors, two-tone
   // bevelled spokes and fixed calipers inside the rotating rim.
   const wheels: T.Group[] = []
-  const alloy = mat(sf ? 0xc6c8cb : 0x54545a, 0.78, 0.225)
+  const alloy = mat(sf ? 0xc6c8cb : 0x414147, 0.78, 0.225)
   for (const s of both)
     for (const end of both) {
       const wheel = new T.Group(),
@@ -1062,24 +1177,33 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       }
       for (let i = 0; i < 5; i++) {
         const t = i * PI * 0.4
-        for (const dir of both) {
+        // Machined SF90 five-spoke face, compared with the pentagonal
+        // split-Y pockets on the original LP 700 wheel.
+        for (const dir of sf ? [1] : both) {
           const spoke = (u: number, v: number): P => {
-            const r = mix(0.047, rim, u)
-            const angle =
-              t +
-              (sf ? 0.24 * u * u : 0) +
-              dir * (sf ? 0.039 + 0.158 * u : 0.108 + 0.227 * u) +
-              ((0.033 - 0.014 * u) * (v - 0.5)) / r
-            return [
-              s * (half - 0.019 + 0.022 * sin(u * PI * 0.786) - 0.019 * (v - 0.5) ** 2),
-              r * cos(angle),
-              r * sin(angle),
-            ]
+            const r = mix(0.041, rim, u)
+            const fork = sf ? 0.131 * u : dir * (0.075 + 0.239 * smooth((u - 0.14) / 0.86))
+            const span = sf ? 0.046 + 0.023 * bell(u - 0.86, 0.18) : 0.033 + 0.015 * u ** 4
+            const a = t + fork + (span * (v - 0.5)) / r
+            const x = half - 0.022 + 0.024 * sin(u * PI * 0.76) - 0.024 * (v - 0.5) ** 2
+            return [s * x, r * cos(a), r * sin(a)]
           }
-          w.panel(alloy, 8, 4, spoke)
-          for (const k of [0, 1])
-            w.panel(graphite, 7, 1, (u, v) => {
-              const [x, y, z] = spoke(u, k)
+          w.panel(sf ? lacquer : alloy, 10, 5, spoke)
+          if (sf)
+            w.panel(alloy, 10, 4, (u, v) => {
+              const p = spoke(u, 0.105 + v * (0.453 + 0.27 * u))
+              p[0] += s * 0.0018
+              return p
+            })
+          else
+            w.panel(graphite, 9, 2, (u, v) => {
+              const p = spoke(u, 0.216 + v * 0.525)
+              p[0] += s * 0.0011
+              return p
+            })
+          for (const edge of [0, 1])
+            w.panel(graphite, 9, 1, (u, v) => {
+              const [x, y, z] = spoke(u, edge)
               return [x - s * 0.026 * v, y, z]
             })
         }
@@ -1096,13 +1220,19 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       w.panel(emblem, 1, 1, (u, v) => [s * (half + 0.001), 0.037 * (v - 0.5), s * 0.031 * (0.5 - u)])
       w.finish()
       wheel.position.set(s * axis, radius + 0.0014, end * axle)
-      block(
-        sf ? gold : red,
-        [0.061, 0.172, 0.086],
-        [s * (axis + half - 0.064), radius + 0.024, end * axle - end * 0.157],
-        0.022,
-        [end * 0.1, 0, 0],
-      )
+      // Brake calipers remain fixed to the upright while the disc
+      // and wheel rotate. The end caps taper around the rotor.
+      const caliper = (u: number, v: number, push: number): P => {
+        const a = mix(-0.43, 0.664, u)
+        const r = 0.159 + 0.036 * v + 0.008 * sin(PI * u)
+        return [s * (axis + half - 0.058 + push), radius + r * sin(a), end * (axle - r * cos(a))]
+      }
+      const enamel = sf ? gold : red
+      panel(enamel, 16, 6, (u, v) => caliper(u, v, 0.017 * sin(PI * v) * sin(PI * u)))
+      for (const edge of [0, 1]) {
+        panel(enamel, 12, 2, (u, v) => caliper(u, edge, -0.037 * v))
+        panel(enamel, 5, 2, (u, v) => caliper(edge, u, -0.037 * v))
+      }
       wheels.push(wheel)
       root.add(wheel)
     }
@@ -1114,6 +1244,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     const bounds = new T.Box3().setFromObject(body, true)
     const wheelEdge = axle + 0.392
     const heightScale = spec.height / bounds.max.y
+    const smoothDerivative = (t: number) => 6 * t * (1 - t)
     for (const child of body.children) {
       const g = (child as T.Mesh).geometry
       const pos = g.getAttribute('position'),
@@ -1132,7 +1263,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         const shoulder = ramp((abs(z) - axle - 0.285) / 0.412)
         const low = ramp((0.493 - y) / 0.396)
         const factor = low * low * shoulder * shoulder * (3 - 2 * shoulder)
-        const raise = z > 0 ? (sf ? 0.108 : 0.125) : 0.021
+        const raise = z > 0 ? (sf ? 0.037 : 0.067) : 0.018
         const tighten = z > 0 ? 0.082 : 0.042
         const a = 1 - tighten * factor
         const fz = (low * low * 6 * shoulder * (1 - shoulder) * Math.sign(z)) / 0.412
@@ -1141,6 +1272,26 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         nn.set(normal.getX(i) / a, normal.getY(i), normal.getZ(i))
         nn.y = (nn.y + x * tighten * fy * nn.x) / (heightScale * (1 + raise * fy))
         nn.z = (nn.z + x * tighten * fz * nn.x - raise * fz * heightScale * nn.y) / dz
+        // The rear skid plate stays low below the exhaust, while
+        // the corner cuts climb toward the tread. Transform the normals
+        // by the inverse transpose of this second, independent lift.
+        if (z > axle + 0.2) {
+          const xx = x * a
+          const yy = heightScale * (y + raise * factor)
+          const outer = ramp((abs(xx) - 0.365) / 0.457)
+          const tip = ramp((newZ - axle - 0.223) / 0.222)
+          const low = ramp((0.517 - yy) / 0.394)
+          const h = sf ? 0.061 : 0.114
+          const ds = smoothDerivative
+          const rise = h * smooth(outer) * smooth(tip) * smooth(low)
+          const dx = ((h * ds(outer) * Math.sign(xx)) / 0.457) * smooth(tip) * smooth(low)
+          const dy = (-h * smooth(outer) * smooth(tip) * ds(low)) / 0.394
+          const dz = ((h * smooth(outer) * ds(tip)) / 0.222) * smooth(low)
+          pos.setY(i, yy + rise)
+          nn.y /= 1 + dy
+          nn.x -= nn.y * dx
+          nn.z -= nn.y * dz
+        }
         nn.normalize()
         normal.setXYZ(i, nn.x, nn.y, nn.z)
       }
@@ -1174,8 +1325,8 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
           w.rotation.set(-state.travel / w.position.y, w.position.z < 0 ? -state.steering : 0, 0, 'YXZ')
         }
         const braking = input.handbrake || (state.gear < 0 ? input.throttle : input.brake) > 0.05
-        tail.color.setHex(braking ? 0xff423c : 0xf31119)
-        glow.opacity = braking ? 0.82 : 0.4
+        tail.color.setHex(braking ? 0xff423c : 0xbe0f19)
+        glow.opacity = braking ? 0.6 : 0.085
         spill.opacity = braking ? 0.35 : 0.055
 
         brakeLens.color.setHex(braking ? 0xff2723 : 0x560408)
@@ -1197,7 +1348,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     side,
     patch,
     fillet,
-    ridge,
+    duct,
     clearLens,
     stroke,
     glow,

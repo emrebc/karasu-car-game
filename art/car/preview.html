@@ -7,6 +7,7 @@
     <script type="module">
       import * as T from 'three'
       import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+      import { showroom, studioGlass } from '../../src/showroom.ts'
       const selected = new URLSearchParams(location.search).get('car') || 'mercedes'
       const modules = import.meta.glob('../../src/cars/*.ts')
       const { createCar, spec } = await modules['../../src/cars/' + selected + '.ts']()
@@ -16,19 +17,33 @@
       document.body.append(renderer.domElement)
       renderer.toneMapping = T.ACESFilmicToneMapping
       const scene = new T.Scene()
-      scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.015).texture
-      scene.background = new T.Color(0xbccee0)
-      const light = new T.DirectionalLight(0xffe9cd, 2)
-      light.position.set(-10, 8, 10)
-      scene.add(light)
+      if (thumbnail) {
+        renderer.toneMappingExposure = 0.91
+        showroom(renderer, scene)
+      } else {
+        // Keep reference captures comparable to earlier mesh revisions.
+        scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.015).texture
+        scene.background = new T.Color(0xbccee0)
+        const light = new T.DirectionalLight(0xffe9cd, 2)
+        light.position.set(-10, 8, 10)
+        scene.add(light)
+      }
       const floor = new T.Mesh(new T.PlaneGeometry(100, 100), new T.MeshStandardMaterial({ color: 0x565851 }))
       floor.rotation.x = -Math.PI / 2
       scene.add(floor)
       const camera = new T.PerspectiveCamera(38, 1120 / 708, 0.01, 200)
       const car = createCar(scene)
+      if (thumbnail) studioGlass(car.root, scene.environment)
       window.dimensions = () => {
         const bounds = new T.Box3()
         const wheels = []
+        car.root.traverse((node) => {
+          if (!node.isMesh) return
+          for (const attribute of ['position', 'normal']) {
+            const values = node.geometry.attributes[attribute]?.array
+            if (values && !values.every(Number.isFinite)) throw new Error(spec.id + ' ' + attribute)
+          }
+        })
         for (const node of car.root.children) {
           if (node.isGroup) {
             bounds.expandByObject(node, true)

@@ -29,3 +29,9 @@ Modelin hedef ölçüleri 4,686 m uzunluk, aynalarla 2,020 m genişlik, 1,442 m 
 `npm run verify:car` komutu Chrome'da gerçek geometri boyutlarını ve aks konumlarını denetler. Farklı bakış açılarını ve fren lambalarını karşılaştırmak için kareleri `test-results/car/` dizinine yazar.
 
 Gövde modelini değiştirdikten sonra `npm run thumbnails` ile altı araç kartının saydam WebP görsellerini yenile. Duraklatma menüsündeki Garaj kartı, seçili boya ile oyuncu seçimini onayladığında yeniden çizilir.
+
+## Çok açılı model incelemeleri
+
+[Mercedes-Benz C 200](mercedes-references.md) · [BMW 320i ve Volkswagen Scirocco](euro-references.md) · [Ferrari SF90 Stradale ve Lamborghini Aventador](super-references.md) · [Porsche 911 Carrera](porsche-references.md)
+
+Stüdyoda ve araç seçim kartlarında aynı ışık düzeni kullanılıyor. Sürüş sırasında yansımalar için otomobilin çevresi altı yönden örnekleniyor. Stüdyo testinin sabit ışığı, geometri değişikliklerini önceki sürümle aynı koşullarda karşılaştırmaya yarar. Her modelin 11 görünüşü alınır. Test ayrıca köşelerin ve yüzey normallerinin geçerli sayılardan oluştuğunu denetler.

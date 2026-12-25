@@ -281,12 +281,12 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const hatch = spec.id === 'scirocco'
   const axleDistance = spec.wheelbase / 2
   const front = -spec.front + 0.018,
-    rear = spec.length - spec.front - (hatch ? 0 : 0.00283)
+    rear = spec.length - spec.front
   const sill = axleDistance - 0.389
-  const screenBase = hatch ? 1.872 : 1.808
-  const cowl = hatch ? -1.213 : -1.036
-  const mirror = hatch ? 0.9297 : 0.9057
-  const mirrorZ = hatch ? -0.831 : -0.674
+  const screenBase = hatch ? 1.882 : 1.906
+  const cowl = hatch ? -1.064 : -0.959
+  const mirror = hatch ? 0.925 : 0.901
+  const mirrorZ = hatch ? -0.737 : -0.598
 
   const root = new T.Group(),
     body = new T.Group()
@@ -347,18 +347,18 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const paint = new T.MeshPhysicalMaterial({
     color: spec.colors[0][2],
     name: 'bodyPaint',
-    roughness: 0.21,
-    metalness: 0.68,
+    roughness: 0.237,
+    metalness: 0.734,
     clearcoat: 1,
-    clearcoatRoughness: 0.095,
+    clearcoatRoughness: 0.123,
     side: T.DoubleSide,
   })
   const glass = new T.MeshPhysicalMaterial({
-    color: 0x112128,
-    metalness: 0.42,
+    color: 0x21353b,
+    metalness: 0.185,
     roughness: 0.067,
     clearcoat: 0.95,
-    opacity: 0.89,
+    opacity: 0.848,
     transparent: true,
     side: T.DoubleSide,
   })
@@ -386,9 +386,9 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       float flake=speck(carP*432.);
       float dust=speck(carP*147.);
       float rearSpray=1.-smoothstep(.17,.66,carP.y);
-      float film=rearSpray*(.08+.14*smoothstep(.74,.97,dust));
-      roughnessFactor+=flake*.035+.31*film;
-      diffuseColor.rgb=mix(diffuseColor.rgb*(.947+flake*.085),vec3(.107,.078,.062),film);
+      float film=rearSpray*(.03+.062*smoothstep(.74,.97,dust));
+      roughnessFactor+=flake*.019+.31*film;
+      diffuseColor.rgb=mix(diffuseColor.rgb*(.953+flake*.068),vec3(.107,.078,.062),film);
     `,
       )
   }
@@ -430,7 +430,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const chrome = mat(0xe7e9ea, 0.86, 0.168)
   const black = mat(0x080a0e, 0.24, 0.55)
   const red = mat(0x710414, 0.38, 0.2)
-  const tail = new T.MeshBasicMaterial({ color: 0xff0b18, toneMapped: false, side: T.DoubleSide })
+  const tail = new T.MeshBasicMaterial({ color: 0xf92319, toneMapped: false, side: T.DoubleSide })
   const brakeLens = new T.MeshBasicMaterial({ color: 0x560408, toneMapped: false })
   const stop = new T.MeshBasicMaterial({ color: 0xff6350, toneMapped: false, side: T.DoubleSide })
   const head = new T.MeshBasicMaterial({ color: 0xeaffff, toneMapped: false, side: T.DoubleSide })
@@ -448,7 +448,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   glow.side = T.DoubleSide
   glow.blending = T.AdditiveBlending
   glow.toneMapped = false
-  glow.opacity = 0.47
+  glow.opacity = 0.226
   const spill = paintedLabel(128, 128, (ctx) => {
     const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64)
     g.addColorStop(0, '#e7080afa')
@@ -471,22 +471,28 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const fender = (z: number) => Math.exp(-(((abs(z) - axleDistance) / (hatch ? 0.438 : 0.517)) ** 2))
   const width = (z: number) =>
     hatch
-      ? 0.841 + (0.057 + (z > 0 ? 0.011 : 0)) * fender(z) - 0.05 * (z / (z < 0 ? front : rear)) ** 9
-      : 0.862 + 0.043 * fender(z) - 0.069 * (z / (z < 0 ? front : rear)) ** 10
+      ? 0.862 + (0.04 + (z > 0 ? 0.006 : 0)) * fender(z) - 0.042 * (z / (z < 0 ? front : rear)) ** 14
+      : 0.883 + 0.021 * fender(z) - 0.042 * (z / (z < 0 ? front : rear)) ** 15
+  // The 3-Series shoulder descends to the headlights. The Scirocco
+  // keeps its belt almost level before climbing over the rear wheel.
   const deck = (z: number) =>
     hatch
-      ? 0.88 +
-        0.053 * z -
-        0.066 * max(0, -z - 1.152) ** 2 +
-        0.018 * ease((z - 0.43) / 1.025) +
-        0.029 * fender(z)
-      : 0.922 +
-        0.041 * z -
-        0.082 * max(0, -z - 1.08) ** 2 -
-        0.147 * max(0, z - 1.853) ** 2 +
+      ? 0.91 +
+        0.011 * z -
+        0.18 * max(0, -z - 1.057) ** 2 +
+        0.065 * ease((z - 0.289) / 1.145) +
+        0.009 * fender(z)
+      : 0.956 +
+        0.024 * z -
+        0.161 * max(0, -z - 1.005) ** 2 -
+        0.043 * max(0, z - 1.905) ** 2 +
         0.018 * fender(z) +
-        0.014 * Math.exp(-(((z - 2.35) / 0.095) ** 2))
-  const crown = (z: number, k: number) => deck(z) + 0.038 - (z < 0 ? 0.086 : hatch ? 0.109 : 0.096) * k ** 4
+        0.009 * Math.exp(-(((z - 2.354) / 0.069) ** 2))
+  const crown = (z: number, k: number) =>
+    deck(z) +
+    0.037 -
+    (z < 0 ? (hatch ? 0.028 : 0.046) : hatch ? 0.083 : 0.079) * k ** 4 +
+    (z < 0 ? (hatch ? 0.047 : 0.014) * k ** 2 : 0)
   // Leave the wheel-centre sections on-axis. The bumper wraps only
   // beyond the hub, with a continuous slope through the wheel opening.
   const bent = (z: number, x: number) => {
@@ -498,37 +504,52 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         q *
         q *
         (1.49 - 0.49 * q) *
-        (hatch ? 0.129 * x * x + 0.119 * x ** 8 : 0.127 * x * x + 0.115 * x ** 8)
+        (hatch ? 0.102 * x * x + 0.139 * x ** 8 : 0.117 * x * x + 0.102 * x ** 8)
     )
   }
   const lower = (y: number) =>
-    1 - 0.093 * ramp((0.446 - y) / 0.289) ** 2 - (hatch ? 0.058 : 0.043) * ramp((y - 0.522) / 0.47) ** 2
+    1 - 0.072 * ramp((0.446 - y) / 0.289) ** 2 - (hatch ? 0.047 : 0.038) * ramp((y - 0.522) / 0.47) ** 2
   function face(s: number, x: number, y: number) {
     const z = s < 0 ? front : rear,
       k = x / (width(z) * lower(y))
     let drop: number
     let press = 0
     if (s < 0) {
-      drop = (hatch ? 0.068 : 0.047) * ease((y - 0.546) / 0.19) + 0.044 * ramp((0.377 - y) / 0.231) ** 2
+      drop =
+        (hatch ? 0.041 : 0.028) * ease((y - 0.504) / 0.193) +
+        0.035 * ramp((0.321 - y) / 0.179) ** 2 +
+        0.012 * ease((0.444 - y) / 0.058) -
+        0.01 * ease((0.249 - y) / 0.052)
+      const sidePocket = ease((abs(x) - 0.386) / 0.154) * ease((0.821 - abs(x)) / 0.116)
+      press =
+        (hatch ? 0.016 : 0.026) * sidePocket * ease((0.448 - y) / 0.096) * ease((y - 0.188) / 0.054) +
+        0.013 * ease((0.529 - abs(x)) / 0.075) * ease((0.39 - y) / 0.067) * ease((y - 0.181) / 0.067) +
+        0.006 *
+          ease((abs(x) - 0.405) / 0.126) *
+          ease((0.717 - y) / 0.082) *
+          ease((y - 0.47) / 0.075) *
+          ease((0.777 - abs(x)) / 0.076)
     } else if (hatch) {
       // Scirocco has the plate low in the bumper below the hatch and emblem.
       drop =
-        0.064 * ease((y - 0.534) / 0.145) +
-        0.064 * ease((y - 0.861) / 0.192) +
-        0.036 * ease((0.35 - y) / 0.198)
+        0.068 * ease((y - 0.599) / 0.088) +
+        0.071 * ease((y - 0.826) / 0.204) +
+        0.044 * ease((0.405 - y) / 0.25) +
+        0.017 * ease((0.389 - y) / 0.041)
       press =
         0.066 *
-        ease((0.586 - abs(x) - 0.177 * ramp((y - 0.292) / 0.183)) / 0.126) *
-        ease((y - 0.254) / 0.075) *
-        ease((0.515 - y) / 0.068)
+        ease((0.59 - abs(x) - 0.18 * ramp((y - 0.363) / 0.171)) / 0.126) *
+        ease((y - 0.347) / 0.05) *
+        ease((0.561 - y) / 0.042)
     } else {
       drop =
-        0.075 * ease((y - 0.466) / 0.143) +
-        0.022 * ease((y - 0.859) / 0.151) +
+        0.078 * ease((y - 0.454) / 0.16) +
+        0.016 * ease((y - 0.487) / 0.029) +
+        0.013 * ease((y - 0.852) / 0.177) +
         0.054 * ease((0.352 - y) / 0.184)
-      press = 0.052 * ease((0.392 - abs(x)) / 0.084) * ease((y - 0.568) / 0.072) * ease((0.827 - y) / 0.036)
+      press = 0.052 * ease((0.393 - abs(x)) / 0.073) * ease((y - 0.572) / 0.081) * ease((0.833 - y) / 0.033)
     }
-    const radius = s > 0 ? (hatch ? 0.047 : 0.044) : 0.052
+    const radius = s > 0 ? (hatch ? 0.036 : 0.029) : 0.052
     const roll = radius * ramp(1 - (crown(z, k) - y) / radius) ** 3 * (1 - k ** 8)
     return bent(z, k) - s * (drop * max(0, 1 - k ** 6) + press + roll)
   }
@@ -541,24 +562,28 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       low = arch(z),
       f = fender(z),
       w = width(z)
-    const crease = hatch ? h - 0.149 : 0.785 + 0.037 * z
-    const waist = hatch ? 0.014 * f : 0.008
+    const crease = hatch ? 0.803 + 0.049 * z + 0.029 * f : 0.796 + 0.049 * z
+    const waist = hatch ? 0.012 * f : 0.005
+    // Keep a narrow shoulder break through the F30 door handles. The VW
+    // door is convex, with a broad concavity just above the rubbing strip.
+    const door = 1 - ease((abs(z) - 0.7) / 0.412)
+    const mount = 0.294 + 0.012 * z
     const profile = [
-      [0.946, low],
-      [0.983, low + 0.009],
-      [0.997, low + 0.017],
-      [1, max(low + 0.024, 0.217)],
-      [0.994, max(low + 0.031, 0.273 + 0.034 * z)],
-      [hatch ? 0.961 : 0.973, max(low + 0.038, 0.37 + 0.027 * z)],
-      [0.984, max(low + 0.045, min(h - 0.17, 0.524 + 0.02 * z))],
-      [0.998, max(low + 0.052, min(h - 0.143, crease - 0.061))],
-      [1, max(low + 0.059, min(h - 0.124, crease - 0.013))],
-      [0.996, max(low + 0.066, min(h - 0.098, crease))],
-      [0.979, max(low + 0.074, h - 0.091 + waist)],
-      [0.95, h - 0.054 + waist],
-      [0.924, h - 0.025 + waist * 0.78],
-      [0.892, h - 0.012 + 0.007 * f],
-      [0.842, h + 0.001 + 0.007 * f],
+      [0.961 - 0.03 * door, low],
+      [0.982 - 0.018 * door, low + 0.008],
+      [0.993 - 0.006 * door, low + 0.019],
+      [0.994 - 0.006 * door, max(low + 0.025, mount - 0.018)],
+      [0.997 - 0.006 * door, max(low + 0.034, mount)],
+      [0.986 - (hatch ? 0.045 : 0.034) * door, max(low + 0.044, 0.387 + 0.033 * z)],
+      [0.993 - (hatch ? 0.026 : 0.016) * door, max(low + 0.052, min(h - 0.188, 0.574 + 0.029 * z))],
+      [0.998 - 0.006 * door, max(low + 0.059, min(h - 0.161, crease - (hatch ? 0.053 : 0.046)))],
+      [1, max(low + 0.064, min(h - 0.138, crease - (hatch ? 0.025 : 0.011)))],
+      [hatch ? 0.993 : 0.999, max(low + 0.074, min(h - 0.112, crease))],
+      [hatch ? 0.964 : 0.977, max(low + 0.081, h - 0.088 + waist)],
+      [hatch ? 0.931 : 0.959, h - 0.073 + waist],
+      [hatch ? 0.917 : 0.929, h - 0.033 + waist * 0.78],
+      [0.899, h - 0.011 + 0.004 * f],
+      [0.838, h + 0.001 + 0.007 * f],
       [0.753, h + 0.007 + 0.008 * f],
       [0.689, h + 0.008 + 0.005 * f],
       [0.572, h + 0.017],
@@ -610,14 +635,25 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     })
     for (const axle of both) {
       const z = axle * axleDistance
+      // A continuous dark inner fender hides the chassis through the
+      // gap above a tyre and keeps the rolled lip shadowed in side views.
+      panel(black, 42, 2, (u, v) => {
+        const a = u * PI,
+          d = z + 0.364 * cos(a)
+        return [s * (width(d) - 0.014 - v * 0.255), 0.33 + 0.364 * sin(a), bent(d, 1)]
+      })
       // Round over the arch lip, fading it into each vertical return.
       panel(paint, 56, 5, (u, v) => {
         const t = (u * 56 - 6) / 44
         const a = PI * ramp(t)
         const fall = (abs(t - ramp(t)) * 44) / 6
-        const d = z + (0.365 + 0.04 * v + 0.017 * fall * (1 - v)) * cos(a)
-        const depth = 0.005 - 0.013 * v * v - 0.025 * fall ** 1.6
-        return [s * (width(d) + depth), 0.33 + (0.364 + 0.04 * v) * sin(a) - fall * 0.16, bent(d, 1)]
+        const d = z + (0.365 + (hatch ? 0.035 : 0.037) * v + 0.017 * fall * (1 - v)) * cos(a)
+        const depth = 0.002 - 0.014 * v ** 1.87 - 0.025 * fall ** 1.6
+        return [
+          s * (width(d) + depth),
+          0.33 + (0.364 + (hatch ? 0.035 : 0.037) * v) * sin(a) - fall * 0.16,
+          bent(d, 1),
+        ]
       })
       line(
         black,
@@ -630,35 +666,28 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       )
     }
     // The coupé has one long door on each flank. The saloon has four shorter doors.
-    const seam = (points: number[][]) => {
-      const p = points
-        .flatMap(([t, z], i) => {
-          const a = points[max(0, i - 1)]
-          return Array.from({ length: i ? 4 : 1 }, (_, j) => [
-            mix(a[0], t, (j + 1) / 4),
-            mix(a[1], z, (j + 1) / 4),
-          ])
-        })
-        .map(([t, z]) => {
-          const [x, y, d] = shell(z, s, t)
-          return [x + 0.0019 * s, y, d] as P
-        })
-      line(black, p, 0.0026, p.length + 14, 4)
-    }
-    for (const z of hatch ? [-0.858, 0.512] : [-0.889, 0.226]) {
-      seam(
-        Array.from({ length: 14 }, (_, i) => [i, z - 0.038 * sin((PI * i) / 13) + 0.052 * ramp(1 - i / 4)]),
+    const flank = (y: number, z: number, off: number) => atHeight(s, y, z, off)
+    for (const z of hatch ? [-0.787, 0.544] : [-0.768, 0.306]) {
+      const back = z > 0
+      // The door opening starts above the rocker, not on the undertray.
+      line(
+        black,
+        samples(58, (u) => {
+          const d = z + (back ? -0.036 : -0.015) * sin(u * PI) + (back ? -0.027 : 0.021) * (1 - u) ** 8
+          return flank(mix(0.295 + 0.012 * z, shell(z, s, 13)[1], u), d, 0.002)
+        }),
+        0.0024,
+        62,
       )
     }
-    const flank = (y: number, z: number, off: number) => atHeight(s, y, z, off)
     // Rake the back door over the wheel house on an independent curve.
     // The wheel aperture rises steeply here, so interpolate by height.
     if (!hatch)
       line(
         black,
         samples(62, (u) => {
-          const z = axleDistance - 0.416 + 0.37 * u ** 2.6 + 0.011 * (1 - u) ** 6
-          const y = mix(0.171, shell(axleDistance - 0.046, s, 13)[1], u)
+          const z = axleDistance - 0.464 + 0.396 * u ** 1.32 - 0.025 * (1 - u) ** 5
+          const y = mix(0.306, shell(axleDistance - 0.068, s, 13)[1], u)
           return flank(y, z, 0.0024)
         }),
         0.0026,
@@ -669,8 +698,8 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       graphite,
       samples(18, (u) =>
         flank(
-          0.536 + (hatch ? 0.229 : 0.172) * u ** 4,
-          axleDistance + 0.322 + (hatch ? 0.246 : 0.465) * u,
+          (hatch ? 0.691 : 0.59) + (hatch ? 0.127 : 0.186) * u ** 1.1,
+          axleDistance + (hatch ? 0.183 : 0.256) + (hatch ? 0.335 : 0.617) * u,
           0.0014,
         ),
       ),
@@ -686,20 +715,59 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         0.0026,
         30,
       )
-    for (const z of hatch ? [0.309] : [0.047, 1.007]) {
-      const [x, y] = shell(z, s, hatch ? 10 : 9)
-      block(graphite, [0.022, 0.045, 0.161], [x, y + 0.007, z], 0.013)
-      block(paint, [0.041, 0.036, 0.194], [x + 0.017 * s, y + 0.011, z], 0.015)
-      block(hatch ? paint : graphite, [0.018, 0.012, 0.168], [x + 0.036 * s, y + 0.018, z], 0.006)
+    for (const z of hatch ? [0.381] : [0.14, 1.081]) {
+      const h = hatch ? 0.779 : 0.808 + 0.052 * z
+      // Sculpted pull pocket, return lips and floating bridge. Use the same
+      // curvature as the door rather than a rectangular block on its tangent.
+      const pocket = (u: number, v: number): P => {
+        const a = u * 2 * PI
+        return flank(h + 0.037 * sin(a) * v, z + 0.081 * cos(a) * v, 0.007 + 0.002 * v)
+      }
+      panel(graphite, 30, 6, pocket)
+      panel(paint, 25, 5, (u, v) => {
+        const p = pocket(0.52 + 0.46 * u, 0.24 + 0.76 * v)
+        p[0] += 0.004 * s
+        return p
+      })
+      const pull = (u: number, v: number): P => {
+        const a = 2 * PI * v
+        const bulge = 0.012 + 0.009 * sin(PI * u)
+        return flank(
+          h + 0.008 + bulge * sin(a),
+          z + 0.191 * (u - 0.5),
+          0.016 + 0.015 * sin(PI * u) + 0.014 * cos(a),
+        )
+      }
+      panel(paint, 20, 10, pull)
+      for (const k of [0, 1]) {
+        panel(paint, 14, 2, (u, v) => {
+          const [x, y, d] = pull(k, u)
+          return [mix(x, flank(h, d, 0)[0], v), mix(y, h, v), d]
+        })
+      }
+      line(
+        graphite,
+        samples(16, (v) => pull(0.861, v)),
+        0.0018,
+      )
+      line(
+        gunmetal,
+        samples(16, (u) => pull(0.07 + 0.756 * u, 0.119)),
+        0.0016,
+      )
     }
-    line(
-      hatch ? graphite : paint,
-      samples(13, (u) => {
-        const [x, y, z] = shell(mix(-sill, sill, u), s, 3)
-        return [x, y + 0.023, z]
-      }),
-      0.008,
-    )
+    const cut = (u: number, v: number): P => {
+      const z = mix(-sill + 0.009, sill - 0.023, u)
+      const height = hatch ? 0.052 * (1 - 0.38 * u ** 8) : 0.005
+      return flank(0.294 + 0.012 * z + height * (v - 0.5), z, 0.002 + 0.012 * sin(v * PI))
+    }
+    panel(hatch ? graphite : black, 44, 6, cut)
+    if (hatch)
+      line(
+        black,
+        samples(32, (u) => cut(u, 0.05)),
+        0.003,
+      )
     block(black, [0.084, 0.029, 2 * sill], [0.83 * s, 0.155, 0])
   }
   block(black, [1.49, 0.31, spec.length - 0.656], [0, 0.306, (front + rear) / 2], 0.079)
@@ -709,22 +777,26 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const roof = (u: number, k: number): P =>
     hatch
       ? [
-          k * (0.59 + 0.062 * sin(PI * u) + 0.019 * u),
-          1.406 - 0.072 * (2 * u - 1) ** 2 - 0.043 * k * k - 0.022 * k ** 6 - 0.011 * u,
-          -0.456 + 1.918 * u + 0.075 * k * k * (1 - 2 * u),
+          k * (0.576 + 0.076 * sin(PI * u) + 0.021 * u),
+          1.406 - 0.049 * (2 * u - 1) ** 2 - 0.038 * k * k - 0.021 * k ** 6 - 0.005 * u,
+          -0.33 + 1.879 * u + 0.066 * k * k * (1 - 2 * u),
         ]
       : [
-          k * (0.564 + 0.068 * sin(PI * u)),
-          1.429 - 0.084 * (2 * u - 1) ** 2 - 0.045 * k * k - 0.023 * k ** 6,
-          -0.293 + 1.376 * u + 0.071 * k * k * (1 - 2 * u),
+          k * (0.571 + 0.069 * sin(PI * u)),
+          1.429 - 0.043 * (2 * u - 1) ** 2 - 0.016 * (2 * u - 1) ** 4 - 0.038 * k * k - 0.019 * k ** 6,
+          -0.185 + 1.247 * u + 0.061 * k * k * (1 - 2 * u),
         ]
   panel(paint, 34, 24, (u, v) => roof(v, 2 * u - 1))
+  panel(graphite, 20, 9, (u, v) => {
+    const [x, y, z] = roof(v, 0.99 * (2 * u - 1))
+    return [x, y - 0.015, z]
+  })
   const pane = (end: number, t: number, k: number): P => {
     const [x, y, z] = roof(end, k)
-    const d = end ? screenBase - (hatch ? 0.166 : 0.103) * k * k : cowl + 0.163 * k * k
+    const d = end ? screenBase - (hatch ? 0.109 : 0.112) * k * k : cowl + 0.163 * k * k
     return [
       mix(x, k * (end ? 0.746 : 0.768), t) + k * (end ? 0.033 : 0.037) * sin(t * PI),
-      mix(y, deck(d) + 0.039 - 0.046 * k * k, t) + (end ? (hatch ? 0.024 : 0.036) : 0.053) * sin(t * PI),
+      mix(y, deck(d) + 0.039 - 0.046 * k * k, t) + (end ? (hatch ? 0.011 : 0.018) : 0.034) * sin(t * PI),
       mix(z, d, t) + (end ? 0.023 : -0.027) * sin(t * PI) * (1 - k * k),
     ]
   }
@@ -764,18 +836,24 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       // Transfinite blend. Both screens and the roof rail match along
       // their entire shared edges, including the curved header corners.
       const at = (k: number) => mix(a[k], b[k], u) + (p[k] - mix(p0[k], p1[k], u)) * (1 - v)
-      const fullness = 0.042 * v + 0.015 * sin(PI * v)
+      const fullness = 0.021 * v + 0.016 * sin(PI * v)
       const z = at(2)
       const sillHeight = deck(z) - 0.007
       const sillOffset = sillHeight - mix(pane(0, 1, s)[1], pane(1, 1, s)[1], u)
       return [at(0) + s * (fullness * sin(u * PI) + off), at(1) + sillOffset * v ** 3, z]
     }
-    const left = (v: number) => 0.035 - 0.012 * v + 0.061 * (1 - v) ** 5
-    const right = (v: number) =>
-      hatch
-        ? 0.798 - 0.051 * v + 0.059 * sin(PI * v) - 0.065 * v ** 8 - 0.032 * (1 - v) ** 8
-        : 0.819 + 0.064 * sin(PI * v) - 0.089 * (1 - v) ** 5 - 0.056 * v ** 10
-    const glazingDepth = (u: number) => (hatch ? 1 - 0.159 * u ** 3 : 1)
+    const left = (v: number) => 0.025 - 0.018 * v + 0.106 * (1 - v) ** 6
+    // Project the C-pillar to a longitudinal position. This is independent
+    // of the strongly raked windscreen edge, especially at the Hofmeister kink.
+    const right = (v: number) => {
+      const start = pane(0, v, s)[2],
+        finish = pane(1, v, s)[2]
+      const z = hatch
+        ? 1.139 + 0.059 * sin(v * PI) - 0.215 * v ** 6 - 0.142 * (1 - v) ** 8
+        : 0.884 + 0.797 * v - 0.404 * v ** 4 - 0.112 * (1 - v) ** 6
+      return ramp((z - start) / (finish - start))
+    }
+    const glazingDepth = (u: number) => (hatch ? 1 - 0.131 * u ** 3 : 1)
     const window = (u: number, v: number, off = 0) => {
       const t = v * glazingDepth(u)
       return side(mix(left(t), right(t), u), t, off)
@@ -795,7 +873,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         32,
       )
       line(
-        hatch ? graphite : chrome,
+        hatch ? graphite : gunmetal,
         samples(25, (u) => window(u, d, 0.014)),
         0.007,
         32,
@@ -809,24 +887,30 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         24,
       )
       line(
-        hatch ? graphite : chrome,
+        hatch ? graphite : gunmetal,
         samples(20, (v) => window(u, 0.09 + 0.875 * v, 0.014)),
         0.007,
         24,
       )
     }
     for (const [u, w] of hatch
-      ? [[0.548, 0.043]]
+      ? [[0.528, 0.046]]
       : [
-          [0.412, 0.058],
-          [0.73, 0.012],
+          [0.436, 0.058],
+          [0.701, 0.014],
         ]) {
       panel(black, 4, 16, (a, b) =>
-        side(u + ((2 * a - 1) * w) / (1 + b), 0.089 + b * (hatch ? 0.845 : 0.877), 0.009),
+        side(
+          u + (hatch ? 0 : u > 0.6 ? 0.026 : -0.019) * b + ((2 * a - 1) * w) / (1 + b),
+          0.089 + b * (hatch ? 0.845 : 0.877),
+          0.009,
+        ),
       )
       line(
         graphite,
-        samples(9, (v) => side(u, 0.106 + (hatch ? 0.809 : 0.843) * v, 0.012)),
+        samples(9, (v) =>
+          side(u + (hatch ? 0 : u > 0.6 ? 0.026 : -0.019) * v, 0.106 + (hatch ? 0.809 : 0.843) * v, 0.012),
+        ),
         0.003,
       )
     }
@@ -854,33 +938,65 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     // Front and rear head restraints, parcel shelf and mirror repeaters.
     for (const z of [0.32, 1.213]) {
       block(graphite, [0.49, 0.48, 0.174], [s * 0.368, 0.801, z], 0.059, [0.174, 0, 0])
-      block(black, [0.23, 0.173, 0.147], [s * 0.368, z > 1 ? 1.053 : 1.11, z + 0.066], 0.059)
+      block(black, [0.256, 0.185, 0.152], [s * 0.368, z > 1 ? 1.053 : 1.11, z + 0.066], 0.059)
     }
-    block(black, [0.192, 0.042, 0.077], [0.823 * s, 0.946, mirrorZ - 0.05], 0.016, [0, -s * 0.34, s * 0.33])
-    block(graphite, [0.204, 0.097, 0.129], [mirror * s, 0.989, mirrorZ], 0.046, [0, -s * 0.28, 0])
-    block(paint, [0.209, 0.077, 0.137], [mirror * s, 1.016, mirrorZ - 0.001], 0.038, [0, -s * 0.28, 0])
-    add(
-      gunmetal,
-      new T.SphereGeometry(1, 16, 8)
-        .scale(0.088, 0.044, 0.008)
-        .rotateY(-s * 0.28)
-        .translate((mirror - 0.011) * s, 0.997, mirrorZ + 0.067),
+    const mirrorY = hatch ? 1.015 : 1.046
+    block(graphite, [0.136, 0.052, 0.077], [s * (mirror - 0.091), mirrorY - 0.054, mirrorZ - 0.026], 0.025, [
+      0,
+      -s * 0.336,
+      s * 0.449,
+    ])
+    // Swept, tapered mirror housing, lower shell and integral turn indicator.
+    const housing = (u: number, v: number): P => {
+      const t = 2 * PI * u
+      const f = cos(t),
+        g = sin(t)
+      const radius = 1 - 0.79 * v ** 2.48
+      const y = 0.063 * g * radius
+      return [
+        s * (mirror + 0.109 * f * radius + 0.008 * g),
+        mirrorY + y + 0.011 * f,
+        mirrorZ + 0.048 - 0.142 * v + 0.028 * f * radius,
+      ]
+    }
+    panel(paint, 18, 8, (u, v) => housing(0.548 * u, v))
+    panel(graphite, 17, 8, (u, v) => housing(0.548 + 0.452 * u, v))
+    panel(paint, 28, 2, (u, v) => {
+      const [x, y, z] = housing(u, 1)
+      return [mix(x, s * mirror, v), mix(y, mirrorY, v), z]
+    })
+    panel(gunmetal, 32, 5, (u, v) => {
+      const [x, y, z] = housing(u, 0)
+      return [mix(s * mirror, x, v), mix(mirrorY, y, v), mix(mirrorZ + 0.051, z, v)]
+    })
+    line(
+      black,
+      samples(32, (u) => housing(u, 0)),
+      0.0055,
+      36,
     )
     line(
+      chrome,
+      samples(21, (u) => housing(0.017, 0.17 + 0.76 * u)),
+      0.0045,
+      25,
+    )
+    // Fine front fender shut line and the lower edge of the bonnet.
+    line(
       graphite,
-      samples(24, (u) => [
-        (mirror - 0.011) * s + 0.089 * cos(2 * PI * u),
-        0.997 + 0.045 * sin(2 * PI * u),
-        mirrorZ + 0.067 + 0.026 * s * cos(2 * PI * u),
-      ]),
-      0.004,
+      samples(22, (u) => atHeight(s, 0.617 + 0.077 * u, -axleDistance - 0.226 - 0.325 * u, 0.0022)),
+      0.0023,
+      24,
+    )
+    line(
+      black,
+      samples(24, (u) => {
+        const [x, y, z] = shell(front, s, mix(hatch ? 17 : 16, 22, u))
+        return [x, y + 0.001, z]
+      }),
+      0.0027,
       26,
     )
-    block(chrome, [0.164, 0.012, 0.018], [(mirror + 0.014) * s, 0.992, mirrorZ - 0.06], 0.005, [
-      0,
-      -s * 0.28,
-      0,
-    ])
     // Radiused bonnet and boot lid seams, tucked into the shoulder.
     for (const end of hatch ? [front] : [front, rear]) {
       line(
@@ -889,7 +1005,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
           const [x, y, z] = shell(
             mix(end, end > 0 ? screenBase - 0.09 : cowl + 0.092, u),
             s,
-            end > 0 ? 15 : 16,
+            end > 0 ? 15 : hatch ? 17 - 4.62 * u : 16 - 2.51 * u,
           )
           return [x, y + 0.001, z]
         }),
@@ -920,7 +1036,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     clear = mat(0x989ca0, 0.42, 0.155)
   const diffuser = mat(0x1d1d1d, 0.4, 0.51)
   const ruby = new T.MeshPhysicalMaterial({
-    color: hatch ? 0x6c000d : 0x7d0011,
+    color: hatch ? 0x530009 : 0x78000e,
     metalness: 0.38,
     roughness: 0.19,
     clearcoat: 1,
@@ -929,25 +1045,25 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   })
   const reflector = mat(0xc90008, 0.46, 0.19)
   const rearCover = new T.MeshPhysicalMaterial({
-    color: 0x680918,
+    color: 0x500614,
     metalness: 0.16,
     clearcoat: 1,
     clearcoatRoughness: 0.064,
     roughness: 0.097,
     transparent: true,
-    opacity: 0.137,
+    opacity: 0.183,
     depthWrite: false,
     side: T.DoubleSide,
     forceSinglePass: true,
   })
   const grill = mat(0x101215, 0.38, 0.35)
   const headGlass = new T.MeshPhysicalMaterial({
-    color: 0x455363,
+    color: 0x476275,
     clearcoat: 1,
     roughness: 0.085,
     metalness: 0.45,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.128,
     side: T.DoubleSide,
   })
   const roundel = paintedLabel(384, 384, (ctx) => {
@@ -1021,9 +1137,28 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     add(roundel, mount(new T.PlaneGeometry(r * 2, r * 2), 0.001))
     add(chrome, mount(new T.TorusGeometry(r, 0.0025, 5, 38), 0.0015))
   }
-  const badgeY = hatch ? 0.855 : 0.89
-  mountEmblem(0, badgeY, face(1, 0, badgeY) + 0.01, hatch ? 0.06 : 0.043, hatch ? -0.13 : -0.095)
+  const badgeY = hatch ? 0.858 : 0.909
+  mountEmblem(0, badgeY, face(1, 0, badgeY) + 0.01, hatch ? 0.061 : 0.042, hatch ? -0.307 : -0.056)
+  function lettering(text: string, x: number, y: number, w: number) {
+    const trim = paintedLabel(640, 100, (ctx) => {
+      ctx.font = 'bold 87px Arial'
+      const g = ctx.createLinearGradient(0, 8, 0, 93)
+      g.addColorStop(0, '#f3f6fb')
+      g.addColorStop(0.41, '#dbdede')
+      g.addColorStop(0.55, '#596571')
+      g.addColorStop(0.86, '#ffffff')
+      ctx.scale(608 / ctx.measureText(text).width, 1)
+      ctx.fillStyle = '#2d2d2d'
+      ctx.fillText(text, 4, 91)
+      ctx.fillStyle = g
+      ctx.fillText(text, 2, 82)
+    })
+    trim.side = T.DoubleSide
+    panel(trim, 15, 3, (u, v) => skin(1, x + w * u, y + 0.028 * v, 0.009))
+  }
   if (hatch) {
+    lettering('SCIROCCO', -0.376, 0.752, 0.183)
+    lettering('TSI', 0.288, 0.752, 0.069)
     // Glass hatch, cantilevered roof spoiler and wiper.
     const blade = (u: number, v: number, dy: number): P => {
       const k = 2 * u - 1
@@ -1033,8 +1168,8 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     for (const dy of [-0.026, 0]) panel(dy === 0 ? paint : black, 26, 4, (u, v) => blade(u, v, dy))
     panel(paint, 26, 2, (u, v) => blade(u, 1, -0.026 * v))
     for (const t of [0, 1]) panel(paint, 5, 2, (u, v) => blade(t, u, -0.026 * v))
-    block(black, [0.375, 0.026, 0.024], [0, 1.292, 1.61])
-    block(brakeLens, [0.345, 0.013, 0.021], [0, 1.296, 1.624])
+    block(black, [0.375, 0.026, 0.024], [0, 1.31, 1.69])
+    block(brakeLens, [0.345, 0.013, 0.021], [0, 1.314, 1.704])
     line(
       black,
       samples(19, (u) => {
@@ -1067,16 +1202,11 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       48,
     )
     for (const s of both) {
-      const edge = (u: number, v: number): P =>
-        skin(1, s * (0.709 + 0.048 * u), 0.299 + 0.169 * v + 0.014 * (2 * u - 1) ** 4, 0.006)
-      panel(black, 7, 14, edge)
-      outline(graphite, edge, 0.004)
-      line(
-        paint,
-        samples(18, (u) => skin(1, s * (0.492 + 0.259 * u), 0.46 + 0.021 * u, 0.003)),
-        0.003,
-        24,
-      )
+      // A painted return beneath the plate meets a broad black valance.
+      panel(paint, 26, 5, (u, v) => {
+        const x = s * (0.463 + 0.354 * u)
+        return skin(1, x, 0.365 + 0.013 * u + 0.064 * v, 0.001 + 0.006 * sin(PI * u) * sin(PI * v))
+      })
       const [xLid, yLid, zLid] = shell(rear, s, 15)
       const seam = samples(26, (u) => skin(1, mix(s * 0.44, xLid, ease(u)), mix(0.714, yLid, u), 0.003))
       seam.push([xLid, yLid + 0.001, zLid])
@@ -1100,9 +1230,9 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       c.fillStyle = g
       c.fillText('320i', 11, 96)
     })
-    panel(trim, 13, 2, (u, v) => skin(1, 0.365 + 0.166 * u, 0.901 + 0.039 * v, 0.007))
+    panel(trim, 13, 2, (u, v) => skin(1, 0.273 + 0.172 * u, 0.871 + 0.039 * v, 0.007))
     block(black, [0.398, 0.037, 0.117], [0, 1.32, 1.061], 0.014)
-    block(brakeLens, [0.336, 0.013, 0.012], [0, 1.323, 1.122], 0.004)
+    block(brakeLens, [0.336, 0.013, 0.012], [0, 1.329, 1.122], 0.004)
     for (const s of both) {
       const [xLid, yLid] = shell(rear, 1, 15)
       const path = new T.CatmullRomCurve3(
@@ -1128,13 +1258,13 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     }
     line(
       chrome,
-      samples(37, (u) => skin(1, (u - 0.5) * 1.31, 0.252 + 0.019 * (2 * u - 1) ** 4, 0.012)),
+      samples(37, (u) => skin(1, (u - 0.5) * 1.31, 0.268 + 0.023 * (2 * u - 1) ** 4, 0.012)),
       0.005,
       41,
     )
     line(
       graphite,
-      samples(28, (u) => skin(1, (u - 0.5) * 0.777, 0.819 - 0.013 * (2 * u - 1) ** 8, 0.01)),
+      samples(28, (u) => skin(1, (u - 0.5) * 0.777, 0.832 - 0.012 * (2 * u - 1) ** 8, 0.01)),
       0.005,
       36,
     )
@@ -1143,26 +1273,22 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const [, antennaY, antennaZ] = roof(hatch ? 0.926 : 0.857, 0)
   panel(hatch ? graphite : paint, 16, 8, (u, v) => [
     0.029 * cos(2 * PI * u) * (1 - v),
-    antennaY - 0.019 + v * (hatch ? 0.081 : 0.049),
+    antennaY - 0.019 + v * (hatch ? 0.058 : 0.044),
     antennaZ + 0.099 * sin(2 * PI * u) * (1 - v) + 0.048 * v,
   ])
   for (const s of both) {
     const lens = (u: number, v: number, d: number): P => {
       let x: number, lo: number, hi: number
       if (hatch) {
-        x = 0.393 + 0.689 * u + 0.035 * v * (1 - u)
-        lo = 0.705 + 0.013 * u + 0.095 * u ** 5 + 0.028 * (1 - u) ** 13
-        hi = 0.744 + 0.19 * (1 - (1 - u) ** 4) - 0.104 * u ** 10
+        x = 0.396 + 0.705 * u + 0.041 * v * (1 - u)
+        lo = 0.704 + 0.008 * u + 0.163 * u ** 6 + 0.008 * (1 - u) ** 7
+        hi = 0.731 + 0.22 * (1 - (1 - u) ** 4) - 0.066 * u ** 10
       } else {
-        // F30 LCI: two-piece L-shaped rear light with a raised outer shoulder.
-        x = 0.389 + 0.691 * u + 0.012 * v + 0.025 * (2 * v - 1) ** 6 * (1 - u) ** 6
-        lo = 0.659 + 0.01 * u + 0.1 * u ** 8 + 0.032 * (1 - u) ** 12
-        hi =
-          0.8 +
-          0.057 * u +
-          0.071 * ease((u - 0.21) / 0.036) -
-          0.139 * u ** 7 -
-          0.038 * ease((u - 0.456) / 0.236) * (1 - u ** 10)
+        // Two separate light housings. Match the deck split and the
+        // character line sweeping into the outer corner of the quarter.
+        x = 0.371 + 0.709 * u + 0.023 * v + 0.018 * (2 * v - 1) ** 6 * (1 - u) ** 6
+        lo = 0.674 + 0.008 * u + 0.147 * u ** 7 + 0.026 * (1 - u) ** 7
+        hi = 0.819 + 0.063 * u + 0.064 * ease((u - 0.206) / 0.045) - 0.094 * u ** 6 - 0.015 * (1 - u) ** 9
       }
       return skin(
         1,
@@ -1174,63 +1300,81 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     outline(black, (u, v) => lens(u, v, 0.009), 0.005)
     panel(smoked, 52, 8, (u, v) => lens(u, v, 0.009))
     panel(ruby, 52, 8, (u, v) => lens(0.012 + 0.964 * u, 0.046 + 0.906 * v, 0.013))
-    const strip = (u: number, t: number, d: number): P => {
-      const h = hatch
-        ? 0.225 + 0.062 * sin(PI * u) + 0.366 * u ** 7
-        : 0.275 + 0.08 * sin(PI * u) + 0.189 * ease((u - 0.461) / 0.21) + 0.025 * u
-      return lens(mix(0.049, hatch ? 0.799 : 0.886, u), h + t, d)
+    // Use a physical-height path for the light guides. Normalizing each
+    // strip to the varying height of the lens produces a step at the lid.
+    const guide = (u: number, v: number, d: number, upper: boolean): P => {
+      const t = hatch ? 0.055 + 0.629 * u : 0.045 + 0.754 * u
+      const [, bottom] = lens(t, 0, 0),
+        [, top] = lens(t, 1, 0)
+      const y = hatch
+        ? upper
+          ? 0.754 + 0.113 * sin(0.837 * PI * u) - 0.006 * u
+          : 0.756 + 0.006 * u + 0.02 * u ** 6
+        : upper
+          ? 0.786 + 0.018 * u + 0.058 * ease((u - 0.543) / 0.27)
+          : 0.733 + 0.007 * u + 0.053 * ease((u - 0.545) / 0.28)
+      const radius = (hatch ? 0.009 : 0.013) * (0.72 + 0.28 * sin(u * PI))
+      return lens(t, max(0.046, min(0.949, (y + v * radius - bottom) / (top - bottom))), d)
     }
-    panel(red, 48, 3, (u, v) => strip(u, (v - 0.5) * 0.248, 0.017))
-    panel(tail, 48, 3, (u, v) => strip(u, (v - 0.5) * 0.131, 0.02))
-    panel(stop, 48, 1, (u, v) => strip(u, (v - 0.5) * 0.034, 0.021))
-    panel(glow, 48, 3, (u, v) => strip(u, (v - 0.5) * 0.449, 0.024))
-    const pipe = (u: number): P =>
-      hatch
-        ? lens(0.164 + 0.621 * u, 0.55 + 0.08 * u - 0.058 * u ** 6, 0.02)
-        : lens(
-            0.024 + 0.852 * u,
-            0.541 - 0.13 * ease((u - 0.217) / 0.044) + 0.191 * ease((u - 0.432) / 0.226),
-            0.02,
-          )
-    line(tail, samples(42, pipe), hatch ? 0.0045 : 0.007, 54)
-    for (let k = 0; k < 21; k++) {
-      const t = 0.189 + k * 0.024
-      line(reflector, [strip(t, -0.111, 0.018), strip(t, -0.075, 0.018)], 0.0018, 1, 4)
+    for (const upper of [false, true]) {
+      const band = (m: T.Material, w: number, d: number) =>
+        panel(m, 47, 2, (u, v) => guide(u, (2 * v - 1) * w, d, upper))
+      band(smoked, 1.81, 0.017)
+      band(tail, 0.9, 0.021)
+      band(stop, 0.27, 0.023)
+      band(glow, 2.62, 0.026)
+      for (let i = 0; i < 22; i++) {
+        const u = 0.056 + i * 0.04
+        line(reflector, [guide(u, -1.58, 0.019, upper), guide(u, -1.04, 0.019, upper)], 0.0017, 1, 4)
+      }
     }
     if (hatch) {
-      for (let i = 0; i < 3; i++)
+      line(
+        tail,
+        samples(21, (u) => {
+          const a = guide(1, 0, 0.023, false),
+            b = guide(1, 0, 0.023, true)
+          return [
+            mix(a[0], b[0], u) + s * 0.005 * sin(PI * u),
+            mix(a[1], b[1], u),
+            mix(a[2], b[2], u) - 0.021 * sin(PI * u),
+          ]
+        }),
+        0.0068,
+      )
+      panel(red, 22, 5, (u, v) => lens(0.734 + 0.188 * u, 0.063 + 0.841 * v, 0.018))
+      for (let i = 0; i < 9; i++)
         line(
           reflector,
-          samples(13, (u) => lens(0.276 + 0.327 * u, 0.651 + 0.081 * i, 0.017)),
-          0.0043,
+          samples(9, (u) => lens(0.737 + 0.183 * u, 0.149 + i * 0.076, 0.021)),
+          0.00175,
+          9,
         )
-      line(
-        tail,
-        samples(18, (u) => lens(0.768 + 0.048 * sin(PI * u), 0.568 - 0.235 * u, 0.023)),
-        0.005,
-      )
-      panel(clear, 20, 2, (u, v) => lens(0.173 + 0.386 * u, 0.095 + 0.056 * v, 0.019))
+      panel(clear, 22, 2, (u, v) => lens(0.128 + 0.473 * u, 0.058 + 0.084 * v, 0.018))
     } else {
+      panel(smoked, 25, 4, (u, v) => lens(0.261 + 0.413 * u, 0.656 + 0.19 * v + 0.099 * u ** 2, 0.016))
+      panel(red, 24, 3, (u, v) => lens(0.292 + 0.348 * u, 0.684 + 0.139 * v + 0.101 * u ** 2, 0.017))
       line(
         black,
-        samples(12, (v) => lens(0.226 - 0.028 * (1 - v), v, 0.024)),
-        0.0042,
+        samples(14, (v) => lens(0.21 + 0.021 * v, v, 0.026)),
+        0.0035,
       )
-      panel(red, 28, 4, (u, v) => lens(0.252 + 0.51 * u, 0.702 + 0.17 * v, 0.017))
-      panel(clear, 24, 3, (u, v) => lens(0.272 + 0.348 * u, 0.742 + 0.062 * v, 0.018))
-      line(
-        tail,
-        samples(14, (u) => lens(0.798 + 0.091 * u, 0.47 + 0.323 * u, 0.021)),
-        0.008,
-      )
+      panel(clear, 12, 3, (u, v) => lens(0.038 + 0.135 * u, 0.087 + 0.154 * v, 0.019))
+      panel(red, 16, 6, (u, v) => lens(0.805 + 0.166 * u, 0.121 + 0.735 * v, 0.016))
+      for (let i = 0; i < 7; i++)
+        line(
+          reflector,
+          samples(9, (u) => lens(0.82 + 0.142 * u, 0.191 + i * 0.091, 0.018)),
+          0.0017,
+          9,
+        )
     }
-    for (let j = 0; j < 13; j++) {
-      const u = (hatch ? 0.18 : 0.279) + j * 0.027
-      const t = hatch ? 0.093 : 0.746
+    for (let j = 0; j < 16; j++) {
+      const t = hatch ? 0.134 + 0.029 * j : 0.045 + 0.008 * j
       line(
-        j < 8 ? reverse : gunmetal,
-        [lens(u, t, 0.021), lens(u, t + (hatch ? 0.058 : 0.068), 0.021)],
-        0.0031,
+        j % 2 ? reverse : gunmetal,
+        [lens(t, 0.081, 0.021), lens(t, hatch ? 0.141 : 0.197, 0.021)],
+        0.00175,
         1,
         4,
       )
@@ -1239,8 +1383,8 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     const ref = (u: number, v: number): P =>
       skin(
         1,
-        s * ((hatch ? 0.458 : 0.565) + 0.18 * u),
-        (hatch ? 0.218 : 0.323) + 0.012 * u + 0.022 * v - 0.008 * (2 * u - 1) ** 8,
+        s * ((hatch ? 0.526 : 0.574) + (hatch ? 0.276 : 0.197) * u - 0.014 * v),
+        (hatch ? 0.286 : 0.332) + 0.015 * u + (hatch ? 0.041 : 0.026) * v - 0.005 * (2 * u - 1) ** 8,
         0.012,
       )
     panel(red, 16, 2, ref)
@@ -1251,7 +1395,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       0.005,
     )
     for (const x of [0.317, 0.682]) {
-      const y = hatch ? 0.539 : 0.43
+      const y = hatch ? 0.589 : 0.448
       add(
         graphite,
         new T.TorusGeometry(0.01, 0.0015, 4, 16).rotateY(s * 0.26).translate(...skin(1, x * s, y, 0.003)),
@@ -1259,35 +1403,58 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     }
   }
   const valance = (u: number, v: number): P => {
-    const x = (u - 0.5) * (hatch ? 1.367 : 1.46),
+    const x = (u - 0.5) * (hatch ? 1.391 : 1.509),
       a = abs(u * 2 - 1)
     return skin(
       1,
       x,
-      0.159 + v * (hatch ? 0.059 - 0.037 * a ** 6 : 0.076 + 0.034 * a * a - 0.075 * a ** 12),
+      0.149 +
+        v * (hatch ? 0.182 - 0.146 * ease((a - 0.668) / 0.33) : 0.107 + 0.024 * a * a - 0.092 * a ** 10),
       0.009,
     )
   }
-  panel(diffuser, 44, 4, valance)
+  panel(diffuser, 48, 8, valance)
+  line(
+    graphite,
+    samples(47, (u) => valance(u, 0.821)),
+    0.0073,
+    52,
+  )
+
   line(
     black,
     samples(32, (u) => valance(u, 1)),
     0.006,
     42,
   )
+  // The recessed upper bumper parting line and the shaded underside
+  // follow the bumper curvature continuously into the quarter panels.
+  line(
+    graphite,
+    samples(72, (u) => {
+      const k = u * 2 - 1
+      return skin(1, k * 0.938, hatch ? 0.673 + 0.054 * k ** 6 : 0.502 + 0.212 * k ** 8, 0.003)
+    }),
+    0.0022,
+    78,
+  )
+  panel(black, 32, 3, (u, v) => {
+    const [x, y, z] = valance(u, 0)
+    return [x, y - 0.004 * v, z - 0.233 * v]
+  })
   // Two adjacent tailpipes on the left; dark bore inside the rolled metal lip.
   panel(black, 24, 6, (u, v) => {
     const a = 2 * u - 1
-    return skin(1, -0.539 + 0.113 * a, 0.148 + (0.087 - 0.038 * a ** 6) * v, 0.013)
+    return skin(1, (hatch ? -0.384 : -0.533) + 0.119 * a, 0.148 + (0.109 - 0.048 * a ** 6) * v, 0.013)
   })
-  for (const x of [-0.588, -0.494]) {
-    const z = face(1, x, 0.218) + 0.026
+  for (const x of hatch ? [-0.427, -0.342] : [-0.579, -0.487]) {
+    const z = face(1, x, 0.218) + 0.016
     add(
       gunmetal,
-      new T.CylinderGeometry(0.045, 0.045, 0.176, 30).rotateX(PI / 2).translate(x, 0.186, z - 0.087),
+      new T.CylinderGeometry(0.041, 0.04, 0.176, 30).rotateX(PI / 2).translate(x, 0.186, z - 0.087),
     )
-    add(black, new T.CircleGeometry(0.042, 30).translate(x, 0.186, z + 0.001))
-    add(chrome, new T.TorusGeometry(0.043, 0.004, 6, 30).translate(x, 0.186, z + 0.001))
+    add(black, new T.CircleGeometry(0.039, 30).translate(x, 0.186, z + 0.001))
+    add(chrome, new T.TorusGeometry(0.039, 0.0035, 6, 30).translate(x, 0.186, z + 0.001))
   }
 
   // Turkish 520 × 110 mm registration, drawn locally for both bumpers.
@@ -1313,47 +1480,67 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     }
   })
   for (const end of both) {
-    const y = end > 0 ? (hatch ? 0.389 : 0.71) : hatch ? 0.448 : 0.421
+    const y = end > 0 ? (hatch ? 0.45 : 0.718) : hatch ? 0.451 : 0.434
     const z = end > 0 ? face(1, 0, y) + 0.015 : front - 0.018
     block(black, [0.55, 0.138, 0.025], [0, y, z - end * 0.017], 0.009)
     add(plate, new T.PlaneGeometry(0.52, 0.11).rotateY(end > 0 ? 0 : PI).translate(0, y, z))
   }
-  // Diamond weave behind
-  // the grille is generated as a tiling texture instead of small meshes.
+  // The upper and lower VW grilles have the same six-sided cells.
+  // A tile carries the bevel highlight of each cell at game distances.
   const lattice = document.createElement('canvas')
-  lattice.width = lattice.height = 64
+  lattice.width = 128
+  lattice.height = 96
   const ctx = lattice.getContext('2d')!
-  ctx.fillStyle = '#040506'
-  ctx.fillRect(0, 0, 64, 64)
-  ctx.beginPath()
-  ctx.moveTo(32, 0)
-  ctx.lineTo(64, 32)
-  ctx.lineTo(32, 64)
-  ctx.lineTo(0, 32)
-  ctx.closePath()
-  ctx.strokeStyle = '#34383b'
-  ctx.lineWidth = 8
-  ctx.stroke()
+  ctx.fillStyle = '#030506'
+  ctx.fillRect(0, 0, 128, 96)
+  for (let i = -1; i <= 2; i++)
+    for (let j = -1; j <= 2; j++) {
+      const x = i * 128 + (j % 2) * 64,
+        y = j * 48
+      for (const [offset, col, width] of [
+        [0, '#333940', 8],
+        [-3, '#78828a', 2],
+        [3, '#0d1015', 3],
+      ] as const) {
+        ctx.strokeStyle = col
+        ctx.lineWidth = width
+        ctx.beginPath()
+        ;[
+          [-36, 0],
+          [36, 0],
+          [61, 24],
+          [36, 48],
+          [-36, 48],
+          [-61, 24],
+          [-36, 0],
+        ].forEach(([a, b]) => ctx.lineTo(a + x, b + y + offset))
+        ctx.stroke()
+      }
+    }
   const weave = new T.CanvasTexture(lattice)
   weave.wrapS = weave.wrapT = T.RepeatWrapping
-  weave.repeat.set(28, 8)
+  weave.repeat.set(hatch ? 12 : 23, hatch ? 2.8 : 5)
+  weave.anisotropy = 8
   weave.colorSpace = T.SRGBColorSpace
   grill.map = weave
-  grill.color.setHex(0x88898b)
+  grill.color.setHex(0xa0a4a8)
+  const clearLamp = mat(0xb9bec4, 0.86, 0.193)
+  const amber = mat(0xcc6326, 0.54, 0.211)
+  const bulb = mat(0x344258, 0.7, 0.126)
   // Both nose badges sit on the bonnet itself. Obtain the tangential
   // position and pitch directly from the centreline, not the grille.
-  const [, hoodY, hoodZ] = shell(front + 0.066, 1, 22)
-  mountEmblem(0, hoodY + 0.002, hoodZ, hatch ? 0.054 : 0.043, -PI / 2 - (hatch ? 0.181 : 0.172))
+  const [, hoodY, hoodZ] = shell(front + 0.054, 1, 22)
+  mountEmblem(0, hoodY + 0.002, hoodZ, hatch ? 0.054 : 0.043, -PI / 2 - (hatch ? 0.427 : 0.381))
   if (hatch) {
     // Thin, straight upper intake and tapering three-bar lower grille.
     const slot = (u: number, v: number): P => {
-      const x = (u - 0.5) * (0.944 - 0.045 * v)
-      return skin(-1, x, 0.545 + 0.069 * v - 0.022 * x * x, 0.007)
+      const x = (u - 0.5) * (0.98 - 0.067 * v)
+      return skin(-1, x, 0.564 + 0.086 * v - 0.018 * x * x, 0.009)
     }
-    panel(black, 40, 4, slot)
+    panel(grill, 40, 4, slot)
     line(
       graphite,
-      samples(26, (u) => slot(u, 0.48)),
+      samples(26, (u) => slot(u, 0.098)),
       0.006,
       32,
     )
@@ -1368,38 +1555,40 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     const k = 2 * u - 1
     return skin(
       -1,
-      k * (hatch ? 0.403 + 0.092 * v : 0.432 + 0.052 * v),
-      0.214 + 0.009 * k * k + v * (hatch ? 0.159 : 0.137) - 0.012 * v * k ** 8,
+      k * (hatch ? 0.411 + 0.094 * v - 0.014 * (1 - v) ** 5 : 0.401 + 0.029 * v),
+      0.207 + 0.009 * k * k + v * (hatch ? 0.186 : 0.151) - 0.016 * v * k ** 8,
       0.006,
     )
   }
   panel(grill, 32, 5, lowerIntake)
   outline(black, lowerIntake, 0.008)
-  for (const v of [0.216, 0.479, 0.766])
-    line(
-      graphite,
-      samples(28, (u) => {
-        const [x, y, z] = lowerIntake(u, v)
-        return [x, y, z - 0.004]
-      }),
-      0.007,
-      29,
-    )
+  if (!hatch)
+    for (const v of [0.216, 0.479, 0.766])
+      line(
+        graphite,
+        samples(28, (u) => {
+          const [x, y, z] = lowerIntake(u, v)
+          return [x, y, z - 0.004]
+        }),
+        0.007,
+        29,
+      )
   for (const s of both) {
     if (!hatch) {
       // F30 kidney pair: separate rolled bezels and nine tapered vanes.
       const kidney = (u: number, v: number, offset: number): P => {
         const k = 2 * u - 1
-        const x = s * (0.019 + 0.339 * u + 0.054 * u * v + 0.013 * (2 * v - 1) ** 6 * (1 - 2 * u))
-        const y = 0.503 + 0.022 * k ** 4 + 0.002 * u + v * (0.165 - 0.05 * k ** 6 - 0.011 * u)
+        const x = s * (0.019 + 0.33 * u + 0.036 * u * v + 0.019 * (2 * v - 1) ** 6 * (1 - 2 * u))
+        const y = 0.516 + 0.032 * k ** 6 + 0.006 * u + v * (0.17 - 0.057 * k ** 6 - 0.009 * u)
         return skin(-1, x, y, offset)
       }
       panel(black, 32, 10, (u, v) => kidney(u, v, 0.007))
-      outline(chrome, (u, v) => kidney(u, v, 0.012), 0.01)
+      outline(gunmetal, (u, v) => kidney(u, v, 0.008), 0.012)
+      outline(chrome, (u, v) => kidney(u, v, 0.012), 0.0085)
       for (let j = 1; j <= 9; j++) {
         const u = j / 10
-        panel(graphite, 5, 9, (a, b) =>
-          kidney(u + 0.031 * (a - 0.5) - 0.012 * sin(b * PI), b, 0.011 + 0.004 * sin(PI * a)),
+        panel(black, 5, 9, (a, b) =>
+          kidney(u + 0.042 * (a - 0.5) - 0.017 * sin(b * PI), b, 0.008 + 0.007 * sin(PI * a)),
         )
         line(
           gunmetal,
@@ -1413,86 +1602,134 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     // The LCI's lamp touches the kidney, continuing the upper edge. The
     // Scirocco's wedge is shorter and swept upwards into the wing.
     const lens = (u: number, v: number, d: number): P => {
-      const x = hatch ? 0.455 + 0.574 * u - 0.062 * v * (1 - u) : 0.372 + 0.681 * u + 0.042 * v * (1 - u)
+      const x = hatch
+        ? 0.493 + 0.586 * u - 0.052 * v * (1 - u) - 0.026 * (2 * v - 1) ** 4 * u - 0.012 * u ** 3
+        : 0.353 + 0.751 * u + 0.037 * v * (1 - u)
       const lo = hatch
-        ? 0.512 + 0.043 * u + 0.116 * u ** 5
-        : 0.515 + 0.064 * (1 - ease((u - 0.068) / 0.194)) + 0.158 * u ** 4
-      const hi = hatch ? 0.62 + 0.072 * u - 0.011 * u ** 5 : 0.638 + 0.043 * u + 0.02 * sin(PI * u)
-      return skin(-1, x * s, mix(lo, hi, v), d + 0.003 * sin(PI * u) * sin(PI * v))
+        ? 0.532 + 0.015 * u + 0.137 * u ** 4 + 0.014 * (1 - u) ** 8
+        : 0.536 + 0.065 * (1 - ease((u - 0.069) / 0.174)) + 0.153 * u ** 4 + 0.012 * u
+      const hi = hatch
+        ? 0.65 + 0.081 * u + 0.013 * sin(PI * u) - 0.034 * u ** 8
+        : 0.659 + 0.077 * u - 0.019 * u ** 8
+      const fade = 1 - 0.704 * ease((u - 0.374) / 0.53)
+      return skin(-1, x * s, mix(lo, hi, v), fade * (d + 0.004 * sin(PI * u) * sin(PI * v)))
     }
     panel(black, 36, 8, (u, v) => lens(u, v, 0.009))
     outline(graphite, (u, v) => lens(u, v, 0.012), 0.006)
-    panel(gunmetal, 34, 7, (u, v) => lens(0.027 + 0.942 * u, 0.062 + 0.837 * v, 0.013))
-    panel(black, 32, 6, (u, v) => lens(0.034 + 0.907 * u, 0.089 + 0.711 * v, 0.015))
-    for (const c of hatch ? [0.189, 0.431] : [0.306, 0.508]) {
-      const a = hatch ? (c < 0.3 ? 0.082 : 0.123) : 0.092
-      const h = hatch ? (c < 0.3 ? 0.221 : 0.373) : 0.352
-      const projector = (t: number, k: number, d: number): P => {
-        const b = PI * t * 2
+    panel(clearLamp, 40, 9, (u, v) => lens(0.025 + 0.93 * u, 0.035 + 0.866 * v, 0.012))
+    panel(graphite, 37, 8, (u, v) => lens(0.029 + 0.907 * u, 0.106 + 0.67 * v, 0.014))
+    panel(black, 16, 3, (u, v) => lens(0.066 + 0.489 * u, 0.215 + 0.491 * v, 0.015))
+    // Two metallic bowls inside each housing. Cut off the upper portion
+    // of both daytime running lamps below the F30's straight eyelid.
+    for (const c of hatch ? [0.164, 0.408] : [0.298, 0.475]) {
+      const inner = c < 0.34
+      const a = hatch ? (inner ? 0.081 : 0.132) : 0.09
+      const h = hatch ? (inner ? 0.261 : 0.364) : 0.371
+      const reflectorPoint = (t: number, k: number, d: number): P => {
+        const b = PI * 2 * t
         const X = cos(b),
           Y = sin(b)
-        return lens(c + a * X * k, 0.468 + h * k * (hatch ? Y : min(0.81, max(-0.862, Y))), d)
+        return lens(c + a * X * k - 0.017 * Y * k, 0.523 + h * k * Y, d)
       }
-      panel(clear, 24, 3, (u, v) => projector(u, v, 0.018))
-      panel(graphite, 24, 3, (u, v) => projector(u, 0.874 * v, 0.021))
-      panel(gunmetal, 20, 3, (u, v) => projector(u, 0.636 * v, 0.023))
+      panel(clearLamp, 26, 6, (u, v) => reflectorPoint(u, v, 0.017 + 0.005 * v))
+      panel(bulb, 28, 5, (u, v) => reflectorPoint(u, 0.701 * v, 0.021 + 0.004 * (1 - v * v)))
+      panel(gunmetal, 22, 4, (u, v) => reflectorPoint(u, 0.444 * v, 0.025 + 0.002 * (1 - v * v)))
       line(
         chrome,
-        samples(22, (u) => projector(u, 0.759, 0.024)),
-        0.0028,
+        samples(22, (u) => reflectorPoint(u, 0.674, 0.025)),
+        0.002,
         24,
       )
-      panel(head, 20, 3, (u, v) => projector(u, 0.48 * v, 0.025))
-      if (!hatch || c > 0.3)
+      line(
+        clearLamp,
+        samples(17, (u) => reflectorPoint(0.518 + 0.483 * u, 0.512, 0.026)),
+        0.0035,
+        21,
+      )
+      panel(black, 18, 2, (u, v) => reflectorPoint(u, 0.291 * v, 0.028))
+      line(
+        chrome,
+        samples(8, (u) => reflectorPoint(0.13 + 0.113 * u, 0.245, 0.03)),
+        0.0046,
+        9,
+      )
+      for (let j = 0; j < 14; j++) {
+        const t = 0.523 + 0.036 * j
+        line(gunmetal, [reflectorPoint(t, 0.713, 0.024), reflectorPoint(t, 0.93, 0.022)], 0.0015, 1, 4)
+      }
+      if (!hatch || !inner) {
+        const drl = (u: number, v: number): P => {
+          const angle = (0.472 + 0.555 * u) * 2 * PI
+          const k = 0.914 + 0.181 * v
+          const x = cos(angle),
+            y = sin(angle)
+          return lens(c + a * k * x - 0.021 * y, 0.531 + h * k * max(hatch ? -0.908 : -0.832, y), 0.031)
+        }
+        panel(head, 33, 2, drl)
         line(
           head,
-          samples(23, (u) => projector((hatch ? 0.48 : 0.475) + (hatch ? 0.538 : 0.56) * u, 1, 0.025)),
-          hatch ? 0.0055 : 0.0068,
-          29,
+          samples(28, (u) => drl(u, 0.5)),
+          0.0023,
+          30,
         )
-      for (let j = 0; j < 6; j++) {
-        const t = 0.616 + 0.045 * j
-        line(clear, [projector(t, 0.74, 0.024), projector(t, 0.96, 0.024)], 0.0015, 1, 4)
       }
     }
-    const tip = hatch ? 0.582 : 0.63
-    for (let j = 0; j < 8; j++) {
-      const u = tip + 0.031 * j
-      line(gunmetal, [lens(u, 0.25, 0.018), lens(u + 0.045, 0.712, 0.019)], 0.0032, 1, 4)
+    for (let j = 0; j < 15; j++) {
+      const u = 0.606 + j * 0.019
+      line(j % 3 ? clearLamp : gunmetal, [lens(u, 0.267, 0.021), lens(u + 0.009, 0.701, 0.022)], 0.002, 1, 4)
     }
+    panel(amber, 14, 3, (u, v) => lens(0.737 + 0.123 * u, 0.561 + 0.129 * v, 0.024))
+    line(
+      chrome,
+      samples(19, (u) => lens(0.076 + 0.767 * u, 0.817, 0.028)),
+      0.0045,
+      27,
+    )
     if (!hatch) {
+      panel(head, 27, 2, (u, v) => lens(0.013 + 0.715 * u, 0.746 + 0.05 * v + 0.086 * u, 0.03))
       line(
-        head,
-        samples(23, (u) => lens(0.004 + 0.72 * u, 0.569 + 0.274 * ease((u - 0.183) / 0.218), 0.024)),
-        0.006,
-        32,
-      )
-      line(
-        paint,
-        samples(24, (u) => lens(0.016 + 0.906 * u, 0.943, 0.013)),
-        0.007,
+        gunmetal,
+        samples(23, (u) => lens(0.02 + 0.876 * u, 0.929, 0.02)),
+        0.004,
         27,
       )
     }
-    panel(headGlass, 31, 7, (u, v) => lens(u, v, 0.029))
+    panel(headGlass, 42, 10, (u, v) => lens(u, v, 0.034))
     const sideIntake = (u: number, v: number, d: number): P => {
       const k = 2 * ramp(u) - 1
-      const x = hatch ? 0.603 + 0.19 * u + 0.026 * v : 0.393 + 0.356 * u + 0.024 * v
+      const x = hatch ? 0.625 + 0.171 * u + 0.041 * v * (1 - u) : 0.373 + 0.415 * u - 0.022 * v * u
       const y = hatch
-        ? 0.232 + 0.009 * k ** 6 + v * (0.154 - 0.024 * k ** 6)
-        : 0.208 + 0.036 * k ** 6 + v * (0.126 + 0.044 * u - 0.067 * k ** 8)
+        ? 0.219 + 0.016 * k ** 6 + v * (0.19 - 0.027 * k ** 6)
+        : 0.204 + 0.039 * k ** 6 + v * (0.124 + 0.078 * u - 0.054 * k ** 8)
       return skin(-1, x * s, y, d)
     }
     panel(grill, 22, 6, (u, v) => sideIntake(u, v, 0.007))
     outline(graphite, (u, v) => sideIntake(u, v, 0.01), 0.006)
     if (hatch) {
-      panel(clear, 18, 2, (u, v) => sideIntake(0.239 + 0.667 * u, 0.721 + 0.169 * v, 0.013))
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
+        const h = 0.064 + 0.313 * i
+        panel(i === 2 ? amber : i === 1 ? clearLamp : gunmetal, 18, 3, (u, v) =>
+          sideIntake(0.11 + 0.813 * u, h + 0.224 * v, 0.015),
+        )
+        for (let j = 0; j < 9; j++) {
+          const a = 0.145 + 0.091 * j
+          line(
+            i === 1 ? clearLamp : graphite,
+            [sideIntake(a, h, 0.019), sideIntake(a, h + 0.219, 0.019)],
+            0.0028,
+            1,
+          )
+        }
+        const blade = (u: number, v: number, d: number) =>
+          sideIntake(-0.631 + 1.615 * u, h - 0.085 + 0.107 * v * (1 - (1 - u) ** 5), d)
+        panel(graphite, 26, 3, (u, v) => blade(u, v, 0.021))
         line(
           black,
-          samples(18, (u) => sideIntake(-0.398 + 1.395 * u, 0.202 + 0.243 * i, 0.013)),
-          0.0095,
+          samples(22, (u) => blade(u, 0.765, 0.023)),
+          0.0055,
+          23,
         )
+      }
     } else {
       line(
         chrome,
@@ -1501,7 +1738,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         22,
       )
       const fog = (u: number, v: number, d: number): P =>
-        sideIntake(0.796 + 0.112 * v * cos(u * 2 * PI), 0.513 + 0.306 * v * sin(u * 2 * PI), d)
+        sideIntake(0.743 + 0.104 * v * cos(u * 2 * PI), 0.523 + 0.256 * v * sin(u * 2 * PI), d)
       panel(clear, 19, 4, (u, v) => fog(u, v, 0.017))
       line(
         graphite,
@@ -1516,15 +1753,28 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         21,
       )
       panel(gunmetal, 18, 3, (u, v) => fog(u, 0.614 * v, 0.022))
+      panel(clearLamp, 12, 3, (u, v) => fog(0.5 + 0.5 * u, 0.551 * v, 0.025))
+      line(
+        chrome,
+        samples(17, (u) => fog(0.557 + 0.387 * u, 0.473, 0.027)),
+        0.0043,
+      )
+      panel(graphite, 24, 4, (u, v) => sideIntake(0.054 + 0.877 * u, 0.788 + 0.184 * v, 0.016))
+      line(
+        black,
+        samples(26, (u) => sideIntake(0.051 + 0.581 * u, 0.567, 0.014)),
+        0.0071,
+        27,
+      )
     }
     line(
       black,
-      samples(28, (u) => skin(-1, s * u * 0.787, 0.172 + 0.017 * u + 0.003 * sin(PI * u), 0.006)),
+      samples(28, (u) => skin(-1, s * u * 0.827, 0.182 + 0.017 * u + 0.003 * sin(PI * u), 0.006)),
       0.008,
       32,
     )
     for (const x of [0.338, 0.656]) {
-      const y = hatch ? 0.465 : 0.432
+      const y = hatch ? 0.472 : 0.454
       const [a, b, c] = skin(-1, x * s, y, 0.003)
       add(graphite, new T.TorusGeometry(0.009, 0.0013, 4, 14).rotateY(-0.29 * s).translate(a, b, c))
     }
@@ -1534,15 +1784,21 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       const [x1, h1, d1] = shell(z, s, 18),
         [x2, h2, d2] = shell(z, s, 19)
       const k = 0.065 + 0.896 * v
-      return [mix(x1, x2, k), mix(h1, h2, k) + 0.003 * sin(v * PI), mix(d1, d2, k)]
+      return [
+        mix(x1, x2, k),
+        mix(h1, h2, k) + (hatch ? 0.0015 : 0.0036) * sin(v * PI) * sin(u * PI),
+        mix(d1, d2, k),
+      ]
     })
   }
 
   finish()
   // 18-inch split spokes. Continuous shoulder and sidewall profile, shallow tread
   // channels and machined split spokes over a recessed steel rotor.
-  const wheels: T.Group[] = []
-  const alloy = mat(0xc7cacf, 0.72, 0.254)
+  const wheels: { knuckle: T.Group; rolling: T.Group }[] = []
+  const alloy = mat(0xc6c9cf, 0.764, 0.23)
+  const rotor = mat(0x575a5e, 0.75, 0.362)
+
   for (const s of both) {
     const wheel = new T.Group(),
       w = batch(wheel)
@@ -1568,31 +1824,49 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       const [x, r] = profile[Math.round(v * (profile.length - 1))]
       return [x * s, r * cos(2 * PI * u), r * sin(2 * PI * u)]
     })
-    for (const k of [-0.066, -0.022, 0.022, 0.066]) ring(black, 0.326, 0.004, k)
-    for (const r of [0.296, 0.279, 0.249]) ring(rubber, r, 0.002, 0.113)
-    hub(black, 0.234, 0.144, 0.013)
-    hub(gunmetal, 0.165, 0.009, 0.089)
-    ring(graphite, 0.123, 0.003, 0.094)
-    ring(gunmetal, 0.152, 0.002, 0.094)
-    ring(graphite, 0.221, 0.011, 0.099)
+    for (const k of [-0.057, 0, 0.057]) ring(black, 0.326, 0.004, k)
+    for (const r of [0.292, 0.249]) ring(rubber, r, 0.002, 0.113)
+    hub(graphite, 0.234, 0.136, -0.009)
+
+    hub(gunmetal, 0.094, 0.015, 0.076)
+
+    // The caliper turns with steering only. Batch its housing and the
+    // radially symmetric brake disc separately from the spinning spokes.
+    const upright = new T.Group()
+    const fixed = batch(upright)
+    fixed.add(
+      rotor,
+      new T.CylinderGeometry(0.165, 0.165, 0.011, 38).rotateZ(PI / 2).translate(0.066 * s, 0, 0),
+    )
+    fixed.block(rotor, [0.038, 0.112, 0.05], [0.073 * s, 0.008, 0.15], 0.016)
+    fixed.block(rotor, [0.012, 0.08, 0.034], [0.09 * s, 0.009, 0.146], 0.006)
+    fixed.finish()
+    ring(graphite, 0.123, 0.002, 0.073)
+    ring(gunmetal, 0.152, 0.0015, 0.073)
+    ring(graphite, 0.221, 0.009, 0.099)
+    ring(gunmetal, 0.216, 0.007, 0.071)
+    ring(alloy, 0.218, 0.003, 0.104)
     ring(alloy, 0.231, 0.008, 0.108)
     for (let j = 0; j < 5; j++) {
       const angle = (2 * PI * j) / 5
       for (const dir of both) {
         const spoke = (u: number, v: number): P => {
-          const r = 0.038 + u * 0.189
-          const a =
-            angle +
-            dir * (hatch ? 0.312 - 0.168 * u : 0.156 + 0.031 * sin(PI * u)) +
-            ((hatch ? 0.026 + 0.019 * u : 0.029 + 0.004 * u) * (v - 0.5)) / r
-          return [s * (0.112 + 0.009 * sin(PI * u) - 0.006 * v), r * cos(a), r * sin(a)]
+          const r = 0.04 + u * 0.189
+          const flare = hatch ? 0.237 - 0.081 * u + 0.012 * sin(PI * u) : 0.212 + 0.039 * sin(PI * u)
+          const width = hatch
+            ? 0.034 + 0.009 * u - 0.009 * sin(PI * u)
+            : 0.034 + 0.014 * u ** 3 - 0.006 * sin(PI * u)
+          const a = angle + dir * (flare + (width * (v - 0.5)) / r)
+          const depth = 0.095 + 0.018 * sin(u * PI * 0.798) + 0.009 * sin(v * PI) - 0.003 * u
+          return [s * depth, r * cos(a), r * sin(a)]
         }
-        w.panel(hatch ? graphite : alloy, 7, 2, spoke)
-        if (hatch)
-          w.panel(alloy, 7, 2, (u, v) => {
-            const [x, y, z] = spoke(u, 0.32 * v)
-            return [x + 0.001 * s, y, z]
+        w.panel(hatch ? graphite : alloy, 7, 4, spoke)
+        if (hatch) {
+          w.panel(alloy, 8, 2, (u, v) => {
+            const [x, y, z] = spoke(u, 0.044 + (0.479 - 0.205 * u) * v)
+            return [x + 0.0019 * s, y, z]
           })
+        }
         for (const k of [0, 1])
           w.panel(gunmetal, 7, 1, (u, v) => {
             const [x, y, z] = spoke(u, k)
@@ -1607,16 +1881,18 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
           .translate(s * 0.113, 0.049 * cos(a), 0.049 * sin(a)),
       )
     }
-    hub(alloy, 0.063, 0.029, 0.097)
+    hub(alloy, 0.065, 0.031, 0.096)
     hub(graphite, 0.034, 0.007, 0.113)
     ring(chrome, 0.031, 0.002, 0.117)
     w.add(roundel, new T.PlaneGeometry(0.058, 0.058).rotateY((s * PI) / 2).translate(s * 0.121, 0, 0))
     w.finish()
     for (const axle of both) {
-      const node = axle === 1 ? wheel : wheel.clone()
-      node.position.set(s * (axle > 0 ? 0.775 : 0.783), 0.328, axle * axleDistance)
-      wheels.push(node)
-      root.add(node)
+      const knuckle = axle === 1 ? upright : upright.clone()
+      const rolling = axle === 1 ? wheel : wheel.clone()
+      knuckle.add(rolling)
+      knuckle.position.set(s * (hatch ? 0.769 : 0.762), 0.328, axle * axleDistance)
+      wheels.push({ knuckle, rolling })
+      root.add(knuckle)
     }
   }
   // Ambient occlusion on the road beneath the chassis and wheel contacts.
@@ -1634,7 +1910,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     root.add(mesh)
   }
   shade(0, (front + rear) / 2, 3.25, spec.length * 1.37)
-  for (const w of wheels) shade(w.position.x, w.position.z, 0.65, 0.84)
+  for (const { knuckle } of wheels) shade(knuckle.position.x, knuckle.position.z, 0.65, 0.84)
   return {
     root,
     update(state: Drive, input: Controls, _dt: number) {
@@ -1642,16 +1918,17 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       root.rotation.y = state.yaw
       body.rotation.x = state.longitudinalG * 0.023
       body.rotation.z = state.lateralG * 0.027
-      for (const w of wheels) {
-        w.rotation.set(-state.travel / 0.328, w.position.z < 0 ? -state.steering : 0, 0, 'YXZ')
+      for (const { knuckle, rolling } of wheels) {
+        rolling.rotation.x = -state.travel / 0.328
+        knuckle.rotation.y = knuckle.position.z < 0 ? -state.steering : 0
       }
       const braking = input.handbrake || (state.gear < 0 ? input.throttle : input.brake) > 0.05
-      tail.color.setHex(braking ? 0xff423c : 0xf31119)
-      glow.opacity = braking ? 0.82 : 0.4
+      tail.color.setHex(braking ? 0xff423c : 0xd70c19)
+      glow.opacity = braking ? 0.76 : 0.245
       spill.opacity = braking ? 0.35 : 0.055
       brakingLight.value = braking ? 1 : 0
       brakeLens.color.setHex(braking ? 0xff2723 : 0x560408)
-      stop.color.setHex(braking ? 0xff9e58 : 0xff4741)
+      stop.color.setHex(braking ? 0xff9268 : 0xff362c)
       reverse.color.setHex(state.gear < 0 ? 0xffffff : 0x767678)
     },
   }

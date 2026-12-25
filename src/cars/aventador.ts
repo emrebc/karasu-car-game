@@ -43,7 +43,7 @@ export function createCar(scene: T.Scene) {
     panel,
     line,
     fillet,
-    ridge,
+    duct,
     clearLens,
     patch,
     stroke,
@@ -57,7 +57,6 @@ export function createCar(scene: T.Scene) {
     emblem,
     black,
     lacquer,
-    mesh,
     carbon,
     gunmetal,
     chrome,
@@ -78,7 +77,7 @@ export function createCar(scene: T.Scene) {
   const wing = (u: number, v: number): P => {
     const x = (2 * u - 1) * mix(0.506, 0.773, v)
     const z = mix(1.866 + 0.023 * abs(x), rear - 0.013, v)
-    return deck(x, z, 0.014 + 0.018 * v)
+    return deck(x, z, 0.006 + 0.006 * v)
   }
   panel(paint, 32, 6, wing)
   line(
@@ -93,52 +92,69 @@ export function createCar(scene: T.Scene) {
     0.012,
     32,
   )
-  panel(carbon, 36, 2, (u, v) => k.blend(wing(u, 1), back((u * 2 - 1) * 0.77, 0.839, 0.009), v))
+  panel(carbon, 36, 2, (u, v) => k.blend(wing(u, 1), back((u * 2 - 1) * 0.77, 0.813, 0.006), v))
   line(
     stop,
-    samples(16, (t) => back(0.62 * (t - 0.5), 0.843, 0.015)),
-    0.007,
+    samples(16, (t) => back(0.488 * (t - 0.5), 0.818, 0.015)),
+    0.003,
     17,
   )
-  // A recessed trapezoidal plate mount and central six-sided exhaust.
-  patch(
-    black,
-    back,
+  // Bordered registration recess above the painted crossmember.
+  const recess = fillet(
     [
-      [-0.316, 0.578],
-      [0.316, 0.578],
-      [0.273, 0.414],
-      [-0.273, 0.414],
+      [-0.288, 0.601],
+      [-0.248, 0.617],
+      [0.248, 0.617],
+      [0.288, 0.601],
+      [0.246, 0.477],
+      [-0.246, 0.477],
     ],
-    0.014,
+    0.013,
   )
-  const lower = (u: number, v: number): P => {
-    const x = 0.891 * (u * 2 - 1)
-    return back(x, mix(0.113, 0.239 + 0.079 * (1 - abs(x)), v), 0.012)
-  }
-  panel(carbon, 48, 7, lower)
+  patch(black, back, recess, 0.011)
+  stroke(black, back, [...recess, recess[0]], 0.017, 0.005)
+  panel(black, 48, 9, (u, v) => {
+    const x = (u * 2 - 1) * 0.872
+    const top = 0.322 - 0.194 * k.ramp((abs(x) - 0.396) / 0.151)
+    return back(x, mix(0.101, top, v), 0.013)
+  })
+  panel(paint, 48, 8, (u, v) => {
+    const t = 2 * u - 1
+    const x = 0.875 * t
+    const low = 0.327 - 0.2 * k.ramp((abs(x) - 0.396) / 0.151)
+    return back(x, mix(low, 0.445 - 0.019 * t ** 4, v), 0.016 + 0.046 * Math.min(1, 1.52 * v, 3.2 * (1 - v)))
+  })
+  line(
+    carbon,
+    samples(40, (t) => {
+      const x = (2 * t - 1) * 0.794
+      return back(x, 0.318 - 0.186 * k.ramp((abs(x) - 0.394) / 0.151), 0.021)
+    }),
+    0.011,
+    44,
+  )
   const exhaust: Pair[] = [
-    [-0.231, 0.302],
-    [-0.175, 0.198],
-    [0.175, 0.198],
-    [0.231, 0.302],
-    [0.179, 0.361],
-    [-0.179, 0.361],
+    [-0.218, 0.247],
+    [-0.169, 0.138],
+    [0.169, 0.138],
+    [0.218, 0.247],
+    [0.179, 0.291],
+    [-0.179, 0.291],
   ]
   patch(black, back, exhaust, 0.023)
-  stroke(chrome, back, [...exhaust, exhaust[0]], 0.041, 0.012)
+  stroke(gunmetal, back, [...exhaust, exhaust[0]], 0.047, 0.011)
   for (let i = 0; i < 6; i++) {
     const a = exhaust[i],
       b = exhaust[(i + 1) % 6]
     panel(gunmetal, 7, 2, (u, v) => {
       const x = mix(a[0], b[0], u),
         y = mix(a[1], b[1], u)
-      return back(x * (1 - 0.08 * v), mix(y, 0.28, 0.159 * v), 0.041 - 0.015 * v)
+      return back(x * (1 - 0.08 * v), mix(y, 0.21, 0.159 * v), 0.041 - 0.015 * v)
     })
   }
   for (const t of [-0.127, -0.043, 0.043, 0.127]) {
     const nozzle = (u: number, v: number): P =>
-      back(t + v * 0.041 * cos(u * PI * 2), 0.278 + v * 0.052 * sin(u * PI * 2), 0.029)
+      back(t + v * 0.041 * cos(u * PI * 2), 0.218 + v * 0.055 * sin(u * PI * 2), 0.029)
     panel(black, 20, 3, nozzle)
     line(
       graphite,
@@ -147,20 +163,13 @@ export function createCar(scene: T.Scene) {
       20,
     )
   }
-  patch(
-    black,
-    nose,
-    [
-      [-0.51, 0.297],
-      [-0.323, 0.311],
-      [0, 0.274],
-      [0.323, 0.311],
-      [0.51, 0.297],
-      [0.365, 0.131],
-      [-0.365, 0.131],
-    ],
-    0.007,
-  )
+  // Thin, inset central grille below the painted nose.
+  panel(black, 36, 7, (u, v) => nose((2 * u - 1) * mix(0.524, 0.393, v), 0.116 + 0.131 * v, 0.008))
+  for (const h of [0.127, 0.192]) {
+    panel(graphite, 36, 4, (u, v) =>
+      nose((u * 2 - 1) * (0.489 - (h - 0.127) * 1.47), h + v * 0.012, 0.015 + 0.018 * sin(v * PI)),
+    )
+  }
   for (const s of both) {
     const aft = (x: number, y: number, p = 0.008) => back(s * x, y, p)
     const fore = (x: number, y: number, p = 0.008) => nose(s * x, y, p)
@@ -173,303 +182,205 @@ export function createCar(scene: T.Scene) {
       0.005,
       12,
     )
-    // Wide, horizontal stop-light sockets with characteristic three Ys.
-    const lens: Pair[] = fillet(
+    // Slim smoked sockets under the movable wing. The white inner
+    // reflector sits next to three separate chevrons, not over the grille.
+    const lens = fillet(
       [
-        [0.31, 0.775],
-        [0.87, 0.779],
-        [0.908, 0.739],
-        [0.846, 0.647],
-        [0.37, 0.64],
-        [0.277, 0.694],
+        [0.371, 0.804],
+        [0.887, 0.801],
+        [0.869, 0.686],
+        [0.492, 0.676],
+        [0.382, 0.733],
       ],
-      0.023,
+      0.017,
     )
-    patch(black, aft, lens, 0.008)
-    stroke(carbon, aft, [...lens, lens[0]], 0.014, 0.009)
+    patch(black, aft, lens, 0.015)
+    stroke(graphite, aft, [...lens, lens[0]], 0.021, 0.005)
     patch(
       red,
       aft,
       [
-        [0.318, 0.751],
-        [0.878, 0.759],
-        [0.837, 0.664],
-        [0.379, 0.661],
-        [0.317, 0.699],
+        [0.478, 0.785],
+        [0.87, 0.787],
+        [0.856, 0.695],
+        [0.497, 0.691],
       ],
-      0.015,
+      0.02,
     )
     patch(
       brakeLens,
       aft,
       [
-        [0.332, 0.744],
-        [0.866, 0.75],
-        [0.829, 0.673],
-        [0.371, 0.668],
+        [0.49, 0.78],
+        [0.857, 0.779],
+        [0.847, 0.705],
+        [0.498, 0.7],
       ],
-      0.018,
+      0.021,
     )
-    for (let n = 0; n < 3; n++) {
-      const x = 0.341 + 0.167 * n
-      const y = 0.706 + 0.003 * n
-      const yShape: Pair[] = [
-        [x, y + 0.034],
-        [x + 0.054, y],
-        [x + 0.148, y],
-      ]
-      stroke(tail, aft, yShape, 0.028, 0.013)
+    patch(
+      gunmetal,
+      aft,
+      [
+        [0.389, 0.79],
+        [0.46, 0.781],
+        [0.485, 0.733],
+        [0.462, 0.697],
+        [0.394, 0.742],
+      ],
+      0.021,
+    )
+    patch(
+      reverse,
+      aft,
+      [
+        [0.411, 0.765],
+        [0.464, 0.771],
+        [0.477, 0.737],
+        [0.447, 0.723],
+      ],
+      0.025,
+    )
+    for (let i = 0; i < 3; i++) {
+      const x = 0.481 + 0.126 * i
+      const joint = x + 0.043
       stroke(
         tail,
         aft,
         [
-          [x + 0.056, y],
-          [x + 0.016, y - 0.032],
+          [x + 0.011, 0.782],
+          [joint, 0.742],
+          [x + 0.01, 0.707],
         ],
-        0.028,
-        0.012,
+        0.029,
+        0.008,
       )
       stroke(
-        stop,
+        tail,
         aft,
         [
-          [x + 0.057, y],
-          [x + 0.142, y],
+          [joint, 0.742],
+          [x + 0.123, 0.742],
         ],
-        0.041,
-        0.0025,
+        0.029,
+        0.008,
       )
-      for (let i = 0; i < 3; i++)
-        stroke(
-          red,
-          aft,
-          [
-            [x + 0.09 + 0.016 * i, y + 0.021],
-            [x + 0.105 + 0.016 * i, y + 0.034],
-          ],
-          0.026,
-          0.003,
-        )
+      line(stop, [aft(joint, 0.742, 0.037), aft(x + 0.121, 0.742, 0.037)], 0.0023, 5)
+      for (let q = 0; q < 5; q++) {
+        const a = x + 0.055 + q * 0.013
+        line(red, [aft(a, 0.754, 0.025), aft(a - 0.012, 0.774, 0.025)], 0.0038, 2)
+      }
     }
-    panel(glow, 17, 2, (u, v) => aft(0.282 + 0.613 * u, 0.575 + 0.27 * v, 0.043))
-    // The honeycomb radiator outlets are divided into three diagonal
-    // slats and turn down into the glossy black rear bumper.
-    const opening: Pair[] = fillet(
+    patch(clearLens, aft, lens, 0.037)
+    panel(glow, 16, 2, (u, v) => aft(0.474 + 0.401 * u, 0.651 + 0.176 * v, 0.042))
+    const opening = fillet(
       [
-        [0.344, 0.605],
-        [0.855, 0.624],
-        [0.89, 0.553],
-        [0.808, 0.354],
-        [0.465, 0.383],
-        [0.312, 0.523],
+        [0.428, 0.642],
+        [0.492, 0.675],
+        [0.86, 0.673],
+        [0.899, 0.468],
+        [0.755, 0.437],
+        [0.386, 0.455],
       ],
-      0.021,
+      0.019,
     )
-    patch(mesh, aft, opening, 0.01)
-    stroke(black, aft, [...opening, opening[0]], 0.019, 0.011)
-    for (let i = 0; i < 3; i++) {
-      const y = 0.424 + i * 0.068
-      stroke(
-        graphite,
-        aft,
-        [
-          [0.455 - 0.043 * i, y],
-          [0.816 + 0.019 * i, y - 0.011],
-        ],
-        0.024,
-        0.009,
-      )
-    }
-    patch(
-      lacquer,
-      aft,
-      [
-        [0.0, 0.406],
-        [0.303, 0.415],
-        [0.494, 0.388],
-        [0.797, 0.341],
-        [0.851, 0.252],
-        [0.847, 0.149],
-        [0.427, 0.184],
-        [0, 0.259],
-      ],
-      0.017,
-    )
-    stroke(
-      paint,
-      aft,
-      [
-        [0.279, 0.439],
-        [0.411, 0.345],
-        [0.759, 0.311],
-        [0.83, 0.228],
-      ],
-      0.026,
-      0.021,
-    )
-    stroke(
-      reverse,
-      aft,
-      [
-        [0.584, 0.437],
-        [0.743, 0.434],
-      ],
-      0.03,
-      0.007,
-    )
-    stroke(
-      red,
-      aft,
-      [
-        [0.542, 0.277],
-        [0.754, 0.253],
-      ],
-      0.031,
-      0.012,
-    )
-    for (const x of [0.277, 0.428, 0.645, 0.778]) {
-      const a = aft(x, 0.117, 0.031),
-        b = aft(x, 0.26, 0.029)
-      panel(carbon, 5, 3, (u, v) => {
-        const p = k.blend(a, b, v)
-        return [p[0], p[1] - 0.019 * (1 - u), p[2] - 0.349 * (1 - u)]
+    duct(aft, opening, 0.047, black)
+    for (const x of [0.266, 0.357, 0.495]) {
+      panel(carbon, 5, 4, (u, v) => {
+        const p = aft(x, 0.094 + (0.204 - (x - 0.25) * 0.401) * v, 0.032)
+        p[2] -= 0.349 * u
+        p[1] -= 0.033 * u
+        return p
       })
-      line(graphite, [a, b], 0.008, 2, 5)
     }
-    // The large, deep, forward-facing side inlets are bound by hard angled
-    // folds in the doors and a carbon turning vane at the rocker panel.
-    const intake: Pair[] = [
-      [0.155, 0.63],
-      [0.329, 0.719],
-      [0.877, 0.777],
-      [0.727, 0.336],
-      [0.462, 0.242],
-      [0.34, 0.291],
-    ]
-    patch(black, flank, fillet(intake, 0.018), 0.012)
-    patch(
-      mesh,
-      flank,
-      [
-        [0.351, 0.688],
-        [0.799, 0.765],
-        [0.658, 0.357],
-        [0.469, 0.281],
-      ],
-      0.017,
-    )
-    panel(carbon, 12, 7, (u, v) => {
-      const z = mix(0.476, 0.79, v) + u * 0.089,
-        y = mix(0.244, 0.769, v)
-      return flank(z, y, 0.021 + 0.046 * sin(PI * u))
+    // The door is deeply scalloped in the underlying shell. Only
+    // the canted return at its aft end and the guide vane are black.
+    // The vane spans the edge of the deep scoop, making a rigid
+    // bridge between its two lips instead of tracing the concavity.
+    const vane = (u: number, v: number): P => {
+      const z = mix(0.382, 0.558, v) + mix(0.119, 0.196, v) * u
+      const y = mix(0.355, 0.761, v) + 0.014 * u - 0.066 * v * u
+      const p = flank(z, y)
+      const x = mix(0.865, 0.954, v) + 0.017 * u - 0.018 * sin(v * PI)
+      p[0] = s * (x - 0.034 * (1 - u))
+      return p
+    }
+    panel(black, 10, 17, vane)
+    panel(graphite, 6, 16, (u, v) => {
+      const p = vane(0.672 + 0.327 * u, v)
+      p[0] += s * (0.004 + 0.009 * sin(PI * u))
+      return p
     })
-    ridge(
-      paint,
-      flank,
-      [
-        [0.092, 0.616],
-        [0.318, 0.737],
-        [0.389, 0.748],
-        [0.893, 0.786],
-      ],
-      0.064,
-      0.043,
-    )
-    stroke(
-      carbon,
-      flank,
-      [
-        [0.16, 0.63],
-        [0.343, 0.289],
-        [0.457, 0.244],
-        [0.724, 0.344],
-      ],
-      0.026,
-      0.012,
-    )
-    stroke(
-      paint,
-      flank,
-      [
-        [0.17, 0.633],
-        [0.358, 0.273],
-        [0.443, 0.241],
-      ],
-      0.029,
-      0.014,
-    )
-    panel(paint, 24, 4, (u, v) => {
-      const z = -0.919 + u * 1.226
-      const y = mix(0.347, 0.671, u)
-      return flank(z, y + v * 0.102, 0.017 * sin(PI * v) * sin(u * PI))
+    for (const edge of [0, 1]) {
+      panel(black, 7, 17, (u, v) => {
+        const p = vane(edge, v)
+        return k.blend(p, flank(p[2], p[1], -0.009), u)
+      })
+      panel(black, 12, 5, (u, v) => {
+        const p = vane(u, edge)
+        return k.blend(p, flank(p[2], p[1], -0.018), v)
+      })
+    }
+    panel(paint, 30, 7, (u, v) => {
+      const z = mix(-0.873, 0.769, u)
+      const y = 0.658 + 0.079 * (z + 0.88) - 0.049 * u ** 11
+      return flank(z, y + 0.045 * v, 0.026 * (1 - v) ** 2 * sin(PI * u))
     })
-    panel(paint, 18, 4, (u, v) => {
-      const z = -0.881 + u * 1.752
-      return flank(z, 0.152 + 0.16 * u * u + v * 0.063, 0.03 * (1 - v) ** 2 * sin(u * PI))
+    panel(paint, 32, 7, (u, v) => {
+      const z = mix(-0.91, 0.459, u)
+      return flank(z, 0.235 + 0.116 * u - 0.067 * v, 0.046 * (1 - v) ** 2 * sin(PI * u))
     })
     patch(
-      carbon,
+      black,
       flank,
       fillet(
         [
-          [-0.868, 0.156],
-          [0.472, 0.202],
-          [0.89, 0.277],
-          [0.914, 0.123],
-          [0.483, 0.128],
-          [-0.789, 0.117],
+          [0.838, 0.35],
+          [0.982, 0.556],
+          [0.911, 0.345],
+          [0.951, 0.165],
+          [0.871, 0.17],
         ],
-        0.032,
+        0.012,
       ),
-      0.024,
+      0.011,
     )
-    stroke(
-      black,
+    patch(
+      red,
       flank,
       [
-        [-0.899, 0.604],
-        [-0.872, 0.424],
-        [-0.673, 0.189],
-        [0.337, 0.197],
-        [0.414, 0.24],
-        [0.309, 0.335],
-        [0.118, 0.641],
-        [0.274, 0.707],
+        [0.827, 0.35],
+        [0.926, 0.499],
+        [0.849, 0.351],
+        [0.881, 0.164],
+        [0.856, 0.166],
       ],
-      0.006,
-      0.0027,
+      0.014,
     )
     stroke(
       black,
       flank,
       [
-        [-0.869, 0.601],
-        [-0.43, 0.632],
-        [0.116, 0.642],
+        [-0.901, 0.629],
+        [-0.915, 0.492],
+        [-0.844, 0.258],
+        [0.241, 0.335],
+        [0.414, 0.764],
       ],
       0.007,
-      0.0026,
+      0.0024,
     )
     stroke(
       graphite,
       flank,
       [
-        [-0.116, 0.627],
-        [0.009, 0.635],
+        [0.141, 0.728],
+        [0.269, 0.735],
       ],
-      0.01,
-      0.008,
+      0.013,
+      0.006,
     )
-    stroke(
-      paint,
-      flank,
-      [
-        [-0.111, 0.628],
-        [0.005, 0.636],
-      ],
-      0.015,
-      0.004,
-    )
+    line(paint, [flank(0.141, 0.73, 0.017), flank(0.262, 0.735, 0.017)], 0.003, 4)
     patch(
       lacquer,
       haunch,
@@ -504,175 +415,128 @@ export function createCar(scene: T.Scene) {
       0.003,
     )
     panel(emblem, 8, 4, (u, v) => flank(-0.901 + s * (0.5 - u) * 0.061, 0.576 + v * 0.061, 0.006))
-    // Front LP 700-4 bumper: paired trapezoidal intakes, projecting
-    // central wedge and an outboard vertical edge in the body colour.
-    const mouth: Pair[] = fillet(
+    // The LP 700 intake has a sloping inner cut, a separate carbon
+    // outboard deflector and an orange return along its lower edge.
+    const mouth = fillet(
       [
-        [0.388, 0.185],
-        [0.502, 0.381],
-        [0.766, 0.384],
-        [0.811, 0.306],
-        [0.781, 0.164],
-        [0.534, 0.148],
+        [0.414, 0.283],
+        [0.466, 0.359],
+        [0.676, 0.379],
+        [0.799, 0.406],
+        [0.89, 0.231],
+        [0.774, 0.185],
+        [0.521, 0.187],
       ],
-      0.023,
+      0.013,
     )
-    patch(black, fore, mouth, 0.013)
+    duct(fore, mouth, 0.031)
     patch(
-      mesh,
-      fore,
-      [
-        [0.423, 0.199],
-        [0.509, 0.357],
-        [0.737, 0.364],
-        [0.776, 0.319],
-        [0.733, 0.183],
-      ],
-      0.018,
-    )
-    stroke(lacquer, fore, [...mouth, mouth[0]], 0.023, 0.014)
-    ridge(
-      paint,
-      fore,
-      [
-        [0.298, 0.118],
-        [0.33, 0.163],
-        [0.474, 0.371],
-        [0.505, 0.402],
-        [0.748, 0.406],
-        [0.775, 0.395],
-        [0.833, 0.245],
-      ],
-      0.069,
-      0.046,
-    )
-    stroke(
       carbon,
       fore,
       [
-        [0, 0.135],
-        [0.313, 0.125],
-        [0.565, 0.117],
-        [0.801, 0.154],
+        [0.781, 0.399],
+        [0.815, 0.41],
+        [0.896, 0.231],
+        [0.774, 0.181],
+        [0.741, 0.19],
+        [0.824, 0.243],
       ],
-      0.025,
+      0.034,
+    )
+    panel(paint, 16, 6, (u, v) =>
+      fore(
+        0.378 + 0.125 * u + 0.042 * v,
+        0.24 - 0.121 * u + 0.038 * v,
+        0.003 + 0.024 * sin(PI * v) * sin(PI * u),
+      ),
+    )
+    panel(paint, 25, 7, (u, v) => {
+      const x = mix(0.489, 0.889, u) + 0.008 * v
+      const y = 0.122 + 0.006 * u + v * (0.066 + 0.048 * u ** 7)
+      return fore(x, y, 0.003 + 0.022 * sin(v * PI) * sin(u * PI))
+    })
+    panel(carbon, 26, 3, (u, v) => fore(0.494 + 0.377 * u, 0.111 + 0.021 * u + 0.011 * v, 0.012 + 0.011 * v))
+
+    // LP 700-4 optical layout. The clipped pentagon follows the bonnet.
+    // The xenon projector sits in the OUTBOARD upper corner of the Y.
+    const eyes = fillet(
+      [
+        [0.548, -2.117],
+        [0.599, -2.034],
+        [0.896, -1.863],
+        [0.862, -2.15],
+        [0.764, -2.251],
+        [0.697, -2.243],
+      ],
       0.016,
     )
-    stroke(
-      paint,
-      fore,
-      [
-        [0, 0.303],
-        [0.314, 0.332],
-        [0.532, 0.387],
-      ],
-      0.017,
-      0.014,
-    )
-    stroke(
-      graphite,
-      fore,
-      [
-        [0.056, 0.182],
-        [0.329, 0.191],
-      ],
-      0.016,
-      0.009,
-    )
-    // LP700 xenon projector inside the large angular clear lens. The
-    // Y-shaped daytime lights run to the deep outer tip of each wing.
-    const eyes: Pair[] = fillet(
-      [
-        [0.368, -2.127],
-        [0.465, -2.245],
-        [0.669, -2.179],
-        [0.847, -1.94],
-        [0.908, -1.678],
-        [0.658, -1.787],
-        [0.462, -1.964],
-      ],
-      0.023,
-    )
-    patch(lacquer, bonnet, eyes, 0.011)
+    patch(black, bonnet, eyes, 0.005)
+    stroke(graphite, bonnet, [...eyes, eyes[0]], 0.006, 0.004)
     patch(
       clearLens,
-      (x, z, depth) => {
-        const lensHeight = 0.018 * Math.exp(-(((x - 0.598) / 0.22) ** 2 + ((z + 2.03) / 0.213) ** 2))
-        return bonnet(x, z, depth + lensHeight)
-      },
+      (x, z, d) =>
+        bonnet(x, z, d + 0.008 * Math.exp(-(((x - 0.766) / 0.132) ** 2 + ((z + 2.089) / 0.175) ** 2))),
       eyes,
-      0.028,
+      0.019,
     )
-    stroke(black, bonnet, [...eyes, eyes[0]], 0.014, 0.006)
-    patch(
-      graphite,
-      bonnet,
-      [
-        [0.412, -2.109],
-        [0.476, -2.204],
-        [0.642, -2.15],
-        [0.776, -1.982],
-        [0.835, -1.799],
-        [0.661, -1.829],
-      ],
-      0.018,
-    )
-    const lamp = (t: number, r: number, d: number): P =>
-      bonnet(0.564 + 0.084 * r * cos(t * 2 * PI), -2.103 + 0.084 * r * sin(t * 2 * PI), d)
-    panel(chrome, 28, 2, (u, v) => lamp(u, 0.82 + 0.17 * v, 0.022))
-    panel(black, 28, 3, (u, v) => lamp(u, 0.826 * v, 0.023))
-    panel(gunmetal, 24, 5, (u, v) => lamp(u, 0.605 * v, 0.027 + 0.01 * cos((PI * v) / 2)))
-    panel(head, 20, 3, (u, v) => lamp(u, 0.299 * v, 0.04))
-    stroke(
-      head,
-      bonnet,
-      [
-        [0.404, -2.118],
-        [0.504, -2.011],
-        [0.693, -1.925],
-        [0.864, -1.756],
-      ],
-      0.028,
-      0.0125,
-    )
-    stroke(
-      head,
-      bonnet,
-      [
-        [0.693, -1.925],
-        [0.711, -2.084],
-      ],
-      0.028,
-      0.0125,
-    )
-    for (let i = 0; i < 5; i++) {
-      const u = i * 0.029
-      stroke(
-        chrome,
-        bonnet,
-        [
-          [0.687 + u, -2.112 + u * 1.67],
-          [0.711 + u, -2.099 + u * 1.67],
-        ],
-        0.023,
-        0.004,
-      )
+    // The projector's slightly elliptical bezel is foreshortened in plan.
+    const optic = (a: number, r: number, d: number) =>
+      bonnet(0.792 + 0.049 * r * cos(a * PI * 2), -2.035 + 0.087 * r * sin(a * PI * 2), d)
+    panel(gunmetal, 32, 4, (u, v) => optic(u, 0.78 + 0.22 * v, 0.008 + 0.006 * sin(PI * v)))
+    panel(black, 32, 3, (u, v) => optic(u, v * 0.802, 0.009))
+    panel(k.tint, 32, 5, (u, v) => optic(u, v * 0.684, 0.011 + 0.006 * cos(v * 1.571)))
+    panel(chrome, 18, 2, (u, v) => optic(0.532 + 0.313 * u, 0.516 + 0.091 * v, 0.018))
+    panel(head, 16, 2, (u, v) => optic(0.799 + 0.121 * u, 0.371 + 0.116 * v, 0.019))
+    // Two banks of four small reflector cups on the inner leg.
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) {
+        const xx = 0.614 + 0.033 * j + 0.019 * i
+        const zz = -2.042 - 0.042 * i + 0.017 * j
+        panel(gunmetal, 10, 2, (u, v) =>
+          bonnet(xx + 0.009 * cos(PI * 2 * u) * v, zz + 0.017 * sin(PI * 2 * u) * v, 0.01 + 0.003 * v),
+        )
+        panel(chrome, 8, 1, (u, v) =>
+          bonnet(xx + 0.004 * cos(PI * 2 * u) * v, zz + 0.009 * sin(PI * 2 * u) * v, 0.012),
+        )
+      }
+    const blade = (path: Pair[]) => {
+      patch(gunmetal, bonnet, path, 0.011)
+      patch(head, bonnet, path, 0.016)
     }
+    blade([
+      [0.601, -2.141],
+      [0.714, -2.207],
+      [0.734, -2.207],
+      [0.741, -2.242],
+      [0.704, -2.236],
+    ])
+    blade([
+      [0.716, -2.227],
+      [0.754, -2.237],
+      [0.872, -1.91],
+      [0.829, -2.063],
+    ])
+    blade([
+      [0.707, -2.217],
+      [0.676, -2.006],
+      [0.71, -1.986],
+      [0.741, -2.219],
+    ])
     stroke(
       graphite,
       bonnet,
       [
-        [0, -2.225],
-        [0.301, -2.192],
-        [0.328, -2.062],
-        [0.486, -1.241],
-        [0.478, -1.109],
+        [0, -2.216],
+        [0.342, -2.19],
+        [0.548, -2.117],
+        [0.57, -1.195],
+        [0.531, -1.109],
       ],
       0.005,
       0.0026,
     )
     panel(paint, 16, 3, (u, v) =>
-      bonnet(0.308 + 0.19 * u + 0.067 * v, -2.175 + 1.045 * u, 0.018 * sin(PI * u) * (1 - v)),
+      bonnet(0.335 + 0.151 * u + 0.081 * v, -2.175 + 0.987 * u, 0.008 * sin(PI * u) * sin(PI * v)),
     )
     stroke(
       black,
