@@ -4,21 +4,12 @@
 
 [Coches.com’un W205 C 200 Avantgarde fotoğraflarında](https://noticias.coches.com/fotos-de-coches/mercedes-clase-c-c200-avantgarde-line-w205-australia-2014/149016) alçak kamera ve gün ışığında tampon köşesini, kaput kıvrımını ve arka omuzdaki ışığı kontrol ettim. Bu seri 2014 Avustralya donanımına ait. [Paul Tan’ın 2016 güncellemesi](https://paultan.org/2016/02/02/w205-mercedes-benz-c200-avantgarde-updated-bigger-wheels-less-chrome-twin-exhaust/) pazara göre değişen jant ve krom parçalarını açıklıyor. Oyunda ACS fotoğraflarındaki çift kollu jantı ve mevcut 17 inç lastik ölçüsünü korudum.
 
-## Karşılaştırma
+## Ölçü ve form
 
-Aynı oyun modeli için on kamera konumunu sabitledim. Tam ön, profil ve tam arkada 16° dikey görüş açısıyla perspektif kısalmasını azalttım. Çapraz görünümlerde 19°, yakın takipte 30° kullandım. Fotoğrafların gerçek odak uzaklıkları bilinmediğinden eşleştirme görseldir. Gövde eğrileri ve donanım ayrıntıları yaklaşık, aks mesafesi ve ana boyutlar ise otomatik testte kontrol ediliyor.
+[Daimler W205 ölçü çizimi, Mart 2014, sayfa 3](https://www.car-mbenz.com/content/media_library/retailer/product/pc/c-class-w205/mercedes-benz_c-class_w205_facts_technical-data_315_de_de_03-2014.pdf#page=3) üzerinde gövde genişliği 1.810 mm, aynalarla 2.020 mm, yükseklik 1.442 mm ve dingil mesafesi 2.840 mm. Ön ve arka iz genişlikleri 1.588 ve 1.570 mm. Üst görünüşte [Mercedes-Benz kurtarma kartındaki](https://rk.mb-qr.com/en/card/pdf/105/Mercedes-Benz_C-Class__Sedan_2014_4d_GD_EN_205.0v3.1.pdf/) dış hatlardan yararlandım. Kabin için [C-Serisi kataloğundaki](https://autocatalogarchive.com/wp-content/uploads/2017/08/Mercedes-Clase-C-2014-INT.pdf#page=14) koltuk, gösterge paneli ve konsol fotoğraflarını kullandım.
 
-| Kontrol | Görülen fark ve düzeltme |
-| --- | --- |
-| Ön ve yan | Başlangıçta farlar iki düz renkli leke olarak görünüyordu. Mercek, reflektör, üst sinyal bölmesi ve ışık çizgisini ayırdım. İlk çok uzun denemeden sonra dış uçları kısaltıp çamurluğa oturttum. |
-| Arka ve fren | Fotoğraflardaki iki kapalı ışık kılavuzu, şeffaf alt bölme ve dışa doğru incelen stop gövdesini çizdim. İlk denemede kırmızı yuva ışığı örtüyordu. Katman derinliğini fren açık ve kapalıyken tekrar ayarladım. |
-| Profil ve ön çapraz | Kapı altındaki yükselen çizgi, ayna bombesi, jantların ikiye ayrılıp genişleyen kolları ve jant arkasındaki diskleri düzelttim. Kaliper, yön verilen tekerleğin taşıyıcısında duruyor. |
-| Stüdyo ve sahil yolu | Kaput çizgilerini ve arka çamurluktaki yüzey katlanmasını düzelttim. Takip kamerasında yarısı kaybolan arka yıldızı bagaj kapağının eğrisini örnekleyerek yeniden yerleştirdim. |
+Önceki Blender sürümünde gövde aşağı doğru fazla daralıyordu. Kaputun kenarını, çamurlukları, bagajın arka yüzünü ve tamponları ayrı kesitlerle yeniden kurdum. Üst profil, yan çizimde ön aksın 790 mm önünden başlayarak ölçeklendirildi. Önden ve arkadan görülen genişlikler iki aksın ortasından geçen tek bir kesite ait değildir. Her yükseklikte, aracın tüm uzunluğu boyunca sağ ve sol en dış yüzeyler arasında kalan açıklığı ölçtüm.
 
-Dış kaynaklardaki fotoğraflar görsel inceleme için kullanıldı. Oyunun dosyaları özgün geometri ve programla çizilen malzemeler içerir.
+[Kontrol betiği](../w205/sections.py) ön ve arka çizimlerden yaklaşık olarak okunan 29 genişliği Blender yüzeyleriyle karşılaştırır. Tablodaki değerler bu modele biçim vermek için de kullanıldı. Bu eşleşme üretici CAD verisiyle bağımsız doğrulama anlamına gelmez. Çizgi kalınlığı, ölçek ve fotoğraflardaki donanım farkları belirsizlik yaratır. Özellikle kaputun enine bombe miktarı, lambaların derinliği, tampon kıvrımları ve kabin yaklaşık modellenmiştir.
 
-## W205 dış hat kontrolü
-
-[Daimler W205 ölçü çizimi, Mart 2014, s. 3](https://www.car-mbenz.com/content/media_library/retailer/product/pc/c-class-w205/mercedes-benz_c-class_w205_facts_technical-data_315_de_de_03-2014.pdf#page=3) üzerinden dingil mesafesi 2.840 mm, ön ve arka iz genişlikleri 1.588 ve 1.570 mm alındı. Ön aksın 790 mm önünden başlayan kaput, cam, tavan ve bagaj profili, yer çizgisinden yukarı doğru ölçüldü.
-
-Yan izdüşümde araç merkezine göre −2,1 m ile +2,4 m arasında 10 cm adımlarla 46 örnek alındı. Çizimin yatay ölçeği yaklaşık 465 piksel/metre, render ölçeği 250 piksel/metre. Üst konturda ortalama mutlak düşey fark bu tur öncesinde 56 mm, düzeltmeden sonra yaklaşık 4 mm. Bir render pikseli 4 mm. Bu yöntem sadece seçilen üst konturdaki biçim hatalarını yakalar. Kesitler, panel eğrilikleri ve donanım farkları için bu değerden ölçü hassasiyeti çıkarılamaz.
+Görseller yalnızca inceleme için kullanıldı. Modelde dış kaynaklı otomobil geometrisi, fotoğraf dokusu veya başka bir oyunun dosyası yoktur.

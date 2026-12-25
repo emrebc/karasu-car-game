@@ -13,13 +13,13 @@ Oyun araç seçimiyle açılır. İlk seçimi **Sürüşe başla** ile kaydet. S
 
 Bu seçki farklı pazar ve donanımlardan derlenmiştir. Her rengin Türkiye'deki her paketle satışa çıktığı doğrulanmadı. Adların yanındaki değerler kaynağa göre boya veya sipariş kodudur. İki BMW Individual rengi 490 sipariş kodunu paylaşır. Garaj ikisini ayrı kaydeder. Renklerin RGB karşılıkları ve vernik özellikleri ışık altında görsel olarak tahmin edilmiştir.
 
-Altı model de Three.js ile üretilir. Kabin, amblem ve sac eğrileri yaklaşık, kapılar sabittir. Dingil mesafesi ve çarpışma sınırları modele göre değişir. Tork eğrisi, vitesler, ses ve temel lastik modeli ortaktır. Porsche'nin hareketli spoylerinin hız eşiği tahminidir. Ek kaynaklar her modelin `src/cars` içindeki `spec.sources` alanında tutulur.
+W205 Blender'dan GLB olarak aktarılır. Diğer beş model Three.js içinde üretilir. Kabin, amblem ve sac eğrileri yaklaşık, kapılar sabittir. Dingil mesafesi ve çarpışma sınırları modele göre değişir. Tork eğrisi, vitesler, ses ve temel lastik modeli ortaktır. Porsche'nin hareketli spoylerinin hız eşiği tahminidir. Ek kaynaklar her modelin `src/cars` içindeki `spec.sources` alanında tutulur.
 
 `npm run verify:garage` çevrimdışı pakette bütün renkleri seçer, her araçla sürüşü dener, yeniden yükleme ve mobil ekranda vazgeçme davranışını doğrular. Görüntüler `test-results/garage/` altında tutulur.
 
 ## Mercedes-Benz C 200 W205 sedan
 
-`src/cars/mercedes.ts` içindeki gövde yüzeyleri, paneller, lambalar, jantlar ve kaplamalar bu proje için parametrik olarak üretildi. Başka bir oyunun modeli, doku dosyası ya da fotoğrafı pakete eklenmedi.
+[Blender kaynağı](../w205/W205.blend) düzenlenebilir gövde yüzeylerini, farları, kabini, tekerlekleri ve Cycles stüdyosunu içerir. [Aktarım ve kesit kontrolü](../w205/README.md) sonrasında oyun `public/w205.glb` dosyasını kullanır. `src/cars/mercedes.ts` boya, cam, ışık, tekerlek ve kaliper hareketini yönetir.
 
 - [Mercedes-Benz C-Class Saloon kullanım kılavuzu](https://static.oneweb.mercedes-benz.com/css-oom-assets/en-du/pdf/mercedes-c-class-saloon-2018-september-w205-comand-owners-manual-1.pdf#page=488) gövde ölçüleri için başvuru kaynağıdır.
 - [2016 C 200 fotoğrafları](https://www.autocar.co.th/2016-mercedes-benz-c200-w205-2-0-sedan/) ön ızgaranın, farların, dört kapılı yan profilin ve arka stopların biçimi için görsel referanstır.
