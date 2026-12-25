@@ -49,6 +49,9 @@ export function createCar(scene: T.Scene) {
     panel,
     line,
     add,
+    fillet,
+    ridge,
+    clearLens,
     patch,
     stroke,
     samples,
@@ -118,7 +121,7 @@ export function createCar(scene: T.Scene) {
   // The lower valance is one continuous black undertray, with a deep
   // centre tunnel and vertical fences behind each rear tyre.
   panel(carbon, 46, 8, (u, v) => {
-    const x = (u * 2 - 1) * 0.806,
+    const x = (u * 2 - 1) * 0.836,
       h = 0.303 - 0.096 * ramp((abs(x) - 0.31) / 0.53)
     return back(x, mix(0.113, h, v), 0.011)
   })
@@ -137,14 +140,17 @@ export function createCar(scene: T.Scene) {
     patch(
       lacquer,
       aft,
-      [
-        [0.415, 0.751],
-        [0.451, 0.783],
-        [0.837, 0.764],
-        [0.864, 0.715],
-        [0.831, 0.657],
-        [0.465, 0.661],
-      ],
+      fillet(
+        [
+          [0.415, 0.751],
+          [0.451, 0.783],
+          [0.837, 0.764],
+          [0.864, 0.715],
+          [0.831, 0.657],
+          [0.465, 0.661],
+        ],
+        0.036,
+      ),
       0.009,
     )
     for (let i = 0; i < 2; i++) {
@@ -174,8 +180,14 @@ export function createCar(scene: T.Scene) {
     panel(glow, 16, 2, (u, v) => aft(0.403 + 0.453 * u, 0.581 + 0.274 * v, 0.051))
     // High-mounted circular exhausts. The stepped inner pipe projects
     // through a rubber gasket just below the painted horizontal bridge.
-    const exhaust = (u: number, r: number, d: number): P =>
-      aft(0.308 + r * cos(2 * PI * u), 0.572 + r * sin(2 * PI * u), d)
+    const exhaust = (u: number, r: number, d: number): P => {
+      const x = 0.308 + r * cos(2 * PI * u),
+        y = 0.572 + r * sin(2 * PI * u)
+      const p = aft(x, y, d)
+      const tip = aft(0.308, 0.572, d)
+      p[2] = mix(p[2], tip[2] + 0.032, ramp((d - 0.009) / 0.029))
+      return p
+    }
     panel(black, 40, 3, (u, v) => exhaust(u, 0.096 * v, 0.009))
     panel(gunmetal, 40, 3, (u, v) => exhaust(u, 0.074 + 0.006 * v, 0.011 + 0.028 * v))
     panel(chrome, 40, 2, (u, v) => exhaust(u, 0.069 + 0.011 * v, 0.042))
@@ -191,7 +203,7 @@ export function createCar(scene: T.Scene) {
       [0.823, 0.151],
       [0.799, 0.122],
     ]
-    patch(graphite, aft, inlet, 0.016)
+    patch(graphite, aft, fillet(inlet, 0.049), 0.016)
     patch(
       mesh,
       aft,
@@ -267,7 +279,7 @@ export function createCar(scene: T.Scene) {
       [0.594, 0.57],
       [0.464, 0.531],
     ]
-    patch(black, flank, scoop, 0.008)
+    patch(black, flank, fillet(scoop, 0.045), 0.008)
     patch(
       mesh,
       flank,
@@ -280,29 +292,30 @@ export function createCar(scene: T.Scene) {
       ],
       0.012,
     )
-    line(
+    ridge(
       paint,
+      flank,
       [
-        [0.228, 0.645],
-        [0.407, 0.7],
-        [0.651, 0.758],
+        [0.161, 0.632],
+        [0.407, 0.713],
+        [0.651, 0.771],
         [0.835, 0.756],
-      ].map(([z, y]) => flank(z, y, 0.028)),
-      0.021,
-      20,
-      8,
+        [0.891, 0.723],
+      ],
+      0.086,
+      0.052,
     )
-    line(
+    ridge(
       paint,
+      flank,
       [
-        [0.171, 0.643],
+        [0.158, 0.652],
         [0.412, 0.531],
         [0.551, 0.534],
         [0.803, 0.687],
-      ].map(([z, y]) => flank(z, y, 0.012)),
-      0.014,
-      18,
-      7,
+      ],
+      0.056,
+      0.027,
     )
     patch(
       lacquer,
@@ -375,31 +388,32 @@ export function createCar(scene: T.Scene) {
       ],
       0.009,
     )
-    line(
+    ridge(
       paint,
+      fore,
       [
-        [0.039, 0.189],
-        [0.175, 0.242],
+        [0.0, 0.128],
+        [0.109, 0.176],
+        [0.187, 0.229],
         [0.274, 0.339],
         [0.493, 0.36],
         [0.731, 0.286],
-        [0.786, 0.204],
-      ].map(([x, y]) => fore(x, y, 0.027)),
-      0.02,
-      32,
-      7,
+        [0.796, 0.189],
+      ],
+      0.063,
+      0.044,
     )
     patch(
       black,
       fore,
       [
-        [0.0, 0.183],
+        [0.0, 0.154],
         [0.0, 0.335],
         [0.121, 0.317],
         [0.226, 0.206],
-        [0.225, 0.171],
+        [0.225, 0.146],
       ],
-      0.018,
+      0.013,
     )
     line(
       carbon,
@@ -414,7 +428,7 @@ export function createCar(scene: T.Scene) {
       [
         [0.731, 0.176],
         [0.786, 0.223],
-        [0.784, 0.308],
+        [0.769, 0.27],
       ],
       0.013,
       0.011,
@@ -422,7 +436,7 @@ export function createCar(scene: T.Scene) {
     // A deep rectangular projector bay, wrapped in the two-level SF90
     // white light blade. The aperture fans out over the sculpted fender.
     const lamp = (u: number, v: number, d: number): P => {
-      const x = 0.408 + 0.436 * u + 0.023 * v
+      const x = 0.408 + 0.436 * u + 0.023 * v - 0.016 * (2 * u - 1) ** 9 * (2 * v - 1) ** 8
       const near = -2.244 + 0.022 * u + 0.108 * u ** 4
       const far = -1.993 + 0.089 * u + 0.058 * u ** 4
       const p = bonnet(x, mix(near, far, v), d)
@@ -430,6 +444,7 @@ export function createCar(scene: T.Scene) {
       return p
     }
     panel(lacquer, 30, 12, (u, v) => lamp(u, v, 0.008))
+    panel(clearLens, 23, 9, (u, v) => lamp(u, v, 0.017 + 0.017 * sin(PI * u) * sin(PI * v)))
     for (const e of [0, 1]) {
       line(
         black,

@@ -2,6 +2,8 @@ import { powerLine } from './seafront'
 import { readPad } from './gamepad'
 import { reflections } from './reflections'
 import './style.css'
+import './menu.css'
+import { menuArt, optionGroup } from './menu'
 import * as T from 'three'
 import { chosen, paintKey, loadSelection, findModel, paintCar, retire, remember } from './car'
 import { createGarage } from './garage'
@@ -40,11 +42,11 @@ async function init() {
     menu = el<HTMLDialogElement>('menu')
   const seaBoundary: [number, number][] = [...world.coast, [4500, -4500], [-4500, -4500]]
   let weather = 0
-  el('weather').onclick = () => {
-    weather = (weather + 1) % 3
+  const drawCovers = menuArt(world, s)
+  optionGroup('weather', ['Yağmur sonrası', 'Açık hava', 'Yağmurlu'], (n) => {
+    weather = n
     view.style.filter = weather === 2 ? 'saturate(.60) brightness(.87) contrast(.98)' : 'none'
-    el('weather').querySelector('strong')!.textContent = ['Yağmur sonrası', 'Açık hava', 'Yağmurlu'][weather]
-  }
+  })
   const ui = hud(
     world,
     s,
@@ -89,16 +91,32 @@ async function init() {
     menu.close()
     notice(road.name === 'Yalı Mahallesi' ? 'Yol adı kayıtlı değil' : road.name)
   }
-  function pause(expanded = false) {
-    if (menu.open) {
-      menu.close()
-      return
+  type Page = 'pauseHome' | 'atlas' | 'settings'
+  let current: Page = 'pauseHome',
+    fromHome = false
+  function show(page: Page, direct = false) {
+    if (!menu.open) {
+      keys.clear()
+      audio.tick(s, 0, true)
+      drag = false
+      fromHome = !direct
     }
-    keys.clear()
-    audio.tick(s, 0, true)
-    drag = false
-    menu.showModal()
-    ui.openMap(expanded)
+    current = page
+    for (const key of ['pauseHome', 'atlas', 'settings']) el(key).hidden = key !== page
+    menu.classList.toggle('atlas', page === 'atlas')
+    menu.classList.toggle('settings', page === 'settings')
+    if (!menu.open) menu.showModal()
+    if (page === 'atlas') ui.openMap()
+    else if (page === 'settings') el('settingsBack').focus({ preventScroll: true })
+    else {
+      drawCovers(model.spec, el('road').textContent ?? 'Yalı Mahallesi')
+      el('openAtlas').focus({ preventScroll: true })
+    }
+  }
+  function back() {
+    if (current === 'atlas' && ui.cancel()) return
+    if (current === 'pauseHome' || !fromHome) menu.close()
+    else show('pauseHome')
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight
@@ -120,22 +138,31 @@ async function init() {
   })
   resize()
   window.addEventListener('resize', resize)
-  el('quality').onclick = () => {
-    quality = (quality + 1) % 3
+  optionGroup('quality', ['Otomatik', 'Yüksek', 'Ekonomik'], (n) => {
+    quality = n
     ratio = 1
     resize()
-    el('quality').querySelector('strong')!.textContent = ['Otomatik', 'Yüksek', 'Ekonomik'][quality]
+  })
+  function sound(enabled: boolean) {
+    audio.enabled = enabled
+    el('sound').setAttribute('aria-pressed', String(enabled))
+    audio.start()
   }
+  const syncSound = optionGroup('soundSetting', ['Açık', 'Kapalı'], (n) => sound(!n))
   el('sound').setAttribute('aria-pressed', 'true')
   el('sound').onclick = () => {
-    audio.enabled = !audio.enabled
-    el('sound').setAttribute('aria-pressed', String(audio.enabled))
-    audio.start()
+    sound(!audio.enabled)
+    syncSound(audio.enabled ? 0 : 1)
     notice(audio.enabled ? 'Ses açık' : 'Ses kapalı')
   }
+  const cameras = ['Takip', 'Geniş takip', 'Kaput']
+  const syncCamera = optionGroup('cameraSetting', cameras, (n) => {
+    mode = n
+  })
   el('camera').onclick = () => {
     mode = (mode + 1) % 3
-    notice(['Takip', 'Geniş takip', 'Kaput'][mode])
+    syncCamera(mode)
+    notice(cameras[mode])
   }
   const garage = createGarage(selection, (draft) => {
     const next = findModel(draft.id)
@@ -153,28 +180,50 @@ async function init() {
     const color = chosen(model.spec, selection.paints)
     paintCar(car, color)
     menu.close()
+    last = 0
+    audio.start()
     notice(remember(selection) ? model.spec.name + ' · ' + color[0] : 'Seçim yalnızca bu oturumda geçerli')
   })
-  el('garageOpen').onclick = garage.open
-  el('mapOpen').onclick = () => pause(true)
-  el('resume').onclick = el('pause').onclick = () => pause()
+  el('garageOpen').onclick = () => garage.open()
+  el('mapOpen').onclick = () => show('atlas', true)
+  el('openAtlas').onclick = () => show('atlas')
+  el('settingsOpen').onclick = () => show('settings')
+  el('settingsBack').onclick = el('expandMap').onclick = () => {
+    fromHome = true
+    show('pauseHome')
+  }
+  el('pause').onclick = () => show('pauseHome')
+  el('mapClose').onclick = el('settingsDone').onclick = el('resume').onclick = () => menu.close()
   el('restart').onclick = () => reset({ ...near(world.spawn.x, world.spawn.z), ...world.spawn })
   el('recover').onclick = () => reset()
   menu.oncancel = (e) => {
     e.preventDefault()
-    if (!ui.cancel()) menu.close()
+    back()
   }
   window.addEventListener('keydown', (e) => {
+    if (!ready || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
     if (garage.visible()) return
-    if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
-    if ((e.code === 'Tab' && !menu.open) || e.code === 'Escape') {
+    if (e.code === 'Escape') {
       e.preventDefault()
-      if (!menu.open || !ui.cancel()) pause(e.code === 'Tab')
+      if (menu.open) back()
+      else show('pauseHome')
+      return
+    }
+    if (e.code === 'Tab' && !menu.open) {
+      e.preventDefault()
+      show('atlas', true)
+      return
+    }
+    if (menu.open && current === 'pauseHome' && ['ArrowRight', 'ArrowLeft'].includes(e.code)) {
+      e.preventDefault()
+      const tiles = [el('openAtlas'), el('garageOpen'), el('settingsOpen')]
+      const index = tiles.findIndex((t) => t === document.activeElement)
+      tiles[(index + (e.code === 'ArrowRight' ? 1 : 2)) % 3].focus()
       return
     }
     if (menu.open && e.target instanceof HTMLInputElement) return
     if (e.code === 'KeyG') {
-      if (!menu.open) pause()
+      if (!menu.open) show('pauseHome')
       garage.open()
       return
     }
@@ -194,7 +243,7 @@ async function init() {
   window.addEventListener('blur', () => {
     keys.clear()
     drag = false
-    if (!menu.open) pause()
+    if (ready && !menu.open && !garage.visible()) show('pauseHome')
   })
   window.addEventListener('pointerdown', () => audio.start())
   view.onpointerdown = (e) => {
@@ -219,8 +268,8 @@ async function init() {
     const elapsed = last ? ms - last : 16,
       dt = Math.min(0.1, elapsed * 0.001)
     last = ms
-    const pad = readPad(s)
-    if (menu.open) return
+    const pad = readPad(s, garage.visible())
+    if (menu.open || garage.visible()) return
     const input = {
       throttle: held('KeyW', 'ArrowUp') || pad?.throttle || 0,
       brake: held('KeyS', 'ArrowDown') || pad?.brake || 0,
@@ -280,6 +329,7 @@ async function init() {
     renderer.render(scene, camera)
     if (!ready) {
       ready = true
+      garage.open(true)
       el('loading').style.opacity = '0'
       setTimeout(() => (el('loading').hidden = true), 450)
       view.dataset.ready = '1'

@@ -13,6 +13,7 @@
     "portable": "node tools/portable.mjs",
     "verify:shaders": "node tools/shaders.mjs",
     "verify:portable": "node tools/drive-check.mjs --portable",
+    "thumbnails": "node art/car/thumbnails.mjs",
     "verify:car": "node art/car/check.mjs",
     "verify:webkit": "node tools/drive-check.mjs --webkit",
     "verify": "npm test && npm run verify:route && npm run build && npm run portable && npm run verify:shaders && npm run verify:drive && npm run verify:portable && npm run verify:webkit && npm run verify:car && npm run verify:garage",

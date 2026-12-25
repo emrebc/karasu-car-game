@@ -42,6 +42,9 @@ export function createCar(scene: T.Scene) {
   const {
     panel,
     line,
+    fillet,
+    ridge,
+    clearLens,
     patch,
     stroke,
     samples,
@@ -110,7 +113,7 @@ export function createCar(scene: T.Scene) {
     0.014,
   )
   const lower = (u: number, v: number): P => {
-    const x = 0.868 * (u * 2 - 1)
+    const x = 0.891 * (u * 2 - 1)
     return back(x, mix(0.113, 0.239 + 0.079 * (1 - abs(x)), v), 0.012)
   }
   panel(carbon, 48, 7, lower)
@@ -171,14 +174,17 @@ export function createCar(scene: T.Scene) {
       12,
     )
     // Wide, horizontal stop-light sockets with characteristic three Ys.
-    const lens: Pair[] = [
-      [0.31, 0.775],
-      [0.87, 0.779],
-      [0.908, 0.739],
-      [0.846, 0.647],
-      [0.37, 0.64],
-      [0.277, 0.694],
-    ]
+    const lens: Pair[] = fillet(
+      [
+        [0.31, 0.775],
+        [0.87, 0.779],
+        [0.908, 0.739],
+        [0.846, 0.647],
+        [0.37, 0.64],
+        [0.277, 0.694],
+      ],
+      0.023,
+    )
     patch(black, aft, lens, 0.008)
     stroke(carbon, aft, [...lens, lens[0]], 0.014, 0.009)
     patch(
@@ -248,14 +254,17 @@ export function createCar(scene: T.Scene) {
     panel(glow, 17, 2, (u, v) => aft(0.282 + 0.613 * u, 0.575 + 0.27 * v, 0.043))
     // The honeycomb radiator outlets are divided into three diagonal
     // slats and turn down into the glossy black rear bumper.
-    const opening: Pair[] = [
-      [0.344, 0.605],
-      [0.855, 0.624],
-      [0.89, 0.553],
-      [0.808, 0.354],
-      [0.465, 0.383],
-      [0.312, 0.523],
-    ]
+    const opening: Pair[] = fillet(
+      [
+        [0.344, 0.605],
+        [0.855, 0.624],
+        [0.89, 0.553],
+        [0.808, 0.354],
+        [0.465, 0.383],
+        [0.312, 0.523],
+      ],
+      0.021,
+    )
     patch(mesh, aft, opening, 0.01)
     stroke(black, aft, [...opening, opening[0]], 0.019, 0.011)
     for (let i = 0; i < 3; i++) {
@@ -282,7 +291,7 @@ export function createCar(scene: T.Scene) {
         [0.851, 0.252],
         [0.847, 0.149],
         [0.427, 0.184],
-        [0.21, 0.259],
+        [0, 0.259],
       ],
       0.017,
     )
@@ -337,7 +346,7 @@ export function createCar(scene: T.Scene) {
       [0.462, 0.242],
       [0.34, 0.291],
     ]
-    patch(black, flank, intake, 0.012)
+    patch(black, flank, fillet(intake, 0.018), 0.012)
     patch(
       mesh,
       flank,
@@ -354,16 +363,17 @@ export function createCar(scene: T.Scene) {
         y = mix(0.244, 0.769, v)
       return flank(z, y, 0.021 + 0.046 * sin(PI * u))
     })
-    stroke(
+    ridge(
       paint,
       flank,
       [
-        [0.134, 0.633],
+        [0.092, 0.616],
         [0.318, 0.737],
-        [0.87, 0.786],
+        [0.389, 0.748],
+        [0.893, 0.786],
       ],
-      0.023,
-      0.018,
+      0.064,
+      0.043,
     )
     stroke(
       carbon,
@@ -391,23 +401,26 @@ export function createCar(scene: T.Scene) {
     panel(paint, 24, 4, (u, v) => {
       const z = -0.919 + u * 1.226
       const y = mix(0.347, 0.671, u)
-      return flank(z, y + v * 0.102, 0.022 * (1 - v) * sin(u * PI))
+      return flank(z, y + v * 0.102, 0.017 * sin(PI * v) * sin(u * PI))
     })
     panel(paint, 18, 4, (u, v) => {
       const z = -0.881 + u * 1.752
-      return flank(z, 0.152 + 0.16 * u * u + v * 0.063, 0.032 * (1 - v) * sin(u * PI))
+      return flank(z, 0.152 + 0.16 * u * u + v * 0.063, 0.03 * (1 - v) ** 2 * sin(u * PI))
     })
     patch(
       carbon,
       flank,
-      [
-        [-0.868, 0.156],
-        [0.472, 0.202],
-        [0.874, 0.31],
-        [0.855, 0.193],
-        [0.483, 0.128],
-        [-0.789, 0.117],
-      ],
+      fillet(
+        [
+          [-0.868, 0.156],
+          [0.472, 0.202],
+          [0.89, 0.277],
+          [0.914, 0.123],
+          [0.483, 0.128],
+          [-0.789, 0.117],
+        ],
+        0.032,
+      ),
       0.024,
     )
     stroke(
@@ -493,14 +506,17 @@ export function createCar(scene: T.Scene) {
     panel(emblem, 8, 4, (u, v) => flank(-0.901 + s * (0.5 - u) * 0.061, 0.576 + v * 0.061, 0.006))
     // Front LP 700-4 bumper: paired trapezoidal intakes, projecting
     // central wedge and an outboard vertical edge in the body colour.
-    const mouth: Pair[] = [
-      [0.388, 0.185],
-      [0.502, 0.381],
-      [0.766, 0.384],
-      [0.811, 0.306],
-      [0.781, 0.164],
-      [0.534, 0.148],
-    ]
+    const mouth: Pair[] = fillet(
+      [
+        [0.388, 0.185],
+        [0.502, 0.381],
+        [0.766, 0.384],
+        [0.811, 0.306],
+        [0.781, 0.164],
+        [0.534, 0.148],
+      ],
+      0.023,
+    )
     patch(black, fore, mouth, 0.013)
     patch(
       mesh,
@@ -515,17 +531,20 @@ export function createCar(scene: T.Scene) {
       0.018,
     )
     stroke(lacquer, fore, [...mouth, mouth[0]], 0.023, 0.014)
-    stroke(
+    ridge(
       paint,
       fore,
       [
-        [0.33, 0.171],
-        [0.5, 0.406],
-        [0.773, 0.401],
-        [0.826, 0.276],
+        [0.298, 0.118],
+        [0.33, 0.163],
+        [0.474, 0.371],
+        [0.505, 0.402],
+        [0.748, 0.406],
+        [0.775, 0.395],
+        [0.833, 0.245],
       ],
-      0.027,
-      0.021,
+      0.069,
+      0.046,
     )
     stroke(
       carbon,
@@ -562,16 +581,28 @@ export function createCar(scene: T.Scene) {
     )
     // LP700 xenon projector inside the large angular clear lens. The
     // Y-shaped daytime lights run to the deep outer tip of each wing.
-    const eyes: Pair[] = [
-      [0.368, -2.127],
-      [0.465, -2.245],
-      [0.669, -2.179],
-      [0.847, -1.94],
-      [0.908, -1.678],
-      [0.658, -1.787],
-      [0.462, -1.964],
-    ]
+    const eyes: Pair[] = fillet(
+      [
+        [0.368, -2.127],
+        [0.465, -2.245],
+        [0.669, -2.179],
+        [0.847, -1.94],
+        [0.908, -1.678],
+        [0.658, -1.787],
+        [0.462, -1.964],
+      ],
+      0.023,
+    )
     patch(lacquer, bonnet, eyes, 0.011)
+    patch(
+      clearLens,
+      (x, z, depth) => {
+        const lensHeight = 0.018 * Math.exp(-(((x - 0.598) / 0.22) ** 2 + ((z + 2.03) / 0.213) ** 2))
+        return bonnet(x, z, depth + lensHeight)
+      },
+      eyes,
+      0.028,
+    )
     stroke(black, bonnet, [...eyes, eyes[0]], 0.014, 0.006)
     patch(
       graphite,

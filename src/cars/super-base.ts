@@ -260,51 +260,115 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     return mix(a[col], b[col], u * u * (3 - 2 * u)) + u * (1 - u) * (m * (1 - u) - n * u)
   }
   const width = (z: number) => section(z, 1)
-  const curveZ = (z: number, k: number) =>
-    z -
-    Math.sign(z) *
-      (z / (z < 0 ? front : rear)) ** 8 *
-      ((sf ? 0.126 : 0.08) * k * k + (sf ? 0.123 : 0.104) * k ** 8)
+  const smooth = (t: number) => ramp(t) ** 2 * (3 - 2 * ramp(t))
+  const bell = (x: number, r: number) => Math.exp(-((x / r) ** 2))
+  // Keep wheel openings concentric. Beyond the wheel arch the transverse
+  // sections curl through the corners with a finite tangent at the end cap.
+  function curveZ(z: number, k: number, y: number) {
+    const end = z < 0 ? front : rear
+    const start = axle + 0.365
+    const t = ramp((abs(z) - start) / (abs(end) - start))
+    const depth = sf ? (z < 0 ? 0.352 : 0.302) : z < 0 ? 0.277 : 0.246
+    const mag = sf ? 0.56 : 0.35
+    const plan = mag * k * k + (1 - mag) * k ** 8
+    const slope = sf ? 1.05 : 1.22
+    const weight = t * t * (3 - slope + (slope - 2) * t)
+    // Curl the bumper around the rear tyre and undercut the lower
+    // valance. The middle of the tail still carries the full overhang.
+    const lower = smooth((0.572 - y) / 0.472)
+    const tail = z > 0 ? (sf ? 0.097 : 0.078) * lower + (sf ? 0.035 : 0.018) * smooth((y - 0.714) / 0.136) : 0
+    return z - Math.sign(z) * weight * (depth * plan + tail * (0.44 + 0.56 * k * k))
+  }
+  // A smoothing radius at the change of slope preserves the LP 700-4's
+  // knife line without a discontinuous normal or a dead-flat highlight.
+  function softHinge(x: number, r: number) {
+    return x < -r ? 0 : x > r ? x : (x + r) ** 2 / (4 * r)
+  }
   const top = (z: number, k: number) => {
     const c = section(z, 2),
-      a = section(z, 3),
-      b = section(z, 4),
-      r = abs(k)
+      crest = section(z, 3),
+      edge = section(z, 4),
+      r = min(1, abs(k))
+    const tip = z < 0 ? z - front : rear - z
+    const crown = sf ? 0.011 : 0.005
+    const fairing = bell(tip, sf ? 0.092 : 0.064) * (sf ? 0.026 : 0.014)
+    let y
     if (sf) {
-      const t = ramp((r - 0.34) / 0.477)
-      const hump = mix(c, a, t * t * (3 - 2 * t))
-      return hump - (a - b) * ramp((r - 0.816) / 0.184) ** 2.85 + 0.008 * (1 - r * r)
+      const t = smooth((r - 0.278) / 0.538)
+      const q = ramp((r - 0.816) / 0.184)
+      // Superelliptic outer radius rolls the deck into the wheel flank.
+      y = mix(c, crest, t) - (crest - edge) * (1 - sqrt(max(0, 1 - q ** 2.56)))
+    } else {
+      const a = 0.014 / 0.602,
+        b = (crest - c - 0.014) / 0.245,
+        d = -0.013 / 0.079
+      const slope = a * r + (b - a) * softHinge(r - 0.602, 0.063) + (d - b) * softHinge(r - 0.847, 0.038)
+      const q = ramp((r - 0.926) / 0.074)
+      y = c + slope - (crest - 0.013 + d * 0.074 - edge) * (1 - sqrt(max(0, 1 - q * q)))
     }
-    return r < 0.64
-      ? mix(c, c + 0.013, r / 0.64)
-      : r < 0.83
-        ? mix(c + 0.013, a, (r - 0.64) / 0.19)
-        : r < 0.921
-          ? mix(a, a - 0.013, (r - 0.83) / 0.091)
-          : mix(a - 0.013, b, (r - 0.921) / 0.079)
+    return y + crown * (1 - r * r) - fairing * (1 - r ** 6)
   }
   function deck(x: number, z: number, push = 0): P {
     const k = x / width(z)
-    return [x, top(z, k) + push, curveZ(z, k)]
+    const outerX = k * breadth(z, section(z, 4))
+    // The extra return at the end of each bonnet matches the bumper below.
+    const tip = z < 0 ? z - front : rear - z
+    const t = ramp(1 - tip / 0.087)
+    const y = top(z, k)
+    const end = z < 0 ? -1 : 1
+    const lift = sf ? 0.021 : 0.015
+    const depth =
+      (end > 0 ? (sf ? 0.045 : 0.038) : 0.071) * bell(y - (end > 0 ? 0.434 : 0.262), end > 0 ? 0.168 : 0.089)
+    const shoulder = (end > 0 ? 0.021 : 0.014) * bell(y - (end > 0 ? 0.667 : 0.38), 0.079)
+    return [outerX, y + push, curveZ(z, k, y) - end * (lift + depth - shoulder) * (1 - k ** 6) * t * t]
   }
   function breadth(z: number, y: number) {
-    const h = section(z, 4),
-      low = ramp((h - y) / (h - 0.109))
-    const waist = ramp((0.98 - abs(z)) / 0.52)
-    const cut = sf ? 0.036 * waist * sin(PI * low) ** 2 : waist * 0.037 * (1 - abs(low - 0.55) * 1.79)
-    return width(z) - max(0, cut) - 0.055 * low ** 3
+    const h = section(z, 4)
+    y = min(y, h)
+    const low = ramp((h - y) / (h - 0.114))
+    const waist = smooth((1.031 - abs(z)) / 0.59)
+    const wing = bell(abs(z) - axle, 0.483)
+    const sculpt = sf ? 0.057 * sin(PI * low) ** 2 : 0.041 * (1 - Math.sqrt((low - 0.56) ** 2 + 0.006) * 1.71)
+    const outer = max(0, abs(z) - axle - 0.41)
+    const tuck = sf ? 0.078 : 0.062
+    const drop = smooth((0.5 - y) / 0.46)
+    const tail = smooth((z - axle - 0.273) / 0.461)
+    const shoulder = (sf ? 0.029 : 0.018) * smooth((y - 0.582) / 0.198)
+    const hollow = (sf ? 0.033 : 0.022) * bell(y - 0.47, 0.131)
+    return (
+      width(z) -
+      waist * max(0, sculpt) -
+      tuck * low ** 3.05 -
+      0.017 * wing * low ** 1.25 -
+      0.059 * outer * drop +
+      0.012 * sin(PI * low) * bell(outer - 0.32, 0.33) -
+      tail * (shoulder + hollow + 0.028 * drop)
+    )
   }
-  const side = (s: number, z: number, y: number, push = 0): P => [s * (breadth(z, y) + push), y, curveZ(z, 1)]
+  const side = (s: number, z: number, y: number, push = 0): P => [
+    s * (breadth(z, y) + push),
+    y,
+    curveZ(z, 1, y),
+  ]
   const face = (s: number, x: number, y: number, push = 0): P => {
     const z = s < 0 ? front : rear
     const k = min(1, abs(x) / breadth(z, y))
-    const depth =
-      (s > 0 ? 0.092 : 0.035) * ramp((0.43 - y) / 0.316) ** 1.6 +
-      (s > 0 ? 0.032 : 0.044) * sin(PI * ramp((y - 0.11) / (section(z, 4) - 0.11))) ** 2
-    return [x, y, curveZ(z, k) + s * (push - depth * (1 - k ** 6))]
+    const cap = top(z, k)
+    const t = ramp((cap - y) / 0.092)
+    const edge = (sf ? 0.021 : 0.015) * (1 - t) ** 2
+    const taper = (s > 0 ? 0.063 : 0.042) * smooth((0.391 - y) / 0.294)
+    const intake =
+      (s > 0 ? (sf ? 0.045 : 0.038) : 0.071) * bell(y - (s > 0 ? 0.434 : 0.262), s > 0 ? 0.168 : 0.089)
+    const shoulder = (s > 0 ? 0.021 : 0.014) * bell(y - (s > 0 ? 0.667 : 0.38), 0.079)
+    return [x, y, curveZ(z, k, y) + s * (push - (edge + taper + intake - shoulder) * (1 - k ** 6))]
   }
-  const back = (x: number, y: number, push = 0.006) => face(1, x, y, push)
-  const nose = (x: number, y: number, push = 0.006) => face(-1, x, y, push)
+  const wrap = (z: number, x: number, y: number) => {
+    const available = breadth(z, y)
+    const maxX = z < 0 ? (sf ? 0.792 : 0.842) : sf ? 0.835 : 0.892
+    return x - Math.sign(x) * max(0, maxX - available + 0.006) * smooth((abs(x) - 0.36) / (maxX - 0.36))
+  }
+  const back = (x: number, y: number, push = 0.006) => face(1, wrap(rear, x, y), y, push)
+  const nose = (x: number, y: number, push = 0.006) => face(-1, wrap(front, x, y), y, push)
   const tire = (end: number) => (end < 0 ? (sf ? 0.34 : 0.338) : sf ? 0.349 : 0.357)
   const arch = (z: number) => {
     const d = abs(abs(z) - axle),
@@ -313,11 +377,11 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     if (d <= radius) return r + sqrt(max(0, radius * radius - d * d))
     return mix(r, 0.114, ramp((d - radius) / 0.021))
   }
-  const center = (z: number) => (z < -0.94 || z > 1.785 ? 0 : z < 0.49 ? 0.622 : 0.416)
   // Use explicit longitudinal cuts at the wheel openings, windscreen and
   // engine bay to preserve exact joins along both sides of each aperture.
   const grid: number[] = []
-  for (let i = 0; i <= 68; i++) grid.push(mix(front, rear, i / 68))
+  for (let i = 0; i <= 78; i++) grid.push(mix(front, rear, i / 78))
+  for (const d of [0.006, 0.015, 0.029, 0.048, 0.081, 0.13, 0.211, 0.29, 0.35]) grid.push(front + d, rear - d)
   for (const s of both)
     for (const dir of both) {
       const a = tire(s) + 0.027
@@ -328,64 +392,136 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   const zs = Array.from(new Set(grid)).sort((a, b) => a - b)
   const zAt = (v: number) => zs[Math.round(v * (zs.length - 1))]
   const N = zs.length - 1
-  const boundary = (z: number) => center(z)
+  // Weld the bonnet, quarters and both bumper skins into one continuous
+  // indexed shell. Sampling the same boundary vertices is important for
+  // reflection continuity, especially at the three-way fender junction.
+  function bodySkin() {
+    const pos: number[] = [],
+      uv: number[] = [],
+      tri: number[] = []
+    const M = 36,
+      H = 18
+    const sectionK = (i: number) => 1 - (1 - i / M) ** 1.48
+    const heightT = (i: number) => 0.5 - 0.5 * cos((i / H) * PI)
+    function vertex(p: P) {
+      const idx = pos.length / 3
+      pos.push(...p)
+      uv.push(p[0], p[2])
+      return idx
+    }
+    function quad(a: number, b: number, c: number, d: number, flip: boolean) {
+      if (flip) tri.push(a, d, b, b, d, c)
+      else tri.push(a, b, d, b, c, d)
+    }
+    const centerLine = zs.map((z) => vertex(deck(0, z)))
+    const faceCenter: number[][] = [[], []]
+    for (const s of both) {
+      const ids: number[][] = []
+      for (let i = 0; i <= N; i++) {
+        const row: number[] = []
+        const z = zs[i]
+        for (let j = 0; j <= M; j++)
+          row.push(j === 0 ? centerLine[i] : vertex(deck(s * sectionK(j) * width(z), z)))
+        for (let j = 1; j <= H; j++) row.push(vertex(side(s, z, mix(section(z, 4), arch(z), heightT(j)))))
+        ids.push(row)
+        if (i === 0) continue
+        const mid = (zs[i - 1] + z) * 0.5
+        const cut = mid < -0.948 || mid > 1.785 ? 0 : mid < 0.49 ? 0.64 : 0.409
+        for (let j = 1; j < row.length; j++) {
+          if (j <= M && sectionK(j) * width(mid) < cut) continue
+          quad(ids[i - 1][j - 1], ids[i - 1][j], row[j], row[j - 1], s > 0)
+        }
+      }
+      for (const end of both) {
+        const edge = ids[end < 0 ? 0 : N]
+        const z = end === -1 ? front : rear
+        const mid = faceCenter[end === -1 ? 0 : 1]
+        let prev = edge
+        for (let i = 1; i <= H; i++) {
+          const row: number[] = []
+          for (let j = 0; j <= M; j++) {
+            const k = sectionK(j),
+              y = mix(top(z, k), 0.114, heightT(i))
+            if (j === M) row.push(edge[M + i])
+            else if (j === 0 && s > 0) row.push(mid[i])
+            else {
+              const idx = vertex(face(end, s * k * breadth(z, y), y))
+              if (j === 0) mid[i] = idx
+              row.push(idx)
+            }
+            if (j > 0) quad(prev[j - 1], prev[j], row[j], row[j - 1], s === end)
+          }
+          prev = row
+        }
+      }
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setIndex(tri)
+    g.computeVertexNormals()
+    add(paint, g)
+  }
+  bodySkin()
   for (const s of both) {
-    panel(paint, 30, N, (u, v) => {
-      const z = zAt(v)
-      return deck(s * mix(boundary(z), width(z), u), z)
-    })
-    panel(paint, 10, N, (u, v) => {
-      const z = zAt(v)
-      return side(s, z, mix(arch(z), section(z, 4), u))
-    })
     panel(black, 2, N, (u, v) => {
       const z = zAt(v)
       return side(s, z, arch(z), -0.33 * u)
     })
     for (const end of both) {
       const radius = tire(end) + 0.027
-      const wheelLip = (u: number) => {
-        const z = end * axle + radius * cos(u * PI)
-        return side(s, z, tire(end) + radius * sin(u * PI), 0.002)
-      }
-      line(paint, samples(40, wheelLip), 0.008, 44, 6)
+      // A returned, radiused flange follows the wheel opening instead of a
+      // visible pipe sitting proud of the fender.
+      panel(paint, 36, 5, (u, v) => {
+        const angle = u * PI
+        const radial = radius - 0.003 + 0.017 * v
+        return side(
+          s,
+          end * axle + radial * cos(angle),
+          tire(end) + radial * sin(angle),
+          0.001 + 0.004 * sin(v * PI),
+        )
+      })
       panel(black, 32, 2, (u, v) => {
-        const a = wheelLip(u)
-        return [a[0] - s * 0.052, a[1] - 0.014 - v * 0.31, a[2]]
+        const z = end * axle + radius * cos(PI * u)
+        const y = tire(end) + radius * sin(PI * u)
+        return side(s, z, mix(y - 0.014, 0.138, v), -0.068)
       })
     }
-  }
-  for (const end of both) {
-    const z = end < 0 ? front : rear
-    panel(paint, 64, 15, (u, v) => {
-      const k = u * 2 - 1
-      const y = mix(0.114, top(z, k), v)
-      return face(end, k * breadth(z, y), y)
-    })
   }
   block(black, [1.33, 0.23, 3.98], [0, 0.213, -0.04], 0.043)
   block(black, [1.81, 0.068, 1.82], [0, 0.138, 0], 0.03)
   for (const s of both) {
     panel(carbon, 2, 32, (u, v) => {
       const z = mix(-0.966, 0.954, v)
-      return [s * (width(z) - 0.144 + 0.143 * u), 0.109 + 0.025 * u, z]
+      return [s * (width(z) - 0.144 + 0.114 * u), 0.109 + 0.019 * u, z]
     })
-    line(
-      carbon,
-      samples(24, (t) => side(s, mix(-0.949, 0.961, t), 0.145, 0.031)),
-      0.023,
-      25,
-      6,
-    )
+    panel(carbon, 32, 6, (u, v) => {
+      const z = mix(-0.946, 0.951, u)
+      const height = 0.052 + 0.014 * sin(u * PI)
+      return side(s, z, 0.108 + height * v, 0.008 + 0.047 * sin(PI * v) * (0.49 + 0.51 * sin(PI * u)))
+    })
   }
   // Carry the undertray lip around the corners to the wheel arches.
   for (const s of both) {
-    panel(carbon, 18, 3, (u, v) =>
-      side(s, mix(front, -axle - 0.405, u), 0.113 + v * (0.026 + 0.023 * (1 - u)), 0.007),
-    )
-    panel(carbon, 16, 3, (u, v) =>
-      side(s, mix(axle + 0.416, rear, u), 0.114 + v * (0.024 + 0.052 * u), 0.006),
-    )
+    for (const end of both) {
+      const terminal = end < 0 ? front : rear
+      const lipHeight = (u: number) => (end < 0 ? 0.035 + 0.024 * u : 0.037 + 0.084 * u * u)
+      panel(carbon, 18, 5, (u, v) => {
+        const z = mix(end * (axle + 0.402), terminal, u)
+        const y = 0.108 + v * lipHeight(u)
+        return side(s, z, y, 0.013 + 0.006 * sin(PI * v))
+      })
+      // Continue the sill around the end cap. Use the skin's actual beam
+      // at each height, since the hem narrows significantly under the car.
+      panel(carbon, 18, 5, (u, v) => {
+        const y = 0.108 + v * lipHeight(1)
+        const k = mix(0.76, 1, u)
+        const p = face(end, s * k * breadth(terminal, y), y, 0.009 * (1 - u))
+        p[0] += s * u * (0.013 + 0.006 * sin(PI * v))
+        return p
+      })
+    }
     if (!sf)
       line(
         red,
@@ -414,7 +550,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   }
   const windshield = (k: number, v: number): P => {
     const p = blend(cowl(k), roof(0, k), v)
-    p[1] += (sf ? 0.046 : 0.026) * sin(PI * v) * (1 - 0.47 * k * k)
+    p[1] += (sf ? 0.077 : 0.053) * sin(PI * v) * (1 - 0.47 * k * k) - 0.011 * sin(PI * 2 * v)
     p[2] -= 0.031 * sin(PI * v)
     return p
   }
@@ -448,7 +584,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         origin = blend(cowl(s), roof(0, s), v)
       p[1] += (bend[1] - origin[1]) * (1 - u)
       p[2] += (bend[2] - origin[2]) * (1 - u)
-      p[0] += s * 0.019 * sin(PI * v) * sin(PI * u)
+      p[0] += s * 0.028 * sin(PI * v) * sin(PI * u)
       return p
     })
     line(
@@ -488,7 +624,7 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         deck(s * (0.455 + 0.301 * u), sf ? 1.581 : 1.804, 0.016),
         t,
       )
-      p[1] += (sf ? 0.021 : 0.012) * sin(PI * t) - 0.033 * u * sin(PI * t)
+      p[1] += ((sf ? 0.029 : 0.017) + 0.013 * sin(u * PI) - 0.033 * u * u) * sin(PI * t)
       p[0] += s * (sf ? 0.029 : 0.058) * sin(PI * t)
       return p
     }
@@ -497,7 +633,11 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     panel(paint, 7, 21, (u, v) => {
       const p = bridge(v, 1)
       const b = deck(s * mix(abs(quarter(s)[0]), 0.758, v), mix(quarter(s)[2], sf ? 1.581 : 1.804, v), 0.009)
-      return blend(p, b, u)
+      const wall = blend(p, b, u)
+      const roll = sin(PI * u) * sin(PI * v)
+      wall[1] += (sf ? 0.028 : 0.014) * roll
+      wall[0] += s * (sf ? 0.034 : 0.02) * roll
+      return wall
     })
     line(
       carbon,
@@ -618,13 +758,13 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
       )
   }
   const engineGlass = glass.clone()
-  engineGlass.opacity = sf ? 0.45 : 0.55
+  engineGlass.opacity = sf ? 0.4 : 0.46
   engineGlass.depthWrite = false
   const engine = (u: number, v: number): P => {
     const k = u * 2 - 1
     return [
       k * mix(0.43, 0.412, v),
-      mix(1.078, sf ? 0.813 : 0.853, v) + 0.015 * (1 - k * k),
+      mix(1.078, sf ? 0.813 : 0.853, v) + 0.021 * (1 - k * k) + 0.019 * sin(PI * v),
       mix(0.495, 1.812, v),
     ]
   }
@@ -678,24 +818,87 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
   }
   type UV = [number, number]
   type Mapping = (x: number, y: number, push: number) => P
+  // Round each physical corner of an aperture before projecting it onto
+  // the body. Neighbouring small fillets must never overlap.
+  function fillet(path: UV[], radius: number): UV[] {
+    return path.flatMap(([x, y], i) => {
+      function toward([a, b]: UV): UV {
+        const t = min(0.41, radius / Math.hypot(x - a, y - b))
+        return [mix(x, a, t), mix(y, b, t)]
+      }
+      const a = toward(path[(i + path.length - 1) % path.length]),
+        b = toward(path[(i + 1) % path.length])
+      return [0, 1 / 3, 2 / 3, 1].map((t): UV => [
+        x + (a[0] - x) * (1 - t) ** 2 + (b[0] - x) * t * t,
+        y + (a[1] - y) * (1 - t) ** 2 + (b[1] - y) * t * t,
+      ])
+    })
+  }
+  // A pressed ridge with rolled edges and tapered ends, in the UV plane
+  // of the host panel. Its base is flush even on a double-curved surface.
+  function ridge(m: T.Material, map: Mapping, path: UV[], span: number, height: number) {
+    const curve = new T.CatmullRomCurve3(path.map(([x, y]) => new T.Vector3(x, y, 0)))
+    panel(m, 30, 7, (u, v) => {
+      const p = curve.getPointAt(u),
+        dir = curve.getTangentAt(u)
+      const fade = 0.24 + 0.76 * smooth(min(u, 1 - u) / 0.17)
+      const w = (v - 0.5) * span * fade
+      return map(p.x - w * dir.y, p.y + w * dir.x, 0.001 + fade * height * sin(PI * v))
+    })
+  }
+  const clearLens = glass.clone()
+  clearLens.color.setHex(0xaebed1)
+  clearLens.opacity = 0.067
+  clearLens.depthWrite = false
+  clearLens.metalness = 0.22
+  clearLens.roughness = 0.118
   // Subdivide convex patches onto the local body surface, avoiding planar
   // decals floating over the rolled corners of a bumper.
   function patch(m: T.Material, map: Mapping, path: UV[], lift = 0.008) {
     const cx = path.reduce((v, p) => v + p[0], 0) / path.length
     const cy = path.reduce((v, p) => v + p[1], 0) / path.length
+    // One shared centre and welded rings prevent radial reflection seams.
+    // Small corner fillets need a single edge sample, not a whole patch.
+    const outline: UV[] = []
+    let span = 0
     for (let i = 0; i < path.length; i++) {
       const a = path[i],
         b = path[(i + 1) % path.length]
-      const g = surface(max(2, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.04)), 6, (u, v) =>
-        map(mix(cx, mix(a[0], b[0], u), v), mix(cy, mix(a[1], b[1], u), v), lift),
-      )
-      if (m === mesh) {
-        const pos = g.getAttribute('position'),
-          uv = g.getAttribute('uv')
-        for (let j = 0; j < pos.count; j++) uv.setXY(j, (pos.getX(j) + pos.getZ(j)) * 4.3, pos.getY(j) * 6)
+      span = max(span, Math.hypot(a[0] - cx, a[1] - cy))
+      const count = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.038)
+      for (let j = 0; j < count; j++) {
+        outline.push([mix(a[0], b[0], j / count), mix(a[1], b[1], j / count)])
       }
-      add(m, g)
     }
+    const pos: number[] = [],
+      uv: number[] = [],
+      tri: number[] = []
+    function insert(x: number, y: number) {
+      const p = map(x, y, lift)
+      pos.push(...p)
+      if (m === mesh) uv.push((p[0] + p[2]) * 4.3, p[1] * 6)
+      else uv.push(x, y)
+    }
+    insert(cx, cy)
+    const rings = min(7, max(3, Math.ceil(span / 0.051)))
+    const n = outline.length
+    for (let j = 1; j <= rings; j++) {
+      const start = 1 + (j - 1) * n
+      for (let i = 0; i < n; i++) {
+        const [x, y] = outline[i]
+        insert(mix(cx, x, j / rings), mix(cy, y, j / rings))
+        const a = start + i,
+          b = start + ((i + 1) % n)
+        if (j === 1) tri.push(0, b, a)
+        else tri.push(a - n, b - n, b, a - n, b, a)
+      }
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setIndex(tri)
+    g.computeVertexNormals()
+    add(m, g)
   }
   function stroke(m: T.Material, map: Mapping, path: UV[], lift = 0.012, r = 0.004) {
     for (let i = 1; i < path.length; i++) {
@@ -868,12 +1071,12 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
               dir * (sf ? 0.039 + 0.158 * u : 0.108 + 0.227 * u) +
               ((0.033 - 0.014 * u) * (v - 0.5)) / r
             return [
-              s * (half - 0.019 + 0.022 * sin(u * PI * 0.786) - 0.007 * (v - 0.5) ** 2),
+              s * (half - 0.019 + 0.022 * sin(u * PI * 0.786) - 0.019 * (v - 0.5) ** 2),
               r * cos(angle),
               r * sin(angle),
             ]
           }
-          w.panel(alloy, 8, 2, spoke)
+          w.panel(alloy, 8, 4, spoke)
           for (const k of [0, 1])
             w.panel(graphite, 7, 1, (u, v) => {
               const [x, y, z] = spoke(u, k)
@@ -926,13 +1129,13 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
         const dz = abs(z) <= start ? 1 : (target - start) / (clip - start)
         const depth = max(0, abs(z) - start)
         const newZ = abs(z) <= start ? z : Math.sign(z) * (start + depth * dz)
-        const shoulder = ramp((abs(z) - axle - 0.32) / 0.48)
+        const shoulder = ramp((abs(z) - axle - 0.285) / 0.412)
         const low = ramp((0.493 - y) / 0.396)
         const factor = low * low * shoulder * shoulder * (3 - 2 * shoulder)
-        const raise = z > 0 ? (sf ? 0.079 : 0.093) : 0.018
-        const tighten = z > 0 ? 0.062 : 0.03
+        const raise = z > 0 ? (sf ? 0.108 : 0.125) : 0.021
+        const tighten = z > 0 ? 0.082 : 0.042
         const a = 1 - tighten * factor
-        const fz = (low * low * 6 * shoulder * (1 - shoulder) * Math.sign(z)) / 0.48
+        const fz = (low * low * 6 * shoulder * (1 - shoulder) * Math.sign(z)) / 0.412
         const fy = (-2 * low * shoulder * shoulder * (3 - 2 * shoulder)) / 0.396
         pos.setXYZ(i, x * a, heightScale * (y + raise * factor), newZ)
         nn.set(normal.getX(i) / a, normal.getY(i), normal.getZ(i))
@@ -993,6 +1196,9 @@ export function coachwork(scene: T.Scene, spec: CarDimensions) {
     nose,
     side,
     patch,
+    fillet,
+    ridge,
+    clearLens,
     stroke,
     glow,
     samples,

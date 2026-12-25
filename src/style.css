@@ -253,19 +253,6 @@ dialog::backdrop {
   background: #07111977;
   backdrop-filter: blur(6px);
 }
-dialog[open] {
-  display: grid;
-  grid-template-columns: 32% 1fr;
-  gap: 5%;
-}
-dialog .eyebrow {
-  color: var(--gold);
-  margin-bottom: 12px;
-}
-dialog p {
-  color: #bdc8cc;
-  margin: 8px 0 24px;
-}
 dialog button {
   width: 100%;
   border-radius: 8px;
@@ -279,14 +266,6 @@ dialog button {
 dialog button:hover {
   background: #ffffff24;
 }
-#resume {
-  background: var(--gold);
-  color: #111b20;
-}
-#resume kbd {
-  border-color: #0004;
-}
-#keys,
 footer {
   color: #a6b8bd;
   font-size: 12px;
@@ -319,8 +298,7 @@ footer {
   flex-wrap: wrap;
 }
 @media (pointer: coarse), (max-width: 760px) {
-  #guide,
-  #keys {
+  #guide {
     display: none;
   }
   #touch {
@@ -391,7 +369,6 @@ footer {
     font-size: 12px;
     padding: 0 9px;
   }
-  dialog p,
   footer {
     font-size: 10px;
     margin: 6px 0;
@@ -535,10 +512,6 @@ aside footer {
   dialog {
     padding: 12px 18px;
   }
-  #keys,
-  dialog p {
-    display: none;
-  }
   dialog h2 {
     font-size: 30px;
   }
@@ -569,25 +542,6 @@ aside footer {
   }
   dialog p {
     display: none;
-  }
-  dialog[open] section {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-  }
-  dialog section .eyebrow {
-    display: none;
-  }
-  dialog section button {
-    margin: 0;
-  }
-  #restart {
-    grid-column: 1/-1;
-    grid-row: 3;
-  }
-  #recover {
-    grid-column: 1/-1;
-    grid-row: 2;
   }
   aside {
     margin-top: 12px;
@@ -744,9 +698,6 @@ dialog.atlas[open] {
   flex-direction: column;
   gap: 0;
   overflow: auto;
-}
-dialog.atlas[open] section {
-  display: none;
 }
 dialog.atlas aside {
   height: 100%;

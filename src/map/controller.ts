@@ -38,7 +38,7 @@ export function createMap(
   let pending: Target | undefined, spot: Spot | undefined
   let frame = 0
   function full() {
-    if (!menu.open) return
+    if (!menu.open || !menu.classList.contains('atlas')) return
     renderer.draw(car, pending, spot)
     get<HTMLButtonElement>('zoomIn').disabled = view.zoom >= 64
     get<HTMLButtonElement>('zoomOut').disabled = view.zoom <= 1
@@ -239,22 +239,13 @@ export function createMap(
     view.focus(car, Math.max(8, view.zoom))
     choose()
   }
-  function expand(active: boolean) {
-    menu.classList.toggle('atlas', active)
-    get('expandMap').textContent = active ? 'Menü' : 'Büyüt'
-    get('expandMap').setAttribute('aria-pressed', String(active))
-    full()
-  }
-  get('expandMap').onclick = () => expand(!menu.classList.contains('atlas'))
-  get('mapClose').onclick = () => menu.close()
   new ResizeObserver(full).observe(canvas)
-  function openMap(expanded = false) {
+  function openMap() {
     clearPointers()
     view.fit()
     query.value = ''
-    expand(expanded)
     choose()
-    if (expanded) canvas.focus({ preventScroll: true })
+    canvas.focus({ preventScroll: true })
   }
   return { full, cancel, openMap }
 }

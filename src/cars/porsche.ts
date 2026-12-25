@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Drive, Controls } from '../drive.ts'
 
 // Manufacturer dimensions (PASM). Swatches are screen approximations.
@@ -89,30 +89,37 @@ export function createCar(scene: T.Scene) {
   scene.add(root)
   root.add(body)
 
-  // Roll the rear quarters and front apron under the bumper. Carry trim
-  // and lamp normals with the same local deformation as the body skin.
+  // Shared continuous undercut for both aprons. Transform every attached
+  // part, including normals via the inverse transpose of this deformation.
   function undercut(g: T.BufferGeometry) {
     const pos = g.getAttribute('position'),
-      norm = g.getAttribute('normal')
+      normal = g.getAttribute('normal')
     const n = new T.Vector3()
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         y = pos.getY(i),
         z = pos.getZ(i)
-      if (abs(z) < 1.63 || y > 0.73) continue
-      const t = ramp((abs(z) - 1.63) / 0.51),
-        v = ramp((0.73 - y) / 0.59)
-      const h = z > 0 ? 0.16 : 0.084
-      const f = t * t * (3 - 2 * t),
-        a = 1 - h * f * v * v
-      const dy = (h * f * 2 * v) / 0.59,
-        dz = (-h * v * v * 6 * t * (1 - t) * Math.sign(z)) / 0.51
-      n.set(norm.getX(i) / a, norm.getY(i), norm.getZ(i))
-      n.y -= n.x * x * dy
-      n.z -= n.x * x * dz
+      const a = ramp((abs(z) - 1.579) / 0.413)
+      if (a === 0) continue
+      const influence = a * a * (3 - 2 * a),
+        derivative = (Math.sign(z) * 6 * a * (1 - a)) / 0.413
+      const h = max(0, (0.568 - y) / 0.449)
+      const crown = max(0, (y - 0.545) / 0.325)
+      const lower = z > 0 ? 0.2 : 0.117
+      const pinch = lower * h * h + 0.078 * crown * crown
+      const dp = (-2 * lower * h) / 0.449 + (0.156 * crown) / 0.325
+      const scale = 1 - pinch * influence
+      const roll = z > 0 ? 0.082 : 0.039
+      const rise = roll * h * h
+      const sx = -x * dp * influence,
+        sz = -x * pinch * derivative
+      const sy = 1 - (2 * roll * h * influence) / 0.449
+      n.x = normal.getX(i) / scale
+      n.y = (normal.getY(i) - n.x * sx) / sy
+      n.z = normal.getZ(i) - n.x * sz - n.y * rise * derivative
       n.normalize()
-      pos.setXYZ(i, x * a, y + 0.054 * f * v * v, z)
-      norm.setXYZ(i, n.x, n.y, n.z)
+      pos.setXYZ(i, x * scale, y + rise * influence, z)
+      normal.setXYZ(i, n.x, n.y, n.z)
     }
   }
   // Batch static parts locally. Only the wheels, lights and sprung body move.
@@ -170,10 +177,10 @@ export function createCar(scene: T.Scene) {
   const silver = new T.MeshPhysicalMaterial({
     color: 0xa4a5a5,
     name: 'bodyPaint',
-    roughness: 0.21,
-    metalness: 0.68,
+    roughness: 0.187,
+    metalness: 0.62,
     clearcoat: 1,
-    clearcoatRoughness: 0.075,
+    clearcoatRoughness: 0.105,
     side: T.DoubleSide,
   })
   const glass = new T.MeshPhysicalMaterial({
@@ -181,7 +188,7 @@ export function createCar(scene: T.Scene) {
     metalness: 0.42,
     roughness: 0.067,
     clearcoat: 0.95,
-    opacity: 0.7,
+    opacity: 0.775,
     transparent: true,
     side: T.DoubleSide,
   })
@@ -209,7 +216,7 @@ export function createCar(scene: T.Scene) {
       float flake=speck(carP*432.);
       float dust=speck(carP*147.);
       float rearSpray=1.-smoothstep(.17,.66,carP.y);
-      float film=rearSpray*(.12+.24*smoothstep(.74,.97,dust));
+      float film=rearSpray*(.07+.14*smoothstep(.74,.97,dust));
       roughnessFactor+=flake*.035+.31*film;
       diffuseColor.rgb=mix(diffuseColor.rgb*(.947+flake*.085),vec3(.107,.078,.062),film);
     `,
@@ -288,105 +295,240 @@ export function createCar(scene: T.Scene) {
   const bell = (x: number, spread: number) => Math.exp(-((x / spread) ** 2))
   const front = -2.222,
     rear = 2.277
-  const width = (z: number) =>
-    0.853 +
-    0.053 * bell(z + 1.24, 0.59) +
-    0.073 * bell(z - 1.296, 0.546) -
-    (z > 0 ? 0.069 : 0.06) * (z / (z < 0 ? front : rear)) ** 10
+  const width = (z: number) => {
+    const side = 0.831 + 0.076 * bell(z + 1.247, 0.581) + 0.095 * bell(z - 1.271, 0.556)
+    const t = ramp((abs(z) - 1.49) / ((z > 0 ? rear : -front) - 1.49))
+    return mix(side, z > 0 ? 0.818 : 0.807, t * t * (3 - 2 * t)) + 0.141 * t * t * (1 - t)
+  }
   const deck = (z: number) =>
-    0.804 +
-    0.021 * z +
-    0.025 * bell(z - 1.47, 0.54) -
-    0.226 * ramp((-z - 0.865) / 1.357) ** 1.6 -
-    0.062 * ease((z - 2.087) / 0.23)
-  const peak = (z: number) =>
-    deck(z) +
-    0.138 * bell(z + 1.675, 0.648) +
-    0.091 * bell(z - 1.315, 0.38) -
-    0.021 * bell(z - 1.987, 0.27) -
-    0.038
+    0.803 +
+    0.014 * z +
+    0.048 * bell(z - 1.47, 0.724) -
+    0.23 * ramp((-z - 0.886) / 1.336) ** 1.72 -
+    0.039 * ease((z - 2.046) / 0.248)
+  const peak = (z: number) => deck(z) + 0.162 * bell(z + 1.67, 0.644) + 0.121 * bell(z - 1.28, 0.514) - 0.062
   const arch = (z: number) => {
     const r = z > 0 ? 0.391 : 0.369,
       h = z > 0 ? 0.357 : 0.335,
       d = abs(abs(z) - 1.225)
-    return d < r ? h + sqrt(r * r - d * d) : mix(h, 0.15, ease((d - r) / 0.022))
+    return d < r ? h + sqrt(r * r - d * d) : mix(h, 0.15, ease((d - r) / 0.034))
   }
-  const corner = (u: number) => 0.089 * u ** 2 + 0.179 * abs(u) ** 9
-  function bumper(end: number, x: number, y: number, d = 0.0): P {
-    const z = end < 0 ? front : rear
-    const lower = 0.086 * ramp((0.43 - y) / 0.28) ** 2
-    const pinch = (end > 0 ? 0.044 : 0.072) * ease((y - 0.44) / 0.25)
-    const k = x / width(z)
-    return [x, y, z + end * (d - corner(k) - lower - pinch)]
+  // An elliptical plan-view wrap and a radiused top edge are shared by the
+  // light carriers, fascia, grilles and shoulder. Both meet the flank tangent.
+  const edgeDrop = (k: number) => 0.058 * k ** 4 + 0.016 * k ** 8
+  function bumper(end: number, x: number, y: number, d = 0): P {
+    const z = end < 0 ? front : rear,
+      k = x / width(z)
+    const corner = 0.104 * k * k + 0.103 * k ** 4 + 0.121 * k ** 12
+    const ymax = deck(z) - edgeDrop(k)
+    const radius = end > 0 ? 0.052 : 0.061
+    const roll = ramp(1 - (ymax - y) / radius)
+    const upper = radius * 0.8 * roll ** 2
+    const lower = (end > 0 ? 0.114 : 0.07) * max(0, (0.49 - y) / 0.35) ** 2
+    const pinch = (end > 0 ? 0.038 : 0.015) * ease((y - 0.425) / 0.251)
+    const flute =
+      end > 0 ? 0.013 * bell(y - 0.606, 0.052) * (1 - 0.75 * k * k) : 0.003 * bell(y - 0.383, 0.079)
+    const plinth = end > 0 ? 0.023 * bell(y - 0.481, 0.082) * (1 - ease((abs(x) - 0.2) / 0.274)) : 0
+    return [x, y, z + end * (plinth + d - corner - lower - upper - pinch - flute)]
   }
-  // One continuous loft. The bonnet drops between the headlight pods,
-  // the waist tightens past the doors and widens again at the rear tyres.
+  // Cubic uniform splines carry the reflections from the door into the
+  // rear haunch. The cross section tightens around the wheel opening.
+  const profile = (a: number[], t: number) => {
+    const j = Math.floor(t),
+      v = t - j
+    const last = a.length - 1,
+      A = a[max(j - 1, 0)],
+      B = a[j],
+      C = a[min(last, j + 1)],
+      D = a[min(last, j + 2)]
+    if (t === 0 || t === last) return B
+    return (
+      (A * (1 - v) ** 3 +
+        B * (4 - 6 * v * v + 3 * v ** 3) +
+        C * (1 + 3 * v + 3 * v * v - 3 * v ** 3) +
+        D * v ** 3) /
+      6
+    )
+  }
+  const haunch = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0.004, 0.013, 0.027, 0.047, 0.055, 0.038, 0.026, 0.01, 0, 0, 0, 0, 0, 0,
+  ]
+  const lateral = [
+    0.957, 0.985, 0.996, 1, 0.996, 0.987, 0.978, 0.987, 0.998, 1, 0.989, 0.966, 0.929, 0.881, 0.809, 0.728,
+    0.647, 0.566, 0.52, 0.44, 0.29, 0.16, 0,
+  ]
+  const door = lateral.map(
+    (_, i) => -0.056 * (1 - ease((i - 3) / 5.8)) + 0.016 * (bell(i - 5.2, 0.93) - bell(i - 7, 1.05)),
+  )
   function section(z: number, s: number, t: number): P {
     const w = width(z),
       h = peak(z),
       l = arch(z),
       a = deck(z)
     const f = z < 0 ? front : rear,
-      k = ramp((abs(z) - 1.56) / (abs(f) - 1.56)) ** 2
-    const mid = bell(z, 0.72)
-    const xx = [
-      0.966, 0.991, 0.997, 1, 0.994, 0.99, 0.982, 0.989, 0.998, 1, 0.994, 0.969, 0.929, 0.88, 0.795, 0.71,
-      0.64, 0.565, 0.52, 0.44, 0.28, 0.16, 0,
-    ]
-    const yy = [
+      end = Math.sign(f)
+    const k = ramp((abs(z) - 1.566) / (abs(f) - 1.566)) ** 1.58
+    const mid = bell(z, 0.719),
+      bulge = bell(z - 1.29, 0.825)
+    const x = profile(lateral, t) - profile(haunch, t) * bulge + profile(door, t) * mid
+    const u = mix(x, 1, k * (1 - ease((t - 9) / 5)))
+    const curve = [
       l,
-      l + 0.004,
+      l + 0.005,
       l + 0.009,
       l + 0.018,
-      max(l + 0.024, 0.212),
-      max(l + 0.03, 0.244),
-      max(l + 0.037, 0.316),
-      max(l + 0.044, 0.413),
-      max(l + 0.049, 0.548),
-      max(l + 0.052, h - 0.153),
-      max(l + 0.055, h - 0.087),
-      h - 0.049,
-      h - 0.019,
-      h - 0.004,
+      max(l + 0.023, 0.221),
+      max(l + 0.026, 0.261),
+      max(l + 0.031, 0.336),
+      max(l + 0.036, 0.432),
+      max(l + 0.04, min(h - 0.188, 0.545)),
+      max(l + 0.044, h - 0.141),
+      max(l + 0.048, h - 0.092),
+      max(l + 0.052, h - 0.056),
+      h - 0.028,
+      h - 0.008,
       h,
-      mix(h, a, 0.17),
-      mix(h, a, 0.51),
-      mix(h, a, 0.82),
-      a - 0.01,
+      mix(h, a, 0.166),
+      mix(h, a, 0.468),
+      mix(h, a, 0.801),
+      a - 0.013,
       a - 0.009,
-      a - 0.004,
-      a - 0.001,
+      a - 0.005,
+      a - 0.0014,
       a,
     ]
-    const bulge = bell(z - 1.396, 0.72)
-    const sculpt = [
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0.002, 0.017, 0.042, 0.063, 0.073, 0.065, 0.049, 0.026, 0.014, 0, 0, 0, 0, 0,
-    ]
-    const u = mix(
-      xx[t] - 0.059 * mid * (1 - ease((t - 3) / 6)) - bulge * sculpt[t],
-      1,
-      k * (1 - ease((t - 9) / 5)),
-    )
-    const y = mix(
-      yy[t],
+    const endHeight =
       t < 9
-        ? mix(0.15, a - 0.069, [0, 0.028, 0.06, 0.12, 0.18, 0.26, 0.47, 0.64, 0.85][t])
-        : a - 0.055 * u ** 6,
-      k,
+        ? mix(
+            0.15,
+            a - edgeDrop(1),
+            profile([0, 0.028, 0.06, 0.125, 0.205, 0.339, 0.547, 0.715, 0.903, 1, 1, 1], t),
+          )
+        : a - edgeDrop(u)
+    const y = mix(profile(curve, t), endHeight, k)
+    const displacement = bumper(end, u * width(f), y)[2] - f
+    return [s * u * w, y, z + displacement * k]
+  }
+  // The side, bonnet and both wraparound aprons share every boundary
+  // vertex. Fair the two bumper transitions before computing one normal
+  // field, so reflections follow the skin across each corner.
+  const patches: T.BufferGeometry[] = []
+  const patch = (g: T.BufferGeometry, flip: boolean) => {
+    const idx = g.index!.array
+    if (flip)
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i]
+        idx[i] = idx[i + 1]
+        idx[i + 1] = a
+      }
+    g.deleteAttribute('normal')
+    g.deleteAttribute('uv')
+    patches.push(g)
+  }
+  const ringAt = (u: number) => (u < 18 ? u * 0.5 : 9 + (u - 18) / 3)
+  for (const s of both) {
+    patch(
+      surface(208, 57, (u, v) => section(mix(front, rear, u), s, ringAt(57 * v))),
+      s > 0,
     )
-    const x = s * w * u
-    const end = Math.sign(f)
-    // Taper the tangent into the lamp carrier without folding the quarter
-    // back on itself at the bumper corner.
-    return [x, y, z + (bumper(end, u * width(f), y)[2] - f) * k]
+    for (const end of both) {
+      const z = end < 0 ? front : rear
+      patch(
+        surface(39, 18, (u, v) => {
+          const [x, top] = section(z, s, 22 - 13 * u)
+          const left = section(z, s, 9 * v)[1],
+            yTop = deck(z) - edgeDrop(1)
+          return bumper(end, x, mix(0.15, top, (left - 0.15) / (yTop - 0.15)))
+        }),
+        s !== end,
+      )
+    }
+  }
+  const monocoque = mergeVertices(mergeGeometries(patches), 0.00002)
+  const skin = monocoque.getAttribute('position')
+  const adjacent = Array.from({ length: skin.count }, () => new Set<number>())
+  const index = monocoque.index!.array
+  for (let i = 0; i < index.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index[i + j],
+        b = index[i + ((j + 1) % 3)]
+      adjacent[a].add(b)
+      adjacent[b].add(a)
+    }
+  }
+  const targets = new Map<number, number>()
+  for (let i = 0; i < skin.count; i++) {
+    const x = abs(skin.getX(i)),
+      z = abs(skin.getZ(i)),
+      y = skin.getY(i)
+    const w = ease((z - 1.61) / 0.17) * (0.196 + 0.804 * ease((x - 0.404) / 0.31)) * ease((y - 0.145) / 0.027)
+    if (w > 0) targets.set(i, w)
+  }
+  const moved = new Float32Array(skin.array)
+  for (let pass = 0; pass < 19; pass++) {
+    for (const [i, influence] of targets) {
+      const neighbours = adjacent[i]
+      for (let j = 0; j < 3; j++) {
+        let mean = 0
+        for (const other of neighbours) mean += skin.array[3 * other + j]
+        moved[3 * i + j] = mix(skin.array[i * 3 + j], mean / neighbours.size, influence * 0.62)
+      }
+    }
+    skin.array.set(moved)
+  }
+  monocoque.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(2 * skin.count), 2))
+  monocoque.computeVertexNormals()
+  add(silver, monocoque)
+  // Project trim onto the faired front and rear skins. A build-time XY
+  // grid keeps searches local. This prevents floating bumper sensors.
+  const cells = new Map<number, number[]>()
+  const bucket = (x: number) => Math.floor(x * 30)
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i],
+      b = index[i + 1],
+      c = index[i + 2]
+    if (abs(skin.getZ(a)) < 1.65) continue
+    const x = [skin.getX(a), skin.getX(b), skin.getX(c)],
+      y = [skin.getY(a), skin.getY(b), skin.getY(c)]
+    for (let j = bucket(min(...x)); j <= bucket(max(...x)); j++)
+      for (let k = bucket(min(...y)); k <= bucket(max(...y)); k++) {
+        const key = j * 64 + k
+        if (!cells.has(key)) cells.set(key, [])
+        cells.get(key)!.push(i)
+      }
+  }
+  function onSkin(end: number, x: number, y: number, d: number): P {
+    let depth = 0
+    for (const i of cells.get(bucket(x) * 64 + bucket(y)) ?? []) {
+      const a = index[i],
+        b = index[i + 1],
+        c = index[i + 2]
+      const x0 = skin.getX(a),
+        y0 = skin.getY(a),
+        bx = skin.getX(b) - x0,
+        by = skin.getY(b) - y0,
+        cx = skin.getX(c) - x0,
+        cy = skin.getY(c) - y0
+      const area = bx * cy - by * cx
+      if (abs(area) < 1e-10) continue
+      const u = ((x - x0) * cy - (y - y0) * cx) / area,
+        v = ((y - y0) * bx - (x - x0) * by) / area
+      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001)
+        depth = max(depth, end * ((1 - u - v) * skin.getZ(a) + u * skin.getZ(b) + v * skin.getZ(c)))
+    }
+    return depth ? [x, y, end * (depth + d)] : bumper(end, x, y, d)
   }
   for (const s of both) {
-    panel(silver, 232, 22, (u, v) => section(mix(front, rear, u), s, Math.round(v * 22)))
-    panel(black, 232, 1, (u, v) => {
+    panel(black, 208, 1, (u, v) => {
       const [x, y, z] = section(mix(front, rear, u), s, 0)
       return [x * (1 - 0.46 * v), y - 0.014 * v, z]
     })
-    seam((u) => section(-0.823 + 1.632 * u, s, 1), graphite, 0.021)
+    seam((u) => section(-0.823 + 1.632 * u, s, 1), graphite, 0.018)
+    panel(silver, 42, 6, (u, v) => {
+      const z = -0.807 + 1.6 * u
+      const [x, y] = section(z, s, 3 + 1.7 * v)
+      return [x + s * 0.012 * sin(PI * v) * sin(PI * u), y, z]
+    })
     for (const axle of both) {
       const z = axle * 1.225
       const r = axle > 0 ? 0.391 : 0.369
@@ -407,26 +549,32 @@ export function createCar(scene: T.Scene) {
     }
   }
   block(black, [1.41, 0.16, 3.89], [0, 0.224, 0], 0.036)
-  for (const end of both) {
-    const z = end < 0 ? front : rear
-    panel(silver, 84, 24, (u, v) => {
-      const k = 2 * u - 1
-      return bumper(end, width(z) * k, mix(0.15, deck(z) - 0.055 * k ** 6, v))
-    })
-  }
-  // Bridge the bonnet lip and glass with a dark cowl and ceramic seal.
-  // Greenhouse. Two longitudinal sweeps meet at the rain gutter.
+  // A single roof arc through windscreen, crown and backlight. The
+  // glass opens towards its foot. The C-pillar rolls over into the gutter.
   const crown = (z: number) =>
-    1.302 - 0.175 * (z - 0.22) ** 2 - 0.308 * max(0, -z - 0.035) ** 2 - 0.075 * ease((z - 0.72) / 0.86)
-  const gutter = (z: number) => 0.546 + 0.045 * bell(z + 0.45, 0.51) - 0.092 * ease((z - 0.72) / 0.92)
-  const base = (z: number) => 0.742 - 0.095 * ease((z - 0.8) / 0.94)
-  const waist = (z: number) => 0.776 + 0.025 * z + 0.027 * ease((z - 0.47) / 0.95)
-  const roof = (z: number, k: number): P => [k * gutter(z), crown(z) - 0.031 * k ** 2 - 0.014 * k ** 8, z]
-  const pillar = (s: number, z: number, v: number): P => [
-    s * (mix(base(z), gutter(z), v) + 0.033 * sin(PI * v)),
-    mix(waist(z), crown(z) - 0.045, v),
-    z,
-  ]
+    1.302 - 0.168 * (z - 0.197) ** 2 - 0.301 * max(0, -z - 0.035) ** 2 - 0.075 * ease((z - 0.65) / 0.88)
+  const gutter = (z: number) => 0.487 + 0.132 * ease((-z + 0.03) / 1.02) + 0.06 * ease((z - 0.63) / 0.96)
+  const base = (z: number) => 0.744 - 0.081 * ease((z - 0.83) / 0.84)
+  const waist = (z: number) => 0.779 + 0.027 * z + 0.041 * ease((z - 0.46) / 0.92)
+  const roof = (z: number, k: number): P => {
+    const inset = 1 - 0.8 * ease((abs(z) - 0.5) / 1.08)
+    const t = abs(k)
+    // Slip the corners down the arc to round the upper window corners.
+    const arc = z + 0.064 * t ** 10 * (bell(z - 0.667, 0.22) - bell(z + 0.146, 0.256))
+    return [
+      k * gutter(arc),
+      crown(arc) - inset * (0.044 * t * t + 0.035 * t ** 5),
+      arc + 0.053 * (1 - k * k) * Math.tanh(z * 3),
+    ]
+  }
+  const pillar = (s: number, z: number, v: number): P => {
+    const top = roof(z, 1)
+    return [
+      s * mix(base(z), top[0], v * (0.221 + 0.779 * v)),
+      mix(waist(z), top[1], v * (1.386 - 0.386 * v)),
+      mix(z, top[2], v ** 3),
+    ]
+  }
   panel(black, 38, 3, (u, v) => {
     const [x, y, z] = roof(-0.976, 2 * u - 1)
     return [x, y - 0.045 * v, z + 0.026 * v]
@@ -436,13 +584,14 @@ export function createCar(scene: T.Scene) {
     [-0.146, 0.667, silver],
     [0.667, 1.645, glass],
   ] as const) {
-    panel(m, 34, 26, (u, v) => roof(mix(a, b, v), 2 * u - 1))
-    for (const s of both) seam((u) => roof(mix(a, b, u), s), m === glass ? black : silver, 0.009)
+    panel(m, 42, 24, (u, v) => roof(mix(a, b, v), 2 * u - 1))
+    for (const s of both) if (m === glass) seam((u) => roof(mix(a, b, u), s), black, 0.007)
     for (const z of [a, b]) seam((u) => roof(z, 2 * u - 1), black, 0.005)
   }
   for (const s of both) {
     // Aperture bounded by a slim A pillar, quarterlight and swept C pillar.
-    const fraction = (z: number) => 0.916 * ease((z + 0.816) / 0.254) * (1 - 0.946 * ease((z - 0.65) / 0.616))
+    const fraction = (z: number) =>
+      0.045 + 0.831 * ease((z + 0.816) / 0.361) * (1 - ease((z - 0.519) / 0.74)) ** 0.694
     for (const [a, b, m] of [
       [-0.98, -0.816, silver],
       [-0.816, 0.55, glass],
@@ -468,24 +617,36 @@ export function createCar(scene: T.Scene) {
       panel(silver, 25, 6, (u, v) => {
         const z = mix(a, b, u),
           p = section(z, s, 14)
-        return [mix(s * base(z), p[0], v), mix(waist(z), p[1], v) - 0.01 * sin(PI * v), z]
+        return [mix(s * base(z), p[0], v), mix(waist(z), p[1], v) - 0.005 * sin(PI * v), z]
       })
     }
-    seam((u) => pillar(s, 0.55 + 0.012 * u, u), black, 0.012)
+    seam((u) => pillar(s, 0.551 + 0.005 * u, 0.05 + 0.812 * u), black, 0.012)
     for (const z0 of [-0.782, 0.68]) {
       seam(
         (u) => {
           const z = z0 + (z0 > 0 ? 0.024 : 0.046) * sin(PI * u),
-            p = section(z, s, Math.round(4 + 10 * u))
-          return p
+            p = section(z, s, 3 + 11 * u)
+          return [p[0] + s * 0.001, p[1], p[2]]
         },
         black,
-        0.003,
-        10,
+        0.0021,
+        28,
       )
     }
-    block(black, [0.013, 0.041, 0.178], [s * width(0.49), 0.67, 0.49], 0.012)
-    block(silver, [0.015, 0.029, 0.158], [s * (width(0.49) + 0.005), 0.672, 0.49], 0.012)
+    // Flush retractable handle follows the curved door skin.
+    for (const [m, r, depth] of [
+      [black, 1, 0.002],
+      [silver, 0.82, 0.004],
+    ] as const) {
+      panel(m, 18, 5, (u, v) => {
+        const z = 0.472 + 0.177 * r * (u - 0.5)
+        return [
+          s * (width(z) - 0.004 + depth + 0.003 * sin(PI * v)),
+          0.65 + 0.043 * r * (v - 0.5) * sqrt(max(0, 1 - (2 * u - 1) ** 8)) + 0.015 * (u - 0.5),
+          z,
+        ]
+      })
+    }
     line(
       graphite,
       [
@@ -514,20 +675,20 @@ export function createCar(scene: T.Scene) {
   block(graphite, [1.26, 0.156, 0.28], [0, 0.802, -0.638], 0.047)
   // Tail. Recessed continuous strip, a second line of stop elements and
   // longitudinal ribs across the rear engine air intake.
-  const back = (x: number, y: number, d = 0.01): P => bumper(1, x, y, d)
-  const lamp = (u: number, v: number, d = 0.016): P => {
+  const back = (x: number, y: number, d = 0.01): P => onSkin(1, x, y, d)
+  const lamp = (u: number, v: number, d = 0.008): P => {
     const k = 2 * u - 1
-    return back(0.792 * k, 0.699 + 0.085 * (v - 0.5) * (1 - 0.64 * k ** 8) - 0.022 * k ** 8, d)
+    return back(0.807 * k, 0.699 + 0.085 * (v - 0.5) * (1 - 0.58 * k ** 8) - 0.041 * k ** 8, d)
   }
   panel(black, 80, 5, (u, v) => lamp(u, v))
-  panel(red, 80, 4, (u, v) => lamp(u, 0.28 + 0.665 * v, 0.018))
-  panel(tail, 80, 3, (u, v) => lamp(u, 0.673 + 0.2 * v, 0.021))
-  panel(glow, 80, 3, (u, v) => lamp(u, 0.773 + (v - 0.5) * 1.54, 0.025))
+  panel(red, 80, 4, (u, v) => lamp(u, 0.28 + 0.665 * v, 0.01))
+  panel(tail, 80, 3, (u, v) => lamp(u, 0.673 + 0.2 * v, 0.013))
+  panel(glow, 80, 3, (u, v) => lamp(u, 0.773 + (v - 0.5) * 1.54, 0.018))
   for (const s of both) {
-    panel(brakeLens, 24, 2, (u, v) => lamp(0.5 + s * (0.314 + 0.172 * u), 0.366 + 0.22 * v, 0.022))
-    panel(reverse, 12, 2, (u, v) => lamp(0.5 + s * (0.334 + 0.072 * u), 0.1 + 0.123 * v, 0.023))
-    seam((u) => back(s * (0.55 + 0.201 * u), 0.428 - 0.035 * u, 0.014), red, 0.012)
-    seam((u) => back(s * (0.59 + 0.15 * u), 0.431 - 0.035 * u, 0.025), brakeLens, 0.005)
+    panel(brakeLens, 24, 2, (u, v) => lamp(0.5 + s * (0.314 + 0.172 * u), 0.366 + 0.22 * v, 0.014))
+    panel(reverse, 12, 2, (u, v) => lamp(0.5 + s * (0.334 + 0.072 * u), 0.1 + 0.123 * v, 0.014))
+    seam((u) => back(s * (0.55 + 0.221 * u), 0.428 - 0.035 * u, 0.004), red, 0.012)
+    seam((u) => back(s * (0.59 + 0.16 * u), 0.431 - 0.035 * u, 0.014), brakeLens, 0.005)
   }
   const label = (
     text: string,
@@ -544,15 +705,20 @@ export function createCar(scene: T.Scene) {
       c.fillStyle = fill
       c.textBaseline = 'middle'
       if (text === 'PORSCHE') text.split('').forEach((ch, i) => c.fillText(ch, 87 + 142 * i, 82, 124))
-      else c.fillText(text, 512, 77, 1018)
+      else {
+        c.strokeStyle = '#ced3d7'
+        c.lineWidth = 6
+        c.strokeText(text, 512, 77, 1018)
+        c.fillText(text, 512, 77, 1018)
+      }
     })
     badge.side = T.DoubleSide
     panel(badge, 26, 2, (u, v) => back(w * (u - 0.5), y + (v - 0.5) * h, layer))
   }
-  label('PORSCHE', '900 124px Arial', '#e2e5e3', 0.576, 0.036, 0.687, 0.028)
-  label('911 Carrera', 'italic bold 130px Georgia', '#111315', 0.355, 0.054, 0.593, 0.016)
+  label('PORSCHE', '900 124px Arial', '#e2e5e3', 0.576, 0.036, 0.687, 0.015)
+  label('911 Carrera', 'italic bold 130px Georgia', '#111315', 0.358, 0.056, 0.593, 0.004)
   const vent = (u: number, v: number, h = 0.0): P => {
-    const x = (u - 0.5) * (0.969 + 0.126 * v),
+    const x = (u - 0.5) * (1.064 + 0.046 * v),
       z = 1.545 + 0.446 * v - 0.042 * x * x
     return [x, deck(z) + 0.012 + 0.042 * (1 - v) ** 3 - 0.043 * x * x + h, z]
   }
@@ -580,9 +746,9 @@ export function createCar(scene: T.Scene) {
   const lip = (u: number, v: number): P => {
     const k = 2 * u - 1
     return [
-      0.632 * k,
-      deck(2.004 + 0.181 * v) + 0.014 - 0.035 * k ** 2 + 0.013 * v,
-      2.004 + 0.181 * v - (0.042 + 0.061 * v) * k ** 4,
+      (0.597 + 0.02 * sin(PI * v)) * k,
+      deck(2.004 + 0.181 * v) + 0.006 - 0.032 * k * k - 0.007 * k ** 6 + 0.007 * sin(PI * v) + 0.004 * v,
+      2.004 + 0.181 * v - (0.044 + 0.094 * v) * k ** 4,
     ]
   }
   spoiler.panel(silver, 48, 12, lip)
@@ -604,19 +770,19 @@ export function createCar(scene: T.Scene) {
       return [x, y - t * 0.025, z]
     })
   for (const s of both)
-    spoiler.block(black, [0.047, 0.165, 0.093], [s * 0.358, 0.762, 2.077], 0.008, [-0.13, 0, 0])
+    spoiler.block(black, [0.047, 0.165, 0.093], [s * 0.358, 0.746, 2.077], 0.008, [-0.13, 0, 0])
   spoiler.finish()
   for (const s of both) seam((u) => vent(0.5 + 0.5 * s, u, 0.009), silver, 0.013)
   seam((u) => vent(u, 1, 0.006), black, 0.006)
   panel(graphite, 50, 10, (u, v) => {
     const k = 2 * u - 1
-    return back(k * 0.787, 0.151 + v * (0.24 - 0.095 * k ** 8), 0.013)
+    return back(k * 0.805, 0.151 + v * (0.24 - 0.107 * k ** 8), 0.007)
   })
   for (const s of both) {
     const tip = (a: number, v: number): P =>
       back(
-        s * (0.54 + 0.114 * Math.sign(cos(a)) * abs(cos(a)) ** 0.56 * v),
-        0.259 + 0.058 * Math.sign(sin(a)) * abs(sin(a)) ** 0.61 * v,
+        s * (0.525 + 0.108 * Math.sign(cos(a)) * abs(cos(a)) ** 0.56 * v),
+        0.273 + 0.062 * Math.sign(sin(a)) * abs(sin(a)) ** 0.61 * v,
         0.033,
       )
     panel(black, 36, 3, (u, v) => tip(2 * PI * u, v))
@@ -635,21 +801,26 @@ export function createCar(scene: T.Scene) {
     side: T.DoubleSide,
   })
   // Nose intakes and fluted front splitter.
-  const nose = (x: number, y: number, d = 0.009) => bumper(-1, x, y, d)
+  const nose = (x: number, y: number, d = 0.009) => onSkin(-1, x, y, d)
   panel(black, 50, 6, (u, v) => nose((u - 0.5) * (0.866 - 0.095 * v), 0.164 + 0.223 * v))
   for (const s of both) {
     const inlet = (u: number, v: number, d = 0.01) =>
-      nose(s * (0.428 + 0.354 * u + 0.015 * v), 0.187 + 0.054 * u ** 4 + 0.225 * v * (1 - 0.26 * u ** 6), d)
+      nose(
+        s * (0.435 + 0.335 * u + 0.013 * v + 0.016 * (2 * u - 1) * sin(PI * v)),
+        0.197 + 0.041 * u ** 4 + 0.22 * v * (1 - 0.222 * u ** 6) + 0.013 * (2 * u - 1) ** 8 * (1 - 2 * v),
+        d,
+      )
     panel(black, 30, 7, (u, v) => inlet(u, v))
     for (let j = 0; j < 4; j++) seam((u) => inlet(u, 0.14 + j * 0.209, 0.019), graphite, 0.011, 24)
     for (let j = 0; j < 3; j++) seam((t) => inlet(0.28 + j * 0.257, t, 0.014), gunmetal, 0.004, 6)
     seam((u) => inlet(u, 1, 0.015), graphite, 0.006)
+    for (const edge of [0, 1]) seam((u) => inlet(edge, u, 0.012), black, 0.006, 14)
     seam((u) => nose(0.794 * s * u, 0.149 + 0.029 * u ** 5, 0.005), graphite, 0.013)
     // Elliptic glass and four quadrant matrix daytime running lights.
     const lens = (x: number, y: number, d: number): P => [
       s * (0.623 + 0.153 * x),
-      0.667 + 0.125 * y + 0.618 * d,
-      -1.997 + 0.128 * y + 0.059 * x - 0.777 * d,
+      0.661 + 0.125 * y + 0.618 * d,
+      -1.974 + 0.128 * y + 0.059 * x - 0.777 * d,
     ]
     const disk = (m: T.Material, r: number, d: number) => {
       panel(m, 42, 7, (u, v) =>
@@ -658,8 +829,8 @@ export function createCar(scene: T.Scene) {
     }
     panel(silver, 48, 8, (u, v) => {
       const a = 2 * PI * u
-      const [x, y, z] = lens((1 + 0.119 * sin(PI * v)) * cos(a), (1 + 0.104 * sin(PI * v)) * sin(a), 0.007)
-      return [x, y - 0.118 * v ** 2, z + 0.275 * v]
+      const [x, y, z] = lens((1 + 0.087 * sin(PI * v)) * cos(a), (1 + 0.08 * sin(PI * v)) * sin(a), 0.007)
+      return [x, y - 0.084 * v ** 2, z + 0.404 * v]
     })
     disk(silver, 1.048, -0.003)
     disk(black, 1, 0.009)
@@ -676,7 +847,7 @@ export function createCar(scene: T.Scene) {
     seam((u) => lens(0.23 * cos(2 * PI * u), 0.23 * sin(2 * PI * u), 0.035), chrome, 0.004, 25)
     seam((u) => section(-2.082 + 1.16 * u, s, 18), black, 0.0028)
     for (const j of [0.38, 0.73]) {
-      const [x, y, z] = nose(j * s, 0.459, 0.007)
+      const [x, y, z] = nose(j * s, 0.459, 0.002)
       add(graphite, new T.TorusGeometry(0.011, 0.0019, 5, 18).rotateY(-s * 0.22).translate(x, y, z))
     }
     seam(
@@ -689,9 +860,9 @@ export function createCar(scene: T.Scene) {
       silver,
       0.007,
     )
-    seam((u) => back(0.8 * s * u, 0.75 + 0.012 * sin(u * PI) - 0.032 * u ** 5, 0.004), graphite, 0.0025)
+    seam((u) => back(0.794 * s * u, 0.75 + 0.008 * sin(u * PI) - 0.059 * u ** 5, 0.001), graphite, 0.0025)
     for (const j of [0.358, 0.694]) {
-      const [x, y, z] = back(j * s, 0.48, 0.005)
+      const [x, y, z] = back(j * s, 0.48, 0.003)
       add(graphite, new T.TorusGeometry(0.011, 0.0019, 5, 18).rotateY(s * 0.22).translate(x, y, z))
     }
   }
@@ -734,7 +905,7 @@ export function createCar(scene: T.Scene) {
   })
   shield.side = T.DoubleSide
   panel(shield, 6, 9, (u, v) => {
-    const z = -2.119 + 0.085 * v,
+    const z = -2.129 + 0.085 * v,
       p = section(z, 1, 22)
     return [(0.5 - u) * 0.071, p[1] + 0.004, p[2]]
   })
@@ -766,7 +937,7 @@ export function createCar(scene: T.Scene) {
   for (const end of both) {
     const y = end > 0 ? 0.478 : 0.319,
       z = end > 0 ? 2.301 : -2.241
-    block(graphite, [0.541, 0.131, 0.039], [0, y, z - end * 0.021], 0.01)
+    block(graphite, [0.541, 0.131, 0.043], [0, y, z - end * 0.023], 0.01)
     add(plate, new T.PlaneGeometry(0.52, 0.11).rotateY(end > 0 ? 0 : PI).translate(0, y, z))
   }
   finish()

@@ -30,6 +30,37 @@ try {
     await page.waitForTimeout(260)
     await page.screenshot({ path: dir + '/' + name + '.jpg', quality: 94 })
   }
+  await shot('start')
+  await page.click('#nextCar')
+  assert.equal(await page.getAttribute('#choices [aria-pressed=true]', 'data-car'), 'bmw')
+  await page.click('#previousCar')
+  assert.ok(
+    await page
+      .locator('#choices img')
+      .evaluateAll((images) => images.length === 6 && images.every((img) => img.naturalWidth > 0)),
+  )
+  // A standard controller must be able to get past the initial selection.
+  await page.evaluate(() => {
+    const pad = { connected: true, mapping: 'standard', index: 0, buttons: [], axes: [0] }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true })
+  })
+  const tapPad = (index) =>
+    page.evaluate(async (i) => {
+      const buttons = navigator.getGamepads()[0].buttons
+      buttons[i] = { pressed: true, value: 1 }
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      buttons[i] = { pressed: false, value: 0 }
+      await new Promise(requestAnimationFrame)
+    }, index)
+  await tapPad(15)
+  assert.equal(await page.getAttribute('#choices [aria-pressed=true]', 'data-car'), 'bmw')
+  await tapPad(14)
+  await tapPad(0)
+  await page.waitForSelector('#garage', { state: 'hidden' })
+  await page.evaluate(() => {
+    delete navigator.getGamepads
+  })
   await page.click('#pause')
   await page.click('#garageOpen')
   const ids = await page.locator('[data-car]').evaluateAll((all) => all.map((x) => x.dataset.car))
@@ -67,6 +98,7 @@ try {
   await page.reload()
   await ready()
   assert.equal((await inspect()).vehicle, ids.at(-1))
+  await page.click('#applyCar')
   await page.setViewportSize({ width: 390, height: 844 })
   await press('g')
   for (const [id, paint] of paints) {

@@ -1,6 +1,6 @@
 # Garaj ve boya seçenekleri
 
-**G** ile garajı aç. Bir modelin üzerinde çalışırken seçtiğin boya o modelde kalır. Başka bir araca geçip geri döndüğünde seçtiğin rengi görürsün. Değişiklikleri **Seç ve sür** kaydeder. **Esc** veya çarpı işareti son kayda döner. Her tarayıcı kendi yerel kaydını tutar.
+Oyun araç seçimiyle açılır. İlk seçimi **Sürüşe başla** ile kaydet. Sürüşte **G** ile garajı aç. Bir modelin üzerinde çalışırken seçtiğin boya o modelde kalır. Başka bir araca geçip geri döndüğünde seçtiğin rengi görürsün. Değişiklikleri **Seç ve sür** kaydeder. **Esc** veya çarpı işareti son kayda döner. Her tarayıcı kendi yerel kaydını tutar.
 
 | Araç | Boya seçeneği | Kaynak |
 |---|---:|---|
@@ -27,3 +27,5 @@ Altı model de Three.js ile üretilir. Kabin, amblem ve sac eğrileri yaklaşık
 Modelin hedef ölçüleri 4,686 m uzunluk, aynalarla 2,020 m genişlik, 1,442 m yükseklik ve 2,840 m dingil aralığıdır. Yüzey eğrileri ve selenit grisi metalik boya fotoğraflara göre yaklaşık olarak modellenmiştir. Kabin dışarıdan görülecek ölçüde detaylandırılmıştır. Kapılar sabittir.
 
 `npm run verify:car` komutu Chrome'da gerçek geometri boyutlarını ve aks konumlarını denetler. Farklı bakış açılarını ve fren lambalarını karşılaştırmak için kareleri `test-results/car/` dizinine yazar.
+
+Gövde modelini değiştirdikten sonra `npm run thumbnails` ile altı araç kartının saydam WebP görsellerini yenile. Duraklatma menüsündeki Garaj kartı, seçili boya ile oyuncu seçimini onayladığında yeniden çizilir.

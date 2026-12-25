@@ -1,6 +1,9 @@
 import type { Controls, Drive } from './drive'
 
 const actions = [
+  [0, 'Enter'],
+  [14, 'ArrowLeft'],
+  [15, 'ArrowRight'],
   [3, 'KeyC'],
   [1, 'KeyR'],
   [9, 'Escape'],
@@ -10,7 +13,7 @@ let lastIndex = -1
 let lastImpact = 0
 
 // Poll even when the menu is open so Start can also resume driving.
-export function readPad(state: Drive): Controls | null {
+export function readPad(state: Drive, garageOpen: boolean): Controls | null {
   const pads = navigator.getGamepads?.()
   const pad = pads && Array.from(pads).find((p) => p?.connected && p.mapping === 'standard')
   if (!pad) {
@@ -30,6 +33,25 @@ export function readPad(state: Drive): Controls | null {
     if (!pad.buttons[index]?.pressed) continue
     buttons |= 1 << index
     if (!(previousButtons & (1 << index))) {
+      if (garageOpen) {
+        const action = {
+          0: 'applyCar',
+          9: 'applyCar',
+          14: 'previousCar',
+          15: 'nextCar',
+          1: 'garageClose',
+          3: '',
+        }[index]
+        if (action) document.getElementById(action)?.click()
+        continue
+      }
+      if (code === 'Enter' || code.startsWith('Arrow')) {
+        if (!document.querySelector('#menu[open] #pauseHome:not([hidden])')) continue
+        if (code === 'Enter') {
+          if (document.activeElement instanceof HTMLButtonElement) document.activeElement.click()
+          continue
+        }
+      }
       window.dispatchEvent(new KeyboardEvent('keydown', { code }))
       window.dispatchEvent(new KeyboardEvent('keyup', { code }))
     }

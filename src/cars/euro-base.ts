@@ -10,7 +10,7 @@ const ramp = (x: number) => min(1, max(x, 0))
 const mix = (a: number, b: number, x: number) => a + (b - a) * x
 
 // Surface of a panel, sampled at evenly spaced parameter values.
-function surface(nx: number, ny: number, fn: (u: number, v: number) => P) {
+export function surface(nx: number, ny: number, fn: (u: number, v: number) => P) {
   const positions: number[] = [],
     uv: number[] = [],
     index: number[] = []
@@ -42,6 +42,229 @@ function paintedLabel(w: number, h: number, draw: (ctx: CanvasRenderingContext2D
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
+// The sill rises behind the tyre, and the corners tuck inward below the
+// broadest band of each bumper. Carry trim, light pods and sensors along
+// the same cross-sections, including their inverse-transpose normals.
+export function rollUnder(g: T.BufferGeometry, axleDistance: number) {
+  const pos = g.getAttribute('position'),
+    normal = g.getAttribute('normal')
+  const n = new T.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    if (abs(z) <= axleDistance + 0.37 || y >= 0.55) continue
+    const l = ramp((abs(z) - (axleDistance + 0.37)) / 0.42),
+      h = ramp((0.55 - y) / 0.41)
+    const lift = l * l * (3 - 2 * l) * h * h
+    const dy = (-2 * h * l * l * (3 - 2 * l)) / 0.41
+    const dz = (Math.sign(z) * 6 * l * (1 - l) * h * h) / 0.42
+    const taper = z > 0 ? 0.087 : 0.066
+    const rise = z > 0 ? 0.067 : 0.033
+    const a = 1 - taper * lift,
+      b = -taper * x * dy,
+      c = -taper * x * dz,
+      d = 1 + rise * dy,
+      e = rise * dz
+    pos.setXYZ(i, x * a, y + rise * lift, z)
+    n.set(normal.getX(i) / a, normal.getY(i), normal.getZ(i))
+    n.y = (n.y - n.x * b) / d
+    n.z -= n.x * c + n.y * e
+    n.normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+  }
+}
+
+// Cubic cross sections through the sill, belt, shoulder and deck. Tangents
+// are scaled by the adjacent chord lengths. In particular a short cut line
+// must not inherit the tangent of the wide panel next to it.
+export function coachwork(
+  station: (z: number) => P[],
+  front: number,
+  rear: number,
+  axle: number,
+  cowl: number,
+  screen: number,
+  width: (z: number) => number,
+  lower: (y: number) => number,
+  crown: (z: number, k: number) => number,
+  face: (end: number, x: number, y: number) => number,
+  paint: T.Material,
+  inside: T.Material,
+  add: (m: T.Material, g: T.BufferGeometry) => void,
+) {
+  const cache = new Map<number, P[]>()
+  function row(z: number) {
+    let points = cache.get(z)
+    if (!points) {
+      points = station(z)
+      cache.set(z, points)
+    }
+    return points
+  }
+  const distance = (a: P, b: P) => max(0.00001, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))
+  function shell(z: number, s: number, t: number): P {
+    const p = row(z)
+    const i = Math.floor(t),
+      u = t - i
+    const b = p[i]
+    if (u === 0) return [s * b[0], b[1], b[2]]
+    const a = p[max(0, i - 1)],
+      c = p[i + 1],
+      d = p[min(22, i + 2)]
+    const ab = distance(a, b),
+      bc = distance(b, c),
+      cd = distance(c, d)
+    const w0 = bc / (ab + bc),
+      w1 = bc / (bc + cd)
+    function at(k: number) {
+      const m1 = (c[k] - a[k]) * w0
+      const m2 = i === 21 ? (k === 0 ? c[0] - b[0] : 0) : (d[k] - b[k]) * w1
+      return mix(b[k], c[k], u * u * (3 - 2 * u)) + u * (1 - u) * (m1 * (1 - u) - m2 * u)
+    }
+    return [s * at(0), at(1), at(2)]
+  }
+
+  // Use the same longitudinal stations on both halves and all adjoining
+  // strips. Sample very densely at the vertical tangents of the four arches.
+  const Z: number[] = []
+  for (const [lo, hi] of [
+    [front, -axle - 0.387],
+    [-axle + 0.387, axle - 0.387],
+    [axle + 0.387, rear],
+  ]) {
+    if (Z.length) {
+      const centre = lo - 0.387
+      Z.push(centre - 0.381, centre - 0.375, centre - 0.369)
+      for (let j = 0; j <= 35; j++) Z.push(centre - 0.364 * cos((PI * j) / 35))
+      Z.push(centre + 0.369, centre + 0.375, centre + 0.381)
+    }
+    const n = Math.ceil((hi - lo) / 0.051)
+    for (let i = 0; i <= n; i++) Z.push(mix(lo, hi, i / n))
+  }
+  Z.push(cowl, screen, front + 0.013, front + 0.027, rear - 0.013, rear - 0.027)
+  Z.sort((a, b) => a - b)
+  const start = Z.indexOf(cowl),
+    end = Z.indexOf(screen)
+
+  // Coincident points in the upper/lower strips share normals, including
+  // the centre of the hood and trunk. Unlike UVs, the reflection is continuous.
+  // The face and flanks sample different contours. Interpolate their
+  // shared boundary normals in physical coordinates, not mesh indices.
+  const contacts: { g: T.BufferGeometry; i: number; z: number; side: number; t: number }[] = []
+  const seams = new Map<string, { g: T.BufferGeometry; i: number }[]>()
+  const stitch = (g: T.BufferGeometry, i: number) => {
+    const p = g.getAttribute('position')
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((x) => Math.round(1e4 * x)).join(',')
+    if (!seams.has(key)) seams.set(key, [])
+    seams.get(key)!.push({ g, i })
+  }
+  const endcaps = new Map<number, T.BufferGeometry>()
+  for (const s of [-1, 1]) {
+    for (const [a, b, c, d, m] of [
+      [0, Z.length - 1, 0, 15, paint],
+      [0, start, 15, 22, paint],
+      [start, end, 15, 22, inside],
+      [end, Z.length - 1, 15, 22, paint],
+    ] as const) {
+      const nx = b - a,
+        ny = (d - c) * 2
+      const g = surface(nx, ny, (u, v) => shell(Z[a + Math.round(nx * u)], s, c + (d - c) * v))
+      for (let j = 0; j <= ny; j++)
+        for (let i = 0; i <= nx; i++) {
+          const k = j * (nx + 1) + i
+          if (!i || !j || i === nx || j === ny) stitch(g, k)
+          if (a + i === 0 || a + i === Z.length - 1)
+            contacts.push({ g, i: k, z: Z[a + i], side: s, t: c + j / 2 })
+        }
+      add(m, g)
+    }
+    const z = s < 0 ? front : rear
+    // Turn the last row of the deck down into the bumper. Closely spaced
+    // rows across the last few centimetres resolve the rolled lip.
+    const g = surface(88, 54, (u, v) => {
+      const k = 2 * u - 1,
+        y = mix(0.158, crown(z, k), 1 - (1 - v) ** 1.48)
+      const x = k * width(z) * lower(y)
+      return [x, y, face(s, x, y)]
+    })
+    add(paint, g)
+    endcaps.set(z, g)
+    const n = g.getAttribute('normal')
+    for (let i = 0; i <= 88; i++) {
+      const t = i / 44 - 1
+      const dir = new T.Vector3(0.29 * t + 0.54 * t ** 7, 1 - abs(t) ** 8, s * 0.26).normalize()
+      n.setXYZ(54 * 89 + i, dir.x * s, dir.y * s, dir.z * s)
+    }
+  }
+  for (const group of seams.values()) {
+    if (group.length < 2) continue
+    const n = new T.Vector3(),
+      v = new T.Vector3()
+    for (const { g, i } of group) {
+      v.fromBufferAttribute(g.getAttribute('normal'), i)
+      n.addScaledVector(v, n.dot(v) < 0 ? -1 : 1)
+    }
+    n.normalize()
+    for (const { g, i } of group) {
+      const attribute = g.getAttribute('normal')
+      const sign = v.fromBufferAttribute(attribute, i).dot(n) < 0 ? -1 : 1
+      attribute.setXYZ(i, n.x * sign, n.y * sign, n.z * sign)
+    }
+  }
+  const topEdge = Array.from({ length: 89 }, (_, j) => 54 * 89 + j)
+  const leftEdge = Array.from({ length: 55 }, (_, j) => j * 89)
+  const rightEdge = leftEdge.map((i) => i + 88)
+  for (const { g, i, z, side, t } of contacts) {
+    const capG = endcaps.get(z)!
+    const path = t >= 9 ? topEdge : side > 0 ? rightEdge : leftEdge
+    const axis = t < 9 ? 'getY' : 'getX'
+    const at = g.getAttribute('position')[axis](i)
+    const pos = capG.getAttribute('position')
+    const end = path.findIndex((j) => pos[axis](j) >= at)
+    const j = end < 0 ? path.length - 1 : max(1, end)
+    const lo = path[j - 1],
+      hi = path[j]
+    const f = ramp((at - pos[axis](lo)) / max(0.00001, pos[axis](hi) - pos[axis](lo)))
+    const ns = capG.getAttribute('normal')
+    const n = new T.Vector3()
+      .fromBufferAttribute(ns, lo)
+      .lerp(new T.Vector3().fromBufferAttribute(ns, hi), f)
+      .normalize()
+    const dst = g.getAttribute('normal')
+    if (n.dot(new T.Vector3().fromBufferAttribute(dst, i)) < 0) n.negate()
+    dst.setXYZ(i, n.x, n.y, n.z)
+  }
+  // Intersect the same cross-section as the rendered panel when laying
+  // out wheel returns, door cuts, corner lights and bumper sensors.
+  function atHeight(s: number, y: number, z: number, off: number): P {
+    let a = shell(z, s, 0)
+    for (let i = 1; i <= 26; i++) {
+      const b = shell(z, s, i / 2)
+      if (b[1] >= y || i === 26) {
+        const t = ramp((y - a[1]) / max(0.0001, b[1] - a[1]))
+        return [mix(a[0], b[0], t) + s * off, y, mix(a[2], b[2], t)]
+      }
+      a = b
+    }
+    return a
+  }
+  function skin(end: number, x: number, y: number, offset = 0.005): P {
+    const s = Math.sign(x) || 1,
+      d = end > 0 ? rear : front
+    const over = abs(x) - width(d) * lower(y)
+    if (over <= 0) {
+      const t = ramp((abs(x) - 0.513) / 0.306)
+      const normal = t * t * (3 - 2 * t)
+      return [x + s * normal * offset * 0.78, y, face(end, x, y) + end * offset * (1 - 0.35 * normal)]
+    }
+    const p = atHeight(s, y, d - end * over * 1.52, offset)
+    p[2] += end * offset * 0.58
+    return p
+  }
+  return { shell, atHeight, skin }
+}
+
 type EuroSpec = {
   id: string
   name: string
@@ -62,7 +285,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const sill = axleDistance - 0.389
   const screenBase = hatch ? 1.872 : 1.808
   const cowl = hatch ? -1.213 : -1.036
-  const mirror = hatch ? 0.931 : 0.907
+  const mirror = hatch ? 0.9297 : 0.9057
   const mirrorZ = hatch ? -0.831 : -0.674
 
   const root = new T.Group(),
@@ -70,38 +293,6 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   scene.add(root)
   root.add(body)
 
-  // The sill rises behind the tyre, and the corners tuck inward below the
-  // broadest band of each bumper. Carry trim, light pods and sensors along
-  // the same cross-sections, including their inverse-transpose normals.
-  function rollUnder(g: T.BufferGeometry) {
-    const pos = g.getAttribute('position'),
-      normal = g.getAttribute('normal')
-    const n = new T.Vector3()
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i),
-        y = pos.getY(i),
-        z = pos.getZ(i)
-      if (abs(z) <= axleDistance + 0.37 || y >= 0.55) continue
-      const l = ramp((abs(z) - (axleDistance + 0.37)) / 0.42),
-        h = ramp((0.55 - y) / 0.41)
-      const lift = l * l * (3 - 2 * l) * h * h
-      const dy = (-2 * h * l * l * (3 - 2 * l)) / 0.41
-      const dz = (Math.sign(z) * 6 * l * (1 - l) * h * h) / 0.42
-      const taper = z > 0 ? 0.057 : 0.054
-      const rise = z > 0 ? 0.036 : 0.029
-      const a = 1 - taper * lift,
-        b = -taper * x * dy,
-        c = -taper * x * dz,
-        d = 1 + rise * dy,
-        e = rise * dz
-      pos.setXYZ(i, x * a, y + rise * lift, z)
-      n.set(normal.getX(i) / a, normal.getY(i), normal.getZ(i))
-      n.y = (n.y - n.x * b) / d
-      n.z -= n.x * c + n.y * e
-      n.normalize()
-      normal.setXYZ(i, n.x, n.y, n.z)
-    }
-  }
   // Batch static parts locally. Only the wheels, lights and sprung body move.
   function batch(container: T.Group) {
     const parts = new Map<T.Material, T.BufferGeometry[]>()
@@ -113,7 +304,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       parts.get(m)!.push(g)
     }
     function block(m: T.Material, size: P, center: P, r = 0.008, rot: P = [0, 0, 0]) {
-      const g = r ? new RoundedBoxGeometry(...size, 1, r) : new T.BoxGeometry(...size)
+      const g = r ? new RoundedBoxGeometry(...size, r > 0.026 ? 2 : 1, r) : new T.BoxGeometry(...size)
       g.rotateX(rot[0])
         .rotateY(rot[1])
         .rotateZ(rot[2])
@@ -133,7 +324,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     function finish() {
       for (const [m, g] of parts) {
         const geometry = mergeGeometries(g)
-        if (container === body) rollUnder(geometry)
+        if (container === body) rollUnder(geometry, axleDistance)
         const mesh = new T.Mesh(geometry, m)
         mesh.castShadow = !m.transparent
         mesh.receiveShadow = true
@@ -280,23 +471,38 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const fender = (z: number) => Math.exp(-(((abs(z) - axleDistance) / (hatch ? 0.438 : 0.517)) ** 2))
   const width = (z: number) =>
     hatch
-      ? 0.858 + (0.042 + (z > 0 ? 0.009 : 0)) * fender(z) - 0.048 * (z / (z < 0 ? front : rear)) ** 9
-      : 0.879 + 0.026 * fender(z) - 0.052 * (z / (z < 0 ? front : rear)) ** 9
+      ? 0.841 + (0.057 + (z > 0 ? 0.011 : 0)) * fender(z) - 0.05 * (z / (z < 0 ? front : rear)) ** 9
+      : 0.862 + 0.043 * fender(z) - 0.069 * (z / (z < 0 ? front : rear)) ** 10
   const deck = (z: number) =>
     hatch
-      ? 0.894 + 0.046 * z - 0.104 * max(0, -z - 1.322) ** 2 + 0.046 * ease((z - 0.45) / 1.01)
-      : 0.932 +
-        0.046 * z -
-        0.076 * max(0, -z - 1.04) ** 2 -
-        0.074 * max(0, z - 1.825) ** 2 +
-        0.012 * Math.exp(-(((z - 2.397) / 0.07) ** 2))
-  const bent = (z: number, x: number) =>
-    z -
-    Math.sign(z) *
-      (z / (z < 0 ? front : rear)) ** 5 *
-      (hatch ? 0.105 * x * x + 0.118 * x ** 10 : 0.061 * x * x + 0.128 * x ** 12)
+      ? 0.88 +
+        0.053 * z -
+        0.066 * max(0, -z - 1.152) ** 2 +
+        0.018 * ease((z - 0.43) / 1.025) +
+        0.029 * fender(z)
+      : 0.922 +
+        0.041 * z -
+        0.082 * max(0, -z - 1.08) ** 2 -
+        0.147 * max(0, z - 1.853) ** 2 +
+        0.018 * fender(z) +
+        0.014 * Math.exp(-(((z - 2.35) / 0.095) ** 2))
+  const crown = (z: number, k: number) => deck(z) + 0.038 - (z < 0 ? 0.086 : hatch ? 0.109 : 0.096) * k ** 4
+  // Leave the wheel-centre sections on-axis. The bumper wraps only
+  // beyond the hub, with a continuous slope through the wheel opening.
+  const bent = (z: number, x: number) => {
+    const lead = axleDistance + 0.296
+    const q = ramp((abs(z) - lead) / (abs(z < 0 ? front : rear) - lead))
+    return (
+      z -
+      Math.sign(z) *
+        q *
+        q *
+        (1.49 - 0.49 * q) *
+        (hatch ? 0.129 * x * x + 0.119 * x ** 8 : 0.127 * x * x + 0.115 * x ** 8)
+    )
+  }
   const lower = (y: number) =>
-    1 - 0.061 * ramp((0.412 - y) / 0.258) ** 2 - (hatch ? 0.042 : 0.033) * ramp((y - 0.527) / 0.457) ** 2
+    1 - 0.093 * ramp((0.446 - y) / 0.289) ** 2 - (hatch ? 0.058 : 0.043) * ramp((y - 0.522) / 0.47) ** 2
   function face(s: number, x: number, y: number) {
     const z = s < 0 ? front : rear,
       k = x / (width(z) * lower(y))
@@ -322,79 +528,96 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         0.054 * ease((0.352 - y) / 0.184)
       press = 0.052 * ease((0.392 - abs(x)) / 0.084) * ease((y - 0.568) / 0.072) * ease((0.827 - y) / 0.036)
     }
-    return bent(z, k) - s * (drop * max(0, 1 - k ** 8) + press)
+    const radius = s > 0 ? (hatch ? 0.047 : 0.044) : 0.052
+    const roll = radius * ramp(1 - (crown(z, k) - y) / radius) ** 3 * (1 - k ** 8)
+    return bent(z, k) - s * (drop * max(0, 1 - k ** 6) + press + roll)
   }
   const arch = (z: number) => {
     const d = abs(abs(z) - axleDistance)
     return d < 0.364 ? 0.33 + sqrt(0.364 ** 2 - d * d) : mix(0.33, 0.158, ramp((d - 0.364) * 50))
   }
-  function shell(z: number, s: number, t: number): P {
+  function station(z: number): P[] {
     const h = deck(z),
       low = arch(z),
       f = fender(z),
       w = width(z)
-    const crease = hatch ? h - 0.141 : 0.807 + 0.028 * z
-    const waist = hatch ? 0.022 * f : 0.007
-    const [k, y] = [
-      [0.945, low],
-      [0.989, low + 0.009],
-      [0.998, low + 0.016],
-      [1, max(low + 0.022, 0.21)],
-      [0.984, max(low + 0.031, 0.253 + 0.012 * z)],
-      [0.973, max(low + 0.039, 0.308 + 0.012 * z)],
-      [0.987, max(low + 0.044, 0.488 + 0.027 * z)],
-      [0.998, max(low + 0.051, min(h - 0.132, crease - 0.077))],
-      [1, max(low + 0.058, min(h - 0.102, crease - 0.013))],
-      [0.994, max(low + 0.064, min(h - 0.084, crease))],
-      [0.976, max(low + 0.07, h - 0.071 + waist)],
-      [0.957, h - 0.043 + waist],
-      [0.925, h - 0.023 + waist * 0.5],
-      [0.888, h - 0.014],
-      [0.819, h - 0.009],
-      [0.733, h - 0.014],
-      [0.683, h - 0.006],
-      [0.579, h + 0.002],
-      [0.463, h + 0.006],
-      [0.422, h + 0.018],
-      [0.324, h + 0.015],
-      [0.147, h + 0.019],
-      [0, h + 0.02],
-    ][t]
+    const crease = hatch ? h - 0.149 : 0.785 + 0.037 * z
+    const waist = hatch ? 0.014 * f : 0.008
+    const profile = [
+      [0.946, low],
+      [0.983, low + 0.009],
+      [0.997, low + 0.017],
+      [1, max(low + 0.024, 0.217)],
+      [0.994, max(low + 0.031, 0.273 + 0.034 * z)],
+      [hatch ? 0.961 : 0.973, max(low + 0.038, 0.37 + 0.027 * z)],
+      [0.984, max(low + 0.045, min(h - 0.17, 0.524 + 0.02 * z))],
+      [0.998, max(low + 0.052, min(h - 0.143, crease - 0.061))],
+      [1, max(low + 0.059, min(h - 0.124, crease - 0.013))],
+      [0.996, max(low + 0.066, min(h - 0.098, crease))],
+      [0.979, max(low + 0.074, h - 0.091 + waist)],
+      [0.95, h - 0.054 + waist],
+      [0.924, h - 0.025 + waist * 0.78],
+      [0.892, h - 0.012 + 0.007 * f],
+      [0.842, h + 0.001 + 0.007 * f],
+      [0.753, h + 0.007 + 0.008 * f],
+      [0.689, h + 0.008 + 0.005 * f],
+      [0.572, h + 0.017],
+      [0.47, h + 0.025],
+      [0.429, h + 0.034],
+      [0.323, h + 0.038],
+      [0.148, h + 0.04],
+      [0, h + 0.041],
+    ]
     const b = z < 0 ? front : rear
-    const end = (z / b) ** 11
-    const X = mix(k, 1, end * ramp((13 - t) / 4))
-    const crest = h + 0.018 - (z < 0 ? 0.064 : 0.08) * X ** 6
-    const Y =
-      mix(
+    const span = abs(b) - axleDistance
+    const end = ease((abs(z) - axleDistance - 0.127) / (span - 0.127))
+    const corner = ease((abs(z) - axleDistance - 0.38) / (span - 0.38))
+    return profile.map(([k, y], t): P => {
+      const X = mix(k, 1, end * ramp((13 - t) / 4))
+      const crest = crown(z, X)
+      const Y = mix(
         y,
         t < 9
-          ? mix(0.158, h - (z < 0 ? 0.046 : 0.062), [0, 0.01, 0.02, 0.084, 0.16, 0.24, 0.51, 0.68, 0.86][t])
+          ? mix(0.158, crown(z, 1), [0, 0.017, 0.032, 0.105, 0.198, 0.29, 0.505, 0.695, 0.874][t])
           : crest,
-        end,
-      ) +
-      0.016 * f * sin(PI * ramp((t - 11) / 11))
-    const x = X * w * mix(1, lower(Y), end)
-    const Z = bent(z, X) + (face(Math.sign(b), X * width(b) * lower(Y), Y) - bent(b, X)) * end
-    return [s * x, Y, Z]
+        mix(corner, end, ease((t - 3) / 7)),
+      )
+      const x = X * w * mix(1, lower(Y), mix(corner, end, ease((Y - 0.425) / 0.386)))
+      const yEnd = t >= 9 ? crown(b, X) : Y
+      const Z = bent(z, X) + (face(Math.sign(b), X * width(b) * lower(yEnd), yEnd) - bent(b, X)) * end
+      return [x, Y, Z]
+    })
   }
+  const { shell, atHeight, skin } = coachwork(
+    station,
+    front,
+    rear,
+    axleDistance,
+    cowl + 0.19,
+    screenBase - 0.35,
+    width,
+    lower,
+    crown,
+    face,
+    paint,
+    black,
+    add,
+  )
   for (const s of both) {
-    panel(paint, 176, 13, (u, v) => shell(mix(front, rear, u), s, Math.round(13 * v)))
-    for (const [a, b, m] of [
-      [front, cowl + 0.047, paint],
-      [cowl + 0.047, screenBase - 0.162, black],
-      [screenBase - 0.162, rear, paint],
-    ] as const)
-      panel(m, m === black ? 10 : 37, 9, (u, v) => shell(mix(a, b, u), s, 13 + Math.round(9 * v)))
     panel(black, 176, 1, (u, v) => {
       const [x, y, z] = shell(mix(front, rear, u), s, 0)
       return [x * (1 - v * 0.48), y - v * 0.029, z]
     })
     for (const axle of both) {
       const z = axle * axleDistance
-      panel(paint, 40, 3, (u, v) => {
-        const a = PI * u,
-          d = z + (0.365 + 0.033 * v) * cos(a)
-        return [s * (width(d) + 0.002 - 0.014 * v * v), 0.33 + (0.364 + 0.033 * v) * sin(a), bent(d, 1)]
+      // Round over the arch lip, fading it into each vertical return.
+      panel(paint, 56, 5, (u, v) => {
+        const t = (u * 56 - 6) / 44
+        const a = PI * ramp(t)
+        const fall = (abs(t - ramp(t)) * 44) / 6
+        const d = z + (0.365 + 0.04 * v + 0.017 * fall * (1 - v)) * cos(a)
+        const depth = 0.005 - 0.013 * v * v - 0.025 * fall ** 1.6
+        return [s * (width(d) + depth), 0.33 + (0.364 + 0.04 * v) * sin(a) - fall * 0.16, bent(d, 1)]
       })
       line(
         black,
@@ -408,52 +631,40 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     }
     // The coupé has one long door on each flank. The saloon has four shorter doors.
     const seam = (points: number[][]) => {
-      const p = points.map(([t, z]) => {
-        const [x, y, d] = shell(z, s, t)
-        return [x + 0.0019 * s, y, d] as P
-      })
-      line(
-        black,
-        p.flatMap((a, i) =>
-          i ? [...samples(4, (j) => a.map((x, k) => mix(p[i - 1][k], x, j)) as P).slice(1)] : [a],
-        ),
-        0.00255,
-        p.length * 5,
-        4,
-      )
+      const p = points
+        .flatMap(([t, z], i) => {
+          const a = points[max(0, i - 1)]
+          return Array.from({ length: i ? 4 : 1 }, (_, j) => [
+            mix(a[0], t, (j + 1) / 4),
+            mix(a[1], z, (j + 1) / 4),
+          ])
+        })
+        .map(([t, z]) => {
+          const [x, y, d] = shell(z, s, t)
+          return [x + 0.0019 * s, y, d] as P
+        })
+      line(black, p, 0.0026, p.length + 14, 4)
     }
     for (const z of hatch ? [-0.858, 0.512] : [-0.889, 0.226]) {
       seam(
         Array.from({ length: 14 }, (_, i) => [i, z - 0.038 * sin((PI * i) / 13) + 0.052 * ramp(1 - i / 4)]),
       )
     }
+    const flank = (y: number, z: number, off: number) => atHeight(s, y, z, off)
+    // Rake the back door over the wheel house on an independent curve.
+    // The wheel aperture rises steeply here, so interpolate by height.
     if (!hatch)
-      seam([
-        [1, 1.014],
-        [3, 1.037],
-        [4, 1.039],
-        [5, 1.039],
-        [6, 1.052],
-        [7, 1.116],
-        [8, 1.176],
-        [9, 1.192],
-        [10, 1.28],
-        [11, 1.335],
-        [12, 1.37],
-        [13, 1.38],
-      ])
-    const flank = (y: number, z: number, off: number): P => {
-      let a = shell(z, s, 0)
-      for (let i = 1; i <= 13; i++) {
-        const b = shell(z, s, i)
-        if (b[1] >= y) {
-          const t = ramp((y - a[1]) / max(0.0001, b[1] - a[1]))
-          return [mix(a[0], b[0], t) + s * off, y, mix(a[2], b[2], t)]
-        }
-        a = b
-      }
-      return a
-    }
+      line(
+        black,
+        samples(62, (u) => {
+          const z = axleDistance - 0.416 + 0.37 * u ** 2.6 + 0.011 * (1 - u) ** 6
+          const y = mix(0.171, shell(axleDistance - 0.046, s, 13)[1], u)
+          return flank(y, z, 0.0024)
+        }),
+        0.0026,
+        70,
+        4,
+      )
     line(
       graphite,
       samples(18, (u) =>
@@ -475,7 +686,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
         0.0026,
         30,
       )
-    for (const z of hatch ? [0.309] : [0.047, 1.059]) {
+    for (const z of hatch ? [0.309] : [0.047, 1.007]) {
       const [x, y] = shell(z, s, hatch ? 10 : 9)
       block(graphite, [0.022, 0.045, 0.161], [x, y + 0.007, z], 0.013)
       block(paint, [0.041, 0.036, 0.194], [x + 0.017 * s, y + 0.011, z], 0.015)
@@ -490,14 +701,6 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       0.008,
     )
     block(black, [0.084, 0.029, 2 * sill], [0.83 * s, 0.155, 0])
-    // The closures share the shoulder section at each outer corner.
-    const z = s < 0 ? front : rear
-    panel(paint, 68, 38, (u, v) => {
-      const k = 2 * u - 1,
-        y = mix(0.158, deck(z) + 0.018 - (z < 0 ? 0.064 : 0.08) * k ** 6, v)
-      const x = k * width(z) * lower(y)
-      return [x, y, face(s, x, y)]
-    })
   }
   block(black, [1.49, 0.31, spec.length - 0.656], [0, 0.306, (front + rear) / 2], 0.079)
 
@@ -506,27 +709,27 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const roof = (u: number, k: number): P =>
     hatch
       ? [
-          k * (0.641 + 0.021 * sin(PI * u)),
-          1.406 - 0.047 * (2 * u - 1) ** 2 - 0.045 * k * k - 0.024 * u ** 3,
-          -0.394 + 1.861 * u,
+          k * (0.59 + 0.062 * sin(PI * u) + 0.019 * u),
+          1.406 - 0.072 * (2 * u - 1) ** 2 - 0.043 * k * k - 0.022 * k ** 6 - 0.011 * u,
+          -0.456 + 1.918 * u + 0.075 * k * k * (1 - 2 * u),
         ]
       : [
-          k * (0.614 + 0.032 * sin(PI * u)),
-          1.429 - 0.057 * (2 * u - 1) ** 2 - 0.041 * k * k,
-          -0.259 + 1.291 * u,
+          k * (0.564 + 0.068 * sin(PI * u)),
+          1.429 - 0.084 * (2 * u - 1) ** 2 - 0.045 * k * k - 0.023 * k ** 6,
+          -0.293 + 1.376 * u + 0.071 * k * k * (1 - 2 * u),
         ]
-  panel(paint, 26, 20, (u, v) => roof(v, 2 * u - 1))
+  panel(paint, 34, 24, (u, v) => roof(v, 2 * u - 1))
   const pane = (end: number, t: number, k: number): P => {
     const [x, y, z] = roof(end, k)
-    const d = end ? screenBase - (hatch ? 0.139 : 0.09) * k * k : cowl + 0.139 * k * k
+    const d = end ? screenBase - (hatch ? 0.166 : 0.103) * k * k : cowl + 0.163 * k * k
     return [
-      mix(x, k * (end ? 0.756 : 0.791), t) + k * 0.018 * sin(t * PI),
-      mix(y, deck(d) + 0.025 - 0.041 * k * k, t) + 0.034 * sin(PI * t),
-      mix(z, d, t),
+      mix(x, k * (end ? 0.746 : 0.768), t) + k * (end ? 0.033 : 0.037) * sin(t * PI),
+      mix(y, deck(d) + 0.039 - 0.046 * k * k, t) + (end ? (hatch ? 0.024 : 0.036) : 0.053) * sin(t * PI),
+      mix(z, d, t) + (end ? 0.023 : -0.027) * sin(t * PI) * (1 - k * k),
     ]
   }
   for (const end of [0, 1]) {
-    panel(glass, 34, 15, (u, v) => pane(end, v, (2 * u - 1) * (end ? 0.921 : 0.974)))
+    panel(glass, 36, 18, (u, v) => pane(end, v, (2 * u - 1) * (end ? 0.921 : 0.974)))
     for (const v of [0, 1])
       line(
         black,
@@ -555,24 +758,30 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     const side = (u: number, v: number, off = 0): P => {
       const a = pane(0, v, s),
         b = pane(1, v, s)
-      return [
-        mix(a[0], b[0], u) + s * (0.029 * sin(PI * u) + off),
-        mix(a[1], b[1], u) + (hatch ? 0.045 : 0.057) * (1 - v) * 4 * u * (1 - u),
-        mix(a[2], b[2], u),
-      ]
+      const p = roof(u, s),
+        p0 = roof(0, s),
+        p1 = roof(1, s)
+      // Transfinite blend. Both screens and the roof rail match along
+      // their entire shared edges, including the curved header corners.
+      const at = (k: number) => mix(a[k], b[k], u) + (p[k] - mix(p0[k], p1[k], u)) * (1 - v)
+      const fullness = 0.042 * v + 0.015 * sin(PI * v)
+      const z = at(2)
+      const sillHeight = deck(z) - 0.007
+      const sillOffset = sillHeight - mix(pane(0, 1, s)[1], pane(1, 1, s)[1], u)
+      return [at(0) + s * (fullness * sin(u * PI) + off), at(1) + sillOffset * v ** 3, z]
     }
-    const left = (v: number) => 0.039 - 0.016 * v + 0.025 * (1 - v) ** 6
+    const left = (v: number) => 0.035 - 0.012 * v + 0.061 * (1 - v) ** 5
     const right = (v: number) =>
       hatch
-        ? 0.834 - 0.08 * v + 0.034 * sin(PI * v) - 0.045 * v ** 8
-        : 0.818 + 0.048 * sin(PI * v) - 0.061 * (1 - v) ** 6 - 0.044 * v ** 10
-    const glazingDepth = (u: number) => (hatch ? 1 - 0.138 * u ** 3 : 1)
+        ? 0.798 - 0.051 * v + 0.059 * sin(PI * v) - 0.065 * v ** 8 - 0.032 * (1 - v) ** 8
+        : 0.819 + 0.064 * sin(PI * v) - 0.089 * (1 - v) ** 5 - 0.056 * v ** 10
+    const glazingDepth = (u: number) => (hatch ? 1 - 0.159 * u ** 3 : 1)
     const window = (u: number, v: number, off = 0) => {
       const t = v * glazingDepth(u)
       return side(mix(left(t), right(t), u), t, off)
     }
-    panel(glass, 28, 10, (u, v) => window(u, v))
-    for (const s2 of both) panel(paint, 10, 14, (u, v) => side(s2 < 0 ? u * left(v) : mix(right(v), 1, u), v))
+    panel(glass, 36, 12, (u, v) => window(u, v))
+    for (const s2 of both) panel(paint, 14, 17, (u, v) => side(s2 < 0 ? u * left(v) : mix(right(v), 1, u), v))
     panel(paint, 28, 4, (u, v) => window(u, v * 0.093, 0.003))
     panel(paint, 36, 8, (u, v) => {
       const t = mix(glazingDepth(u) * 0.965, 1, v)
@@ -624,7 +833,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     line(
       paint,
       samples(17, (u) => side(u, 0)),
-      0.011,
+      0.008,
     )
     line(
       graphite,
@@ -637,9 +846,10 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
       samples(14, (u) => side(u, 0.998)),
       0.004,
     )
-    panel(paint, 18, 2, (u, v) => {
-      const [x, y, z] = side(0.78 + 0.22 * u, 1)
-      return [x + s * 0.06 * v, y + 0.001 - 0.02 * v, z]
+    panel(paint, 52, 3, (u, v) => {
+      const [x, y, z] = side(u, 1)
+      const [X, Y] = shell(z, s, 13)
+      return [mix(x, X, v), mix(y, Y, v) + 0.002 * sin(v * PI), z]
     })
     // Front and rear head restraints, parcel shelf and mirror repeaters.
     for (const z of [0.32, 1.213]) {
@@ -693,28 +903,6 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   block(black, [1.397, 0.149, 0.416], [0, 0.891, 1.499], 0.036)
   add(rubber, new T.TorusGeometry(0.163, 0.016, 7, 30).rotateX(-0.4).translate(-0.375, 0.947, -0.372))
 
-  // A point on the front/rear skin extending around the corner onto
-  // the flank, used by the wraparound light clusters.
-  function skin(end: number, x: number, y: number, offset = 0.005): P {
-    const s = Math.sign(x) || 1,
-      d = end > 0 ? rear : front,
-      w = width(d) * lower(y),
-      over = abs(x) - w
-    const normal = ramp((abs(x) - 0.59) / 0.277)
-    if (over <= 0)
-      return [x + s * normal * offset * 0.78, y, face(end, x, y) + end * offset * (1 - 0.35 * normal)]
-    const k = d - end * over * 1.33
-    let a = shell(k, s, 0)
-    for (let i = 1; i <= 13; i++) {
-      const b = shell(k, s, i)
-      if (b[1] >= y || i === 13) {
-        const t = ramp((y - a[1]) / max(0.0001, b[1] - a[1]))
-        return [mix(a[0], b[0], t) + s * offset, y, mix(a[2], b[2], t) + end * offset * 0.58]
-      }
-      a = b
-    }
-    throw new Error('Outside body section')
-  }
   function outline(m: T.Material, fn: (u: number, v: number) => P, r: number) {
     line(
       m,
@@ -845,7 +1033,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     for (const dy of [-0.026, 0]) panel(dy === 0 ? paint : black, 26, 4, (u, v) => blade(u, v, dy))
     panel(paint, 26, 2, (u, v) => blade(u, 1, -0.026 * v))
     for (const t of [0, 1]) panel(paint, 5, 2, (u, v) => blade(t, u, -0.026 * v))
-    block(black, [0.375, 0.026, 0.024], [0, 1.296, 1.61])
+    block(black, [0.375, 0.026, 0.024], [0, 1.292, 1.61])
     block(brakeLens, [0.345, 0.013, 0.021], [0, 1.296, 1.624])
     line(
       black,
@@ -955,7 +1143,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
   const [, antennaY, antennaZ] = roof(hatch ? 0.926 : 0.857, 0)
   panel(hatch ? graphite : paint, 16, 8, (u, v) => [
     0.029 * cos(2 * PI * u) * (1 - v),
-    antennaY - 0.019 + v * (hatch ? 0.071 : 0.047),
+    antennaY - 0.019 + v * (hatch ? 0.081 : 0.049),
     antennaZ + 0.099 * sin(2 * PI * u) * (1 - v) + 0.048 * v,
   ])
   for (const s of both) {
@@ -1225,11 +1413,11 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     // The LCI's lamp touches the kidney, continuing the upper edge. The
     // Scirocco's wedge is shorter and swept upwards into the wing.
     const lens = (u: number, v: number, d: number): P => {
-      const x = hatch ? 0.455 + 0.521 * u - 0.062 * v * (1 - u) : 0.372 + 0.681 * u + 0.042 * v * (1 - u)
+      const x = hatch ? 0.455 + 0.574 * u - 0.062 * v * (1 - u) : 0.372 + 0.681 * u + 0.042 * v * (1 - u)
       const lo = hatch
-        ? 0.512 + 0.043 * u + 0.131 * u ** 5
+        ? 0.512 + 0.043 * u + 0.116 * u ** 5
         : 0.515 + 0.064 * (1 - ease((u - 0.068) / 0.194)) + 0.158 * u ** 4
-      const hi = hatch ? 0.62 + 0.107 * u - 0.025 * u ** 5 : 0.638 + 0.043 * u + 0.02 * sin(PI * u)
+      const hi = hatch ? 0.62 + 0.072 * u - 0.011 * u ** 5 : 0.638 + 0.043 * u + 0.02 * sin(PI * u)
       return skin(-1, x * s, mix(lo, hi, v), d + 0.003 * sin(PI * u) * sin(PI * v))
     }
     panel(black, 36, 8, (u, v) => lens(u, v, 0.009))

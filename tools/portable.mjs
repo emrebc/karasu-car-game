@@ -21,7 +21,8 @@ const materials = (await readdir('public/materials'))
   .filter((n) => n.endsWith('.jpg'))
   .sort()
   .map((n) => 'materials/' + n)
-for (const name of [...materials, 'sky.hdr', 'sail.glb', 'world/surfaces.json', 'world/yali.json']) {
+const cars = (await readdir('public/garage')).filter((n) => n.endsWith('.webp')).map((n) => 'garage/' + n)
+for (const name of [...cars, ...materials, 'sky.hdr', 'sail.glb', 'world/surfaces.json', 'world/yali.json']) {
   packed[name] = (await readFile('public/' + name)).toString('base64')
 }
 await inline(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (s) => '<style>' + s + '</style>')

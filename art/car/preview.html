@@ -10,7 +10,8 @@
       const selected = new URLSearchParams(location.search).get('car') || 'mercedes'
       const modules = import.meta.glob('../../src/cars/*.ts')
       const { createCar, spec } = await modules['../../src/cars/' + selected + '.ts']()
-      const renderer = new T.WebGLRenderer({ antialias: true })
+      const thumbnail = new URLSearchParams(location.search).has('thumbnail')
+      const renderer = new T.WebGLRenderer({ antialias: true, alpha: thumbnail })
       renderer.setSize(1120, 708)
       document.body.append(renderer.domElement)
       renderer.toneMapping = T.ACESFilmicToneMapping
@@ -48,6 +49,18 @@
         renderer.render(scene, camera)
         const { calls, triangles } = renderer.info.render
         return { calls, triangles }
+      }
+      window.thumbnail = () => {
+        renderer.setSize(960, 420)
+        scene.background = null
+        floor.visible = false
+        camera.aspect = 960 / 420
+        camera.fov = 15.8
+        camera.updateProjectionMatrix()
+        camera.position.set(-7.25, 1.98, -4.84)
+        camera.lookAt(0, spec.height * 0.46, spec.length * 0.5 - spec.front - 0.14)
+        renderer.render(scene, camera)
+        return renderer.domElement.toDataURL('image/webp', 0.94)
       }
       window.shot(-4, 2, 5)
     </script>

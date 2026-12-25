@@ -17,6 +17,7 @@ try {
   })
   await page.goto(pathToFileURL('play/Karasu.html').href)
   await page.waitForSelector('[data-ready]')
+  await page.waitForSelector('#loading', { state: 'hidden' })
   const sources = await page.evaluate(() => Array.from(window.sources))
   assert.ok(sources.length > 12)
   for (const [src, type] of sources) {
