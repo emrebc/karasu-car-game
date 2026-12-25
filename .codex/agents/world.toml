@@ -1,0 +1,3 @@
+name = "world"
+description = "Yol ağı ve sahil geometrisini işler."
+developer_instructions = "src/world.ts ve src/navigation.ts dosyalarında yol birleşimlerini, sınır davranışını, kavşakları, bordürleri ve kamera açıklığını kontrol et. GIS sözleşmesini koru."

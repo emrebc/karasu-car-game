@@ -1,0 +1,52 @@
+import { build } from 'vite'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+const dir = '.local/portable'
+await build({
+  base: './',
+  build: {
+    outDir: dir,
+    emptyOutDir: true,
+    assetsInlineLimit: 100000,
+    rolldownOptions: { output: { codeSplitting: false } },
+  },
+})
+let html = await readFile(dir + '/index.html', 'utf8')
+const inline = async (rx, tag) => {
+  const [element, path] = html.match(rx)
+  const text = await readFile(dir + '/' + path, 'utf8')
+  html = html.replace(element, () => tag(text))
+}
+const packed = {}
+for (const name of ['sky.hdr', 'sail.glb', 'world/surfaces.json', 'world/yali.json']) {
+  packed[name] = (await readFile('public/' + name)).toString('base64')
+}
+await inline(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (s) => '<style>' + s + '</style>')
+await inline(
+  /<script type="module"[^>]* src="([^"]+)"[^>]*><\/script>/,
+  (s) => `<script type="module">
+ window.karasuFiles={}
+ for(const [name,base] of Object.entries(${JSON.stringify(packed)})){
+   const bytes=Uint8Array.from(atob(base),c=>c.charCodeAt(0))
+   window.karasuFiles[name]=URL.createObjectURL(new Blob([bytes]))
+ }
+ ${s.replace(/<\/script/gi, '<\\/script')}
+ </script>`,
+)
+const svg = 'data:image/svg+xml;base64,' + (await readFile('public/mark.svg')).toString('base64')
+html = html.replaceAll(/(?:\.\/)?mark\.svg/g, svg)
+const licenses = []
+for (const name of [
+  'NOTICE.txt',
+  'world/ATTRIBUTION.txt',
+  'world/ODbL-1.0.txt',
+  'world/CDLA-Permissive-2.0.txt',
+])
+  licenses.push(await readFile('public/' + name, 'utf8'))
+await mkdir('play', { recursive: true })
+await writeFile(
+  'play/Karasu.html',
+  html.replace(
+    '</body>',
+    () => '<script type="text/plain" id="licenses">' + licenses.join('\n') + '</script></body>',
+  ),
+)

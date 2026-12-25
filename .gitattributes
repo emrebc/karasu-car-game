@@ -1,0 +1,6 @@
+* text=auto
+*.blend binary
+*.glb binary
+*.hdr binary
+*.gz binary
+art/large/** filter=lfs diff=lfs merge=lfs -text

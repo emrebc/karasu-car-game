@@ -1,0 +1,275 @@
+import { readPad } from './gamepad'
+import { reflections } from './reflections'
+import './style.css'
+import * as T from 'three'
+import { createCar } from './car'
+import { Drive } from './drive'
+import { createCity } from './city'
+import { cameraClearance, streets, inside } from './navigation'
+import { hud, el } from './hud'
+import { skyAndSea } from './sea'
+import { Motor } from './audio'
+async function init() {
+  const { createWorld } = await import('./world')
+  const view = el<HTMLCanvasElement>('view'),
+    renderer = new T.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.94
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(52, 1, 0.13, 1900)
+  const world = createWorld(scene),
+    sky = skyAndSea(scene, world.coast)
+  const clearance = cameraClearance(world.buildings)
+  const city = createCity(scene, world)
+  const s = new Drive(world.spawn, world.buildings.concat(city.obstacles)),
+    car = createCar(scene),
+    near = streets(world.roads)
+  const light = await sky
+  const reflect = reflections(renderer, scene, camera, car.root)
+  const audio = new Motor(),
+    menu = el<HTMLDialogElement>('menu')
+  const seaBoundary: [number, number][] = [...world.coast, [4500, -4500], [-4500, -4500]]
+  let weather = 0
+  el('weather').onclick = () => {
+    weather = (weather + 1) % 3
+    view.style.filter = weather === 2 ? 'saturate(.60) brightness(.87) contrast(.98)' : 'none'
+    el('weather').querySelector('strong')!.textContent = ['Yağmur sonrası', 'Açık hava', 'Yağmurlu'][weather]
+  }
+  const ui = hud(world, s, world.boundary, (x, z) => {
+    const p = near(x, z, s.yaw)
+    if (p.distance < 85 && inside(p.x, p.z, world.boundary) && !inside(p.x, p.z, seaBoundary)) reset(p)
+    else el('location').textContent = 'Lütfen mahalle içinde bir yol seç'
+  })
+  const map = el<HTMLCanvasElement>('full')
+  map.onpointermove = (e) => {
+    const { x, z } = ui.project(e.offsetX, e.offsetY),
+      p = near(x, z)
+    el('location').textContent = p.distance < 85 && inside(p.x, p.z, world.boundary) ? p.name : 'KONUM SEÇ'
+  }
+  const keys = new Set<string>()
+  let t = 0,
+    last = 0,
+    accum = 0,
+    yaw = s.yaw,
+    mode = 0,
+    quality = 0,
+    ratio = 1,
+    turn = 0,
+    drag = false,
+    avg = 16,
+    report = 0,
+    timer = 0
+  let safe = { ...world.spawn },
+    road = near(s.x, s.z, s.yaw)
+  const notice = (msg: string) => {
+    el('notice').textContent = msg
+    clearTimeout(timer)
+    timer = window.setTimeout(() => (el('notice').textContent = ''), 1800)
+  }
+  function reset(p = near(s.x, s.z, s.yaw)) {
+    if (!inside(p.x, p.z, world.boundary) || inside(p.x, p.z, seaBoundary))
+      p = { ...near(safe.x, safe.z, safe.yaw), ...safe }
+    s.reset(p)
+    yaw = p.yaw
+    turn = 0
+    road = near(s.x, s.z, s.yaw)
+    safe = { ...p }
+    keys.clear()
+    menu.close()
+    notice(road.name)
+  }
+  function pause() {
+    if (menu.open) {
+      menu.close()
+      return
+    }
+    keys.clear()
+    audio.tick(s, 0, true)
+    menu.showModal()
+    el('location').textContent = 'KONUM SEÇ'
+    ui.full()
+  }
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        Math.sqrt(((quality === 2 ? 1.0 : quality === 1 ? 4 : 2.3) * 1e6) / innerWidth / innerHeight),
+      ) * ratio,
+    )
+    renderer.setSize(innerWidth, innerHeight, false)
+    if (menu.open) ui.full()
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  el('quality').onclick = () => {
+    quality = (quality + 1) % 3
+    ratio = 1
+    resize()
+    el('quality').querySelector('strong')!.textContent = ['Otomatik', 'Yüksek', 'Ekonomik'][quality]
+  }
+  el('sound').setAttribute('aria-pressed', 'true')
+  el('sound').onclick = () => {
+    audio.enabled = !audio.enabled
+    el('sound').setAttribute('aria-pressed', String(audio.enabled))
+    audio.start()
+    notice(audio.enabled ? 'Ses açık' : 'Ses kapalı')
+  }
+  el('camera').onclick = () => {
+    mode = (mode + 1) % 3
+    notice(['Takip', 'Geniş takip', 'Kaput'][mode])
+  }
+  el('mapOpen').onclick = el('resume').onclick = el('pause').onclick = pause
+  el('restart').onclick = () => reset({ ...near(world.spawn.x, world.spawn.z), ...world.spawn })
+  el('recover').onclick = () => reset()
+  menu.oncancel = (e) => {
+    e.preventDefault()
+    menu.close()
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
+    if ((e.code === 'Tab' && !menu.open) || e.code === 'Escape') {
+      e.preventDefault()
+      pause()
+      return
+    }
+    if (e.code === 'KeyR') {
+      reset()
+      return
+    }
+    if (menu.open) return
+    if (e.code === 'KeyC') el('camera').click()
+    if (e.code === 'KeyM') el('sound').click()
+    if (e.code === 'KeyH') el('hud').hidden = !el('hud').hidden
+    if (e.code === 'Space') e.preventDefault()
+    keys.add(e.code)
+    audio.start()
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('blur', () => {
+    keys.clear()
+    drag = false
+    if (!menu.open) pause()
+  })
+  window.addEventListener('pointerdown', () => audio.start())
+  view.onpointerdown = (e) => {
+    view.setPointerCapture(e.pointerId)
+    drag = true
+  }
+  view.onpointermove = (e) => {
+    if (drag) turn += e.movementX * 0.007
+  }
+  view.onlostpointercapture = () => (drag = false)
+  document.querySelectorAll<HTMLElement>('[data-key]').forEach((b) => {
+    b.onpointerdown = (e) => {
+      b.setPointerCapture(e.pointerId)
+      keys.add(b.dataset.key!)
+    }
+    b.onlostpointercapture = () => keys.delete(b.dataset.key!)
+  })
+  const held = (...codes: string[]) => Number(codes.some((k) => keys.has(k)))
+  const dest = new T.Vector3()
+  let ready = false
+  function frame(ms: number) {
+    const elapsed = last ? ms - last : 16,
+      dt = Math.min(0.1, elapsed * 0.001)
+    last = ms
+    const pad = readPad(s)
+    if (menu.open) return
+    const input = {
+      throttle: held('KeyW', 'ArrowUp') || pad?.throttle || 0,
+      brake: held('KeyS', 'ArrowDown') || pad?.brake || 0,
+      steer: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') || pad?.steer || 0,
+      handbrake: keys.has('Space') || !!pad?.handbrake,
+    }
+    if (input.throttle || input.brake) el('guide').hidden = true
+    t += dt
+    accum += dt
+    while (accum >= 1 / 120) {
+      s.step(input, 1 / 120, road.onRoad)
+      accum -= 1 / 120
+    }
+    road = near(s.x, s.z, s.yaw)
+    if (!inside(s.x, s.z, world.boundary) || road.distance > 70 || inside(s.x, s.z, seaBoundary)) {
+      reset({ ...road, ...safe })
+      notice('Mahalle sınırı · Yola dönüldü')
+    } else if (road.onRoad && inside(road.x, road.z, world.boundary) && !inside(road.x, road.z, seaBoundary))
+      safe = { x: road.x, z: road.z, yaw: road.yaw }
+    const speed = Math.abs(s.speed)
+    if (!drag) turn *= Math.exp(-6 * dt)
+    yaw += Math.atan2(Math.sin(s.yaw - yaw), Math.cos(s.yaw - yaw)) * (1 - Math.exp(-dt * 7))
+    const front = mode === 2 && !keys.has('KeyB'),
+      dir = (front ? s.yaw : yaw) + turn + (keys.has('KeyB') ? Math.PI : 0)
+    const desired = mode === 1 ? 9.4 : 7
+    const d = front ? -1.08 : clearance(s.x, s.z, dir, desired)
+    const lift = front ? 0 : Math.min(2.8, (desired - d) * 0.54)
+    camera.position.set(
+      s.x + Math.sin(dir) * d,
+      front ? 1.09 : lift + (mode === 1 ? 4.16 : 2.5),
+      s.z + Math.cos(dir) * d,
+    )
+    dest.set(
+      s.x - Math.sin(dir) * 10,
+      front ? 0.28 : (mode === 1 ? -0.62 : -0.2) - lift * 2,
+      s.z - Math.cos(dir) * 10,
+    )
+    camera.lookAt(dest)
+    camera.rotateZ(T.MathUtils.clamp(s.lateralG, -1, 1) * 0.013)
+    camera.fov = (front ? 65 : 51) + Math.min(11, speed * 0.24) + Math.max(0, 1.45 - camera.aspect) * 28
+    camera.updateProjectionMatrix()
+    car.update(s, input, dt)
+    world.update(s.x, s.z)
+    city.update(s.x, s.z)
+    light(s.x, s.z, t, weather)
+    audio.tick(s, input.throttle, false, weather === 2)
+    ui.update(road.name, t)
+    reflect(t, weather === 1 ? 2 : quality, avg > 21)
+    renderer.render(scene, camera)
+    if (!ready) {
+      ready = true
+      el('loading').style.opacity = '0'
+      setTimeout(() => (el('loading').hidden = true), 450)
+      view.dataset.ready = '1'
+    }
+    avg += 0.055 * (elapsed - avg)
+    if (t > report) {
+      report = t + 1
+      if (t > 3 && quality === 0) {
+        const next = T.MathUtils.clamp(ratio + (avg > 23 ? -0.085 : avg < 17.6 ? 0.035 : 0), 0.62, 1)
+        if (next !== ratio) {
+          ratio = next
+          resize()
+        }
+      }
+    }
+  }
+  if (new URLSearchParams(location.search).has('test'))
+    Object.assign(window, {
+      inspectDrive: () => ({
+        x: s.x,
+        z: s.z,
+        speed: s.speed,
+        yaw: s.yaw,
+        mode,
+        weather,
+        quality,
+        gear: s.gear,
+        rpm: s.rpm,
+        road: road.name,
+        onRoad: road.onRoad,
+        avg,
+        ratio,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        buildings: world.buildings.length,
+      }),
+    })
+  renderer.setAnimationLoop(frame)
+}
+init().catch((e) => {
+  el('status').textContent = 'Yüklenemedi · ' + e.message
+  console.error(e)
+})

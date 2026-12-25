@@ -1,0 +1,44 @@
+{
+  "name": "karasu-yali",
+  "type": "module",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base=./",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --experimental-strip-types --test --test-concurrency=1 tests/*.test.*",
+    "verify:route": "node tools/route.mjs",
+    "verify:drive": "node tools/drive-check.mjs",
+    "portable": "node tools/portable.mjs",
+    "verify:shaders": "node tools/shaders.mjs",
+    "verify:portable": "node tools/drive-check.mjs --portable",
+    "verify:car": "node art/car/check.mjs",
+    "verify:webkit": "node tools/drive-check.mjs --webkit",
+    "verify": "npm test && npm run verify:route && npm run build && npm run portable && npm run verify:shaders && npm run verify:drive && npm run verify:portable && npm run verify:webkit && npm run verify:car"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.0",
+    "@three.ez/instanced-mesh": "^0.3.16",
+    "earcut": "^3.3.0",
+    "meshoptimizer": "^1.3.0",
+    "postprocessing": "^6.39.6",
+    "stats-gl": "^4.2.3",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.1",
+    "tweakpane": "^4.0.5"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@types/earcut": "^3.0.0",
+    "@types/three": "^0.187.0",
+    "linkedom": "^0.18.15",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
+  }
+}

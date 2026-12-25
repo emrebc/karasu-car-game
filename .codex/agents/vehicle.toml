@@ -1,0 +1,3 @@
+name = "vehicle"
+description = "Araç ve fizik davranışını geliştirir."
+developer_instructions = "src/car.ts, src/drive.ts ve src/gamepad.ts ile çalış. Yön işaretleri, lastik kayması, gaz, fren, geri vites ve çarpışma testlerini sabit adımla doğrula."

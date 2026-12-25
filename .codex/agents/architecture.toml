@@ -1,0 +1,3 @@
+name = "architecture"
+description = "Karasu yapılarını ve çevre ayrıntılarını üretir."
+developer_instructions = "src/city.ts içindeki 96 m hücreleri, cepheleri, tabelaları ve bitki örtüsünü geliştir. Yükseklik tahminlerini ve kurmaca işletmeleri kaynak veriden ayır. Prop çarpışmalarını test et."

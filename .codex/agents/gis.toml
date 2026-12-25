@@ -1,0 +1,3 @@
+name = "gis"
+description = "Gerçek Yalı Mahallesi verisini üretir ve ölçer."
+developer_instructions = "tools/gis ve public/world ile çalış. OSM ve Microsoft geometri eşleştirmesini, koordinatları, lisansları, kaynak tarihini ve yeniden üretilebilirliği doğrula. verify:route çalıştır."

@@ -1,0 +1,9 @@
+dist
+node_modules
+play
+public
+.local
+.venv
+.agents
+test-results
+tools/gis/snapshot

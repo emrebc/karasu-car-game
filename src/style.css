@@ -1,0 +1,412 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-600-italic.css';
+* {
+  box-sizing: border-box;
+}
+:root {
+  --gold: #ffd349;
+  --pad: clamp(18px, 3.2vw, 60px);
+  --meter: clamp(154px, 26vh, 268px);
+  font:
+    600 15px 'Manrope Variable',
+    sans-serif;
+  color: #fff;
+  background: #101619;
+  user-select: none;
+  touch-action: none;
+}
+body,
+h1,
+h2 {
+  margin: 0;
+}
+#view,
+#hud,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#hud {
+  pointer-events: none;
+  background: linear-gradient(#06101760, transparent 19%, transparent 74%, #060d1440);
+  text-shadow: 0 2px 6px #0009;
+}
+button,
+a {
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+button {
+  border: none;
+  padding: 0;
+  background: #10181d80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.17s;
+  color: white;
+}
+button:hover {
+  background: #0c1318de;
+}
+button:focus-visible {
+  outline: 2px solid var(--gold);
+}
+header,
+nav {
+  position: absolute;
+  top: 4.8vh;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  left: var(--pad);
+}
+nav {
+  right: var(--pad);
+  gap: 8px;
+}
+.mark img {
+  display: block;
+  width: 46px;
+  filter: drop-shadow(0 2px 8px #121a1f44);
+}
+.eyebrow {
+  font-weight: 800;
+  letter-spacing: 0.21em;
+  font-size: 11px;
+}
+b {
+  color: var(--gold);
+  margin: 0 3px;
+}
+h1 {
+  font-size: clamp(17px, 1.55vw, 27px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.35;
+}
+nav button {
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+  backdrop-filter: blur(9px);
+  border: 1px solid #ffffff36;
+}
+svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#sound[aria-pressed='true'] .mute,
+#sound[aria-pressed='false'] .vol {
+  display: none;
+}
+#mapOpen,
+#meter {
+  position: absolute;
+  bottom: 5vh;
+  border-radius: 50%;
+  box-shadow: 0 6px 26px #0002;
+  overflow: hidden;
+}
+#mapOpen {
+  left: var(--pad);
+  width: calc(var(--meter) * 0.89);
+  aspect-ratio: 1;
+  border: 2px solid #fff9;
+}
+#mini,
+#dial {
+  width: 100%;
+  display: block;
+}
+#meter {
+  width: var(--meter);
+  height: var(--meter);
+  right: var(--pad);
+  background: radial-gradient(#07101750, #0a121b99 60%, #0a121bcc);
+  border: 1px solid #fff6;
+  backdrop-filter: blur(5px);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 500;
+  text-align: center;
+}
+#gear,
+#speed,
+.unit {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 1;
+}
+#gear {
+  top: 20%;
+  font: 800 calc(var(--meter) * 0.078) 'Manrope Variable';
+  border-radius: 5px;
+  background: var(--gold);
+  color: #191e22;
+  text-shadow: none;
+  min-width: 13%;
+}
+#speed {
+  top: 34%;
+  font-size: calc(var(--meter) * 0.36);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.unit {
+  top: 74%;
+  font: 800 calc(var(--meter) * 0.05) 'Manrope Variable';
+  letter-spacing: 0.23em;
+}
+#guide,
+output {
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  position: absolute;
+  bottom: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 10px 18px;
+  background: #10191fcc;
+  backdrop-filter: blur(10px);
+  border-radius: 32px;
+  transition: opacity 0.5s;
+}
+#guide span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+kbd {
+  font: 800 11px 'Manrope Variable';
+  line-height: 19px;
+  min-width: 21px;
+  padding: 0 4px;
+  display: inline-block;
+  text-align: center;
+  border: 1px solid #ffffff77;
+  border-radius: 4px;
+}
+kbd:last-child {
+  margin-right: 4px;
+}
+output {
+  bottom: auto;
+  top: 18%;
+  font-size: 14px;
+}
+output:empty,
+#touch {
+  display: none;
+}
+#loading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: radial-gradient(ellipse at 50% 100%, #25444b, transparent 75%), #101619;
+  transition: opacity 0.4s;
+}
+#loading img {
+  width: 65px;
+}
+progress {
+  width: 145px;
+  accent-color: var(--gold);
+  height: 5px;
+  margin: 20px;
+}
+h2 {
+  font: italic 600 64px/1 'Barlow Condensed';
+}
+dialog {
+  background: #111b20ec;
+  backdrop-filter: blur(24px);
+  color: white;
+  border: 1px solid #fff3;
+  border-radius: 22px;
+  padding: clamp(18px, 3.3vw, 46px);
+  width: min(94vw, 1000px);
+  max-height: 94vh;
+}
+dialog::backdrop {
+  background: #07111977;
+  backdrop-filter: blur(6px);
+}
+dialog[open] {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 5%;
+}
+dialog .eyebrow {
+  color: var(--gold);
+  margin-bottom: 12px;
+}
+dialog p {
+  color: #bdc8cc;
+  margin: 8px 0 24px;
+}
+dialog button {
+  width: 100%;
+  border-radius: 8px;
+  height: 46px;
+  justify-content: space-between;
+  padding: 0 16px;
+  margin: 6px 0;
+  background: #ffffff12;
+  font-weight: 750;
+}
+dialog button:hover {
+  background: #ffffff24;
+}
+#resume {
+  background: var(--gold);
+  color: #111b20;
+}
+#resume kbd {
+  border-color: #0004;
+}
+#keys,
+footer {
+  color: #a6b8bd;
+  font-size: 12px;
+  line-height: 1.85;
+  margin-top: 20px;
+}
+strong {
+  color: var(--gold);
+  font-size: 13px;
+}
+aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#full {
+  width: 100%;
+  flex: 1;
+  min-height: 215px;
+  height: 0;
+  cursor: crosshair;
+  border-radius: 12px;
+  background: #203037;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #guide,
+  #keys {
+    display: none;
+  }
+  #touch {
+    position: absolute;
+    display: flex;
+    bottom: 16px;
+    left: 14px;
+    right: 14px;
+    justify-content: space-between;
+  }
+  #touch div {
+    display: flex;
+    gap: 8px;
+  }
+  #touch button {
+    width: 62px;
+    height: 55px;
+    border-radius: 15px;
+    border: 1px solid #fff6;
+    background: #141b2199;
+  }
+  #touch div:first-child button {
+    font-size: 30px;
+  }
+  #touch button:active {
+    background: #c79326;
+  }
+  #meter,
+  #mapOpen {
+    bottom: 85px;
+  }
+  :root {
+    --meter: clamp(100px, 23vh, 148px);
+  }
+  header {
+    gap: 7px;
+  }
+  header,
+  nav {
+    top: 16px;
+  }
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+  .mark img {
+    width: 32px;
+  }
+  nav {
+    gap: 5px;
+  }
+  nav button {
+    width: 34px;
+    height: 34px;
+  }
+  nav svg {
+    width: 17px;
+  }
+  h1 {
+    font-size: 14px;
+    max-width: 47vw;
+  }
+  dialog h2 {
+    font-size: 36px;
+  }
+  dialog button {
+    height: 35px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  dialog p,
+  footer {
+    font-size: 10px;
+    margin: 6px 0;
+  }
+}
+@media (max-width: 580px) {
+  dialog[open] {
+    display: block;
+  }
+  aside {
+    margin-top: 20px;
+  }
+  #full {
+    min-height: 26vh;
+  }
+  #notice {
+    top: 14%;
+  }
+}
+[hidden] {
+  display: none !important;
+}

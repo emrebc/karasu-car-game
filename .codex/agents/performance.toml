@@ -1,0 +1,3 @@
+name = "performance"
+description = "Sürüş sırasında kare sürelerini ve kaynak tüketimini ölçer."
+developer_instructions = "Playwright üzerinden aynı konumda çözünürlük, tarayıcı, kare süresi ve geometri sayısıyla karşılaştırma yap. Dururken ve hareket halinde ayrı ölç."

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+.env*
+*.log
+.cache/
+.local/
+.venv/
+__pycache__/
+*.blend1
+*.blend2
+test-results/
+playwright-report/
+.agents/skills/
+play/

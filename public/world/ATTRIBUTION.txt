@@ -1,0 +1,16 @@
+Yalı Mahallesi, Karasu / Sakarya, Türkiye
+
+Map database (yali.json and surfaces.json)
+© OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://www.openstreetmap.org/relation/11174169
+https://opendatacommons.org/licenses/odbl/1-0/
+See ODbL-1.0.txt
+
+Additional footprint detections from Microsoft Global ML Building Footprints
+Turkey tile 120323233, release 2026-02-03
+https://github.com/microsoft/GlobalMLBuildingFootprints
+See CDLA-Permissive-2.0.txt
+
+Local metric projection, road descriptions, footprint filtering, height estimates,
+triangulated surfaces and synthetic markings are modifications for a driving game.

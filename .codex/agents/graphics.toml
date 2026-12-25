@@ -1,0 +1,3 @@
+name = "graphics"
+description = "Işıklandırma, shader ve yansımaları geliştirir."
+developer_instructions = "src/sea.ts ve src/reflections.ts için WebGL 2 ve Three.js sürüm uyumuna dikkat et. Üretilen GLSL ve ekran görüntülerini kontrol et."

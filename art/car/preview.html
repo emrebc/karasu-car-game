@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <title>KARA 54 S • Stüdyo</title>
+  <link rel="icon" href="data:," />
+  <body style="margin: 0">
+    <script type="module">
+      import * as T from 'three'
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+      import { createCar } from '../../src/car'
+      const renderer = new T.WebGLRenderer({ antialias: true })
+      renderer.setSize(1120, 708)
+      document.body.append(renderer.domElement)
+      renderer.toneMapping = T.ACESFilmicToneMapping
+      const scene = new T.Scene()
+      scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.015).texture
+      scene.background = new T.Color(0xbccee0)
+      const light = new T.DirectionalLight(0xffe9cd, 2)
+      light.position.set(-10, 8, 10)
+      scene.add(light)
+      const floor = new T.Mesh(new T.PlaneGeometry(100, 100), new T.MeshStandardMaterial({ color: 0x565851 }))
+      floor.rotation.x = -Math.PI / 2
+      scene.add(floor)
+      const camera = new T.PerspectiveCamera(38, 1120 / 708, 0.01, 200)
+      createCar(scene)
+      window.shot = (x, y, z) => {
+        camera.position.set(x, y, z)
+        camera.lookAt(0, 0.65, 0.2)
+        renderer.render(scene, camera)
+        const { calls, triangles } = renderer.info.render
+        return { calls, triangles }
+      }
+      window.shot(-4, 2, 5)
+    </script>
+  </body>
+</html>
