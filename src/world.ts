@@ -1,3 +1,4 @@
+import { groundLight } from './ground-light'
 import { asset } from './asset'
 import * as T from 'three'
 
@@ -7,6 +8,7 @@ export type Road = {
   width: number
   name: string
   kind: string
+  nameSource?: string
   oneway: boolean
   id: number
 }
@@ -18,8 +20,23 @@ export type Building = {
   kind?: string
   estimated?: boolean
   source?: string
+  heightSource?: string
+  levels?: number
+  addresses?: string[]
+}
+export type Place = {
+  x: number
+  z: number
+  name: string
+  kind: string
+  approximate?: boolean
+  confidence?: number
+  buildingId?: number
+  address?: string
+  source?: string
 }
 type District = {
+  places: Place[]
   roads: Road[]
   buildings: Building[]
   coast: Point[]
@@ -95,7 +112,7 @@ function surface(
   ctx.putImageData(img, 0, 0)
   if (kind === 'road') {
     ctx.lineCap = 'round'
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 18; i++) {
       let x = random() * n,
         y = random() * n,
         a = random() * Math.PI * 2
@@ -108,8 +125,17 @@ function surface(
         ctx.lineTo(x, y)
       }
       ctx.lineWidth = random() * 2 + 0.4
-      ctx.strokeStyle = '#211d1a64'
+      ctx.strokeStyle = '#211d1a72'
       ctx.stroke()
+    }
+  }
+  if (kind === 'ground') {
+    // Thin bristles break up the verge at a grazing angle.
+    for (let i = 0; i < 23000; i++) {
+      const x = random() * n,
+        y = random() * n
+      ctx.fillStyle = i % 2 ? '#d1c47456' : '#39492a87'
+      ctx.fillRect(x, y, 0.36 + random() * 0.72, 0.45 + random() * 1.72)
     }
   }
   if (kind === 'walk') {
@@ -267,24 +293,23 @@ export function createWorld(scene: T.Scene) {
       polygonOffsetFactor: -depth,
       polygonOffsetUnits: -depth,
     })
-  const ground = surface('ground', 0x888356, 65, 44)
+  const ground = surface('ground', 0x79734c, 46, 72)
   plane(scene, baked.ground, -0.035, 32, standard(ground, 0.97), 'Yalı • toprak')
   const park = standard(ground, 0.91)
   park.color.set(0x9ede86)
   plane(scene, baked.grass, -0.025, 15, park, 'Yalı • yeşil alan')
   plane(scene, baked.sand, -0.015, 9, standard(surface('sand', 0xd4bc94, 23, 43), 0.97), 'Karasu • kumsal')
-  const asphalt = surface('road', 0x505055, 21, 54)
+  const asphalt = surface('road', 0x514f4d, 17, 40)
   const pavement = standard(asphalt, 0.65)
   pavement.bumpMap = asphalt
   pavement.bumpScale = 0.022
   plane(scene, baked.road, 0, 10, pavement, 'Yalı • asfalt')
-  const stones = surface('walk', 0xb7aa98, 24, 33)
+  const stones = surface('walk', 0x978f81, 33, 55)
   plane(scene, baked.walk, 0.115, 4.8, standard(stones, 0.91), 'Yalı • kaldırımlar')
-  const concrete = surface('sand', 0xd0c7b4, 16, 32)
+  const concrete = surface('sand', 0xb0a690, 30, 44)
   plane(scene, baked.curb, 0.115, 1.1, standard(concrete, 0.85, 1), 'Yalı • bordür')
   const rims = new Batch(),
     edge = new Batch(),
-    track = new Batch(),
     drains = new Batch(),
     gutters = new Batch()
   let distance = 0
@@ -337,10 +362,6 @@ export function createWorld(scene: T.Scene) {
   )
   for (const line of baked.edge) edge.path(line, 0.12)
   for (const line of baked.dash) edge.path(line, 0.135, 8)
-  for (const [line, w] of baked.track) {
-    for (const lane of [-w / 2, w / 2])
-      for (const side of [-0.76, 0.76]) track.path(line, 0.38, 0, lane + side)
-  }
   for (const [x, z, a, w] of baked.crossings) {
     const c = Math.cos(a),
       d = Math.sin(a)
@@ -372,21 +393,7 @@ export function createWorld(scene: T.Scene) {
       d = Math.sin(a)
     for (let i = 0; i < 8; i++) drains.strip(x, z, c, d, 0.09 * i, 0.09 * i + 0.058, w - 0.38, w - 0.065)
   }
-  track.add(
-    scene,
-    new T.MeshStandardMaterial({
-      color: 0x1c191c,
-      transparent: true,
-      opacity: 0.14,
-      roughness: 0.54,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-      depthWrite: false,
-    }),
-    'Yalı • lastik izleri',
-  )
-  edge.add(scene, standard(surface('paint', 0xc8c4b8, 69, 116), 0.82, 2), 'Yalı • şeritler')
+  edge.add(scene, standard(surface('paint', 0xada99c, 76, 99), 0.82, 2), 'Yalı • şeritler')
   drains.add(
     scene,
     new T.MeshStandardMaterial({
@@ -399,5 +406,9 @@ export function createWorld(scene: T.Scene) {
     }),
     'Yalı • mazgallar',
   )
-  return { ...district, buildings: [...district.buildings], update(_x: number, _z: number) {} }
+  return {
+    ...district,
+    buildings: [...district.buildings],
+    update: groundLight(scene, district.buildings, baked.track, baked.rims),
+  }
 }

@@ -4,7 +4,7 @@ Vite ve TypeScript ile derlenen uygulama, Three.js WebGL 2 üzerinde çalışır
 
 1. `world.ts` yerel verileri yükler. `city.ts` görünür hücreleri, çarpışma engellerini ve bina malzemelerini üretir.
 2. `drive.ts` sabit 1/120 saniye adım kullanır. Ön ve arka aks kayması, dönüş momenti, fren, vites ve karoserin dört dairelik çarpışma yaklaşımı özgün TypeScript ile hesaplanır. Rapier kurulu, sürüş döngüsünde kullanılmıyor.
-3. `navigation.ts` yol yakınlığı, mahalle sınırı ve kamera mesafesini çözer. `hud.ts` harita, hız ve devir göstergesini çizer.
+3. `navigation.ts` yol yakınlığı, mahalle sınırı ve kamera mesafesini çözer. `hud.ts` mini harita, hız ve devir göstergesini çizer. `src/map` altında model, vektör çizimi, dokunmatik ve fare hareketleri, arama ve ışınlanma onayı ayrı modüllerdedir.
 4. `main.ts` simülasyonu, kamerayı, işleyicileri ve ekran boyutunu yönetir. `audio.ts` Web Audio osilatörleri ve filtreli gürültü ile motor ve yol sesini üretir.
 5. `asset.ts` aynı veriyi statik sitenin göreli yollarından veya taşınabilir belgenin yerel Blob adreslerinden sağlar.
 

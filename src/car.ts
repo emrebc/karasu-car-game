@@ -90,22 +90,75 @@ export function createCar(scene: T.Scene) {
       side: T.DoubleSide,
     })
   const silver = new T.MeshPhysicalMaterial({
-    color: 0xa3b4c1,
-    roughness: 0.215,
-    metalness: 0.69,
+    color: 0x9facb3,
+    roughness: 0.185,
+    metalness: 0.74,
     clearcoat: 1,
-    clearcoatRoughness: 0.085,
+    clearcoatRoughness: 0.095,
     side: T.DoubleSide,
   })
   const glass = new T.MeshPhysicalMaterial({
-    color: 0x0d1a21,
-    metalness: 0.48,
-    roughness: 0.09,
+    color: 0x112128,
+    metalness: 0.42,
+    roughness: 0.067,
     clearcoat: 0.95,
-    opacity: 0.9,
+    opacity: 0.77,
     transparent: true,
     side: T.DoubleSide,
   })
+  // Paint flakes and fine road spray use body coordinates to stay anchored
+  // across the separate UV islands of the fenders, bonnet and tailgate.
+  const carVaryings = 'varying vec3 carP; varying vec2 panelCoord;\n'
+  const carVertex = (source: string) =>
+    carVaryings +
+    source.replace('#include <begin_vertex>', '#include <begin_vertex>\ncarP=position; panelCoord=uv;')
+  silver.onBeforeCompile = (shader) => {
+    shader.vertexShader = carVertex(shader.vertexShader)
+    shader.fragmentShader =
+      carVaryings +
+      `
+      float speck(vec3 p){
+        vec3 a=fract(floor(p)*vec3(.1031,.1042,.1197));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+    ` +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      float flake=speck(carP*432.);
+      float dust=speck(carP*147.);
+      float rearSpray=1.-smoothstep(.17,.66,carP.y);
+      float film=rearSpray*(.12+.55*smoothstep(.74,.97,dust));
+      roughnessFactor+=flake*.035+.31*film;
+      diffuseColor.rgb=mix(diffuseColor.rgb*(.947+flake*.085),vec3(.107,.078,.062),film);
+    `,
+      )
+  }
+  // The broad rear screen has thin resistive heating wires, a ceramic
+  // perimeter and a soft centre highlight visible from the chase camera.
+  glass.onBeforeCompile = (shader) => {
+    shader.vertexShader = carVertex(shader.vertexShader)
+    shader.fragmentShader =
+      carVaryings +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      if(carP.z>.775){
+        vec2 edge=min(panelCoord,1.-panelCoord);
+        float border=smoothstep(.005,.04,min(edge.x,edge.y));
+        float defrost=abs(fract(panelCoord.y*11.5)-.5);
+        float width=max(.019,fwidth(panelCoord.y)*5.75);
+        float wire=(1.-smoothstep(0.,width,defrost))*.014/width;
+        outgoingLight=mix(outgoingLight,vec3(.14,.084,.06),wire*border);
+        outgoingLight=mix(vec3(.006,.008,.01),outgoingLight,border);
+        diffuseColor.a=mix(1.,diffuseColor.a,border);
+      }
+      #include <opaque_fragment>
+    `,
+      )
+  }
   const rubber = mat(0x17181b, 0.04, 0.85)
   const graphite = mat(0x21252a, 0.64, 0.33)
   const gunmetal = mat(0x515960, 0.88, 0.24)
@@ -276,7 +329,11 @@ export function createCar(scene: T.Scene) {
     for (const s of both) {
       const edge = Array.from({ length: 13 }, (_, j) => pane(end, j / 12, s))
       line(black, edge, 0.037)
-      line(silver, edge, 0.031)
+      line(
+        silver,
+        edge.map(([x, y, z]) => [x + 0.015 * s, y + 0.015, z]),
+        0.031,
+      )
     }
   }
   for (const s of both) {
@@ -455,28 +512,40 @@ export function createCar(scene: T.Scene) {
       add(m, new T.CylinderGeometry(r, r, 0.092, 24).rotateX(PI / 2).translate(x, 0.258, z + offset))
     add(gunmetal, new T.TorusGeometry(0.05, 0.006, 5, 22).translate(x, 0.258, z + 0.052))
   }
+  // Narrow panel gaps and the recessed grille under the integrated spoiler.
+  rearBand(
+    black,
+    0.684,
+    (x) => 0.931 + 0.025 * x * x,
+    (x) => 0.949 + 0.027 * x * x,
+    -0.007,
+  )
+  for (let k = -28; k <= 28; k++) {
+    const x = k * 0.023
+    block(gunmetal, [0.005, 0.018, 0.009], [x, 0.941 + 0.025 * x * x, back(x) - 0.006], 0, [0, 0.3 * x, 0])
+  }
   // Integrated ducktail with satin edge
   panel(silver, 36, 9, (u, v) => {
     const x = (2 * u - 1) * 0.811
-    return [x, 1.003 + 0.048 * v - 0.019 * x * x, back(x) - 0.227 + 0.212 * v]
+    return [x, 1.003 + 0.075 * v - 0.019 * x * x, back(x) - 0.227 + 0.212 * v]
   })
   line(
     graphite,
     Array.from({ length: 17 }, (_, i) => {
       const x = (i - 8) * 0.102
-      return [x, 1.045 - 0.017 * x * x, back(x) - 0.019]
+      return [x, 1.071 - 0.017 * x * x, back(x) - 0.019]
     }),
     0.011,
   )
   panel(silver, 44, 8, (u, v) => {
     const x = (2 * u - 1) * 0.807
-    return [x, mix(0.947, 1.045 - 0.017 * x * x, v), back(x) - 0.013 + 0.008 * sin(v * PI)]
+    return [x, mix(0.947, 1.071 - 0.017 * x * x, v), back(x) - 0.013 + 0.008 * sin(v * PI)]
   })
-  block(graphite, [0.552, 0.027, 0.024], [0, 0.979, 2.321], 0.011)
-  block(tail, [0.491, 0.013, 0.014], [0, 0.979, 2.333], 0.005)
+  block(graphite, [0.552, 0.027, 0.024], [0, 0.993, 2.321], 0.011)
+  block(tail, [0.491, 0.013, 0.014], [0, 0.993, 2.333], 0.005)
   // Locally drawn registration and chrome badge.
   const plate = paintedLabel(1040, 220, (ctx) => {
-    ctx.fillStyle = '#f8f9f9'
+    ctx.fillStyle = '#e2e5df'
     ctx.fillRect(0, 0, 1040, 220)
     ctx.fillStyle = '#0c3b98'
     ctx.fillRect(0, 0, 90, 220)
@@ -497,6 +566,7 @@ export function createCar(scene: T.Scene) {
     }
   })
   block(graphite, [0.552, 0.139, 0.045], [0, 0.508, 2.324], 0.01)
+  block(black, [0.566, 0.017, 0.026], [0, 0.442, 2.339], 0.006)
   add(plate, new T.PlaneGeometry(0.522, 0.111).translate(0, 0.51, 2.348))
   const badge = paintedLabel(768, 92, (ctx) => {
     const g = ctx.createLinearGradient(0, 0, 0, 92)
@@ -588,7 +658,7 @@ export function createCar(scene: T.Scene) {
   const occlusion = paintedLabel(128, 128, (ctx) => {
     const g = ctx.createRadialGradient(64, 64, 15, 64, 64, 64)
     g.addColorStop(0, '#000d')
-    g.addColorStop(0.6, '#0009')
+    g.addColorStop(0.61, '#000b')
     g.addColorStop(1, '#0000')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 128, 128)
@@ -598,7 +668,7 @@ export function createCar(scene: T.Scene) {
     mesh.position.set(x, 0.026, z)
     root.add(mesh)
   }
-  shade(0, 0, 3.38, 6.64)
+  shade(0, 0, 3.65, 6.98)
   for (const w of wheels) shade(w.position.x, w.position.z, 0.84, 1.04)
   return {
     root,
@@ -611,7 +681,7 @@ export function createCar(scene: T.Scene) {
         w.rotation.set(-state.travel / 0.354, w.position.z < 0 ? -state.steering : 0, 0, 'YXZ')
       }
       const braking = input.handbrake || (state.gear < 0 ? input.throttle : input.brake) > 0.05
-      tail.color.setHex(braking ? 0xff5965 : 0xff0411)
+      tail.color.setHex(braking ? 0xff5965 : 0xfc1219)
       glow.opacity = braking ? 0.82 : 0.4
       spill.opacity = braking ? 0.45 : 0.12
       stop.color.setHex(braking ? 0xffd4aa : 0xff6864)

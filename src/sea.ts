@@ -1,3 +1,4 @@
+import { atmosphere } from './atmosphere'
 import { asset } from './asset'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -8,29 +9,19 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
     new GLTFLoader().loadAsync(asset('sail.glb')),
   ])
   hdr.mapping = T.EquirectangularReflectionMapping
-  scene.environment = scene.background = hdr
-  scene.environmentIntensity = 0.48
-  scene.backgroundIntensity = 0.72
-  scene.backgroundRotation.y = scene.environmentRotation.y = 1.4
-  scene.fog = new T.FogExp2(0xc4d1d7, 0.0031)
-  const sun = new T.DirectionalLight(0xffe7c5, 3.2)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -49, right: 49, bottom: -49, top: 49, near: 4, far: 260 })
-  sun.shadow.normalBias = 0.026
-  sun.shadow.bias = -0.00012
-  sun.shadow.radius = 2
-  scene.add(sun, sun.target, new T.HemisphereLight(0xd6eaff, 0xe8cfb4, 0.82))
+  scene.environment = hdr
+  scene.environmentRotation.y = 1.4
+  const sky = atmosphere(scene, hdr)
   const shape = new T.Shape(coast.map(([x, z]) => new T.Vector2(x, -z)))
   shape.lineTo(4400, 4400)
   shape.lineTo(-4400, 4400)
   shape.closePath()
   const material = new T.ShaderMaterial({
-    uniforms: { t: { value: 0 } },
+    uniforms: { t: { value: 0 }, sunDir: { value: sky.axis }, rain: { value: 0 } },
     side: T.DoubleSide,
     vertexShader: `varying vec3 p;
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `varying vec3 p;uniform float t;
+    fragmentShader: `varying vec3 p;uniform float t;uniform vec3 sunDir;uniform float rain;
  float wave(vec2 p){
  float f=0.;mat2 m=mat2(.82,.57,-.57,.82);
  for(int i=1;i<6;i++){f+=sin(p.x+sin(p.y-t*.6)+t*float(i)*.68)*cos(p.y*.57+t*.74)/float(i);p=m*p*1.81;}return f;
@@ -42,7 +33,7 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
  float fresnel=pow(1.-clamp(dot(e,n),0.,1.),4.);
  vec3 r=reflect(-e,n);
  vec3 c=mix(vec3(.018,.133,.127),vec3(.21,.38,.455),fresnel*.81)+h*.011;
- c+=vec3(3.,2.6,1.9)*pow(max(0.,dot(r,normalize(vec3(-.75,.72,-.4)))),140.);
+ c+=vec3(4.,2.7,1.6)*pow(max(0.,dot(r,sunDir)),208.)*(1.-.92*rain);
  c=mix(c,vec3(.556,.637,.68),smoothstep(160.,910.,d)*.9);
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
@@ -73,12 +64,11 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
   )
   rain.frustumCulled = false
   scene.add(rain)
-  const fog = scene.fog
+
   return (x: number, z: number, t: number, weather: number) => {
     rain.visible = weather === 2
-    scene.backgroundIntensity = weather === 2 ? 0.33 : weather === 1 ? 1 : 0.75
-    sun.intensity = weather === 2 ? 0.56 : weather === 1 ? 4 : 3.2
-    fog.density = weather === 2 ? 0.0068 : 0.0031
+    sky.update(x, z, weather)
+    material.uniforms.rain.value = rain.visible ? 1 : 0
     if (rain.visible) {
       const ox = Math.floor(x / 5) * 5,
         oz = Math.floor(z / 5) * 5
@@ -95,8 +85,6 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
       }
       lines.needsUpdate = true
     }
-    sun.target.position.set(Math.round(x), 0, Math.round(z))
-    sun.position.copy(sun.target.position).add(new T.Vector3(-16, 64, -106))
     material.uniforms.t.value = t
     boats.forEach((b, i) => {
       b.rotation.z = 0.06 * Math.sin(t + i)

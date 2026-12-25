@@ -1,0 +1,158 @@
+import type { Building, Road, Place } from '../world'
+import { inside } from '../navigation.ts'
+
+export type Point = [number, number]
+export type XY = { x: number; z: number }
+export type Spot = XY & { name: string; building?: Building; place?: Place; road?: Road }
+export type Entry = { title: string; info: string; spot?: Spot; key: string }
+export const clean = (name: string) =>
+  name
+    .toLocaleLowerCase('tr-TR')
+    .replaceAll('ı', 'i')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[.\s'-]+/g, ' ')
+    .trim()
+const roadKey = (r: string) => clean(r).replace(/ (sokak|caddesi|cd|sk)$/, '')
+const pretty = (s: string) =>
+  s.toLocaleLowerCase('tr-TR').replace(/(^| )\p{L}/gu, (c) => c.toLocaleUpperCase('tr-TR'))
+export function directory(roads: Road[], buildings: Building[], places: Place[], registry: string[]) {
+  const entries: Entry[] = []
+  function add(title: string, info: string, spot?: Spot, extras = '') {
+    entries.push({ title, info, spot, key: clean(title + ' ' + extras) })
+  }
+  const indexed = new Map<number | undefined, Building>(buildings.map((b) => [b.id, b]))
+  const linked = new Map<number, Place[]>()
+  const pois: Spot[] = places.map((p) => {
+    const building = p.buildingId != null ? indexed.get(p.buildingId) : undefined
+    if (p.buildingId != null) linked.set(p.buildingId, [...(linked.get(p.buildingId) || []), p])
+    const spot = { x: p.x, z: p.z, name: p.name, place: p, building }
+    const origin = p.source?.startsWith('osm:') ? 'OpenStreetMap' : 'Overture · Yaklaşık konum'
+    add(p.name, p.address ? origin + ' · ' + p.address : origin, spot, p.address)
+    return spot
+  })
+  for (const b of buildings) {
+    const address = b.addresses?.join(', ')
+    if (!b.name && !address) continue
+    if (
+      b.id != null &&
+      linked.get(b.id)?.some((p) => p.name === b.name && (!address || p.address === address))
+    )
+      continue
+    const [x, z] = b.points.reduce(
+      ([x, z], [u, v]) => [x + u / b.points.length, z + v / b.points.length],
+      [0, 0],
+    )
+    const name = b.name || address!
+    add(name, b.name && address ? address : 'Bina', { x, z, name, building: b }, address)
+  }
+  const names = new Map<string, { road: Road; len: number; pos: XY }>()
+  for (const road of roads) {
+    if (!road.name) continue
+    const key = roadKey(road.name)
+    let len = 0
+    const parts = road.points.slice(1).map(([u, v], i) => {
+      const [x, z] = road.points[i],
+        before = len
+      len += Math.hypot(x - u, z - v)
+      return { x, z, u, v, before, end: len }
+    })
+    if (len <= (names.get(key)?.len ?? 0)) continue
+    const part = parts.find((p) => p.end >= len / 2)!
+    const t = (len / 2 - part.before) / (part.end - part.before)
+    names.set(key, {
+      road,
+      len,
+      pos: { x: part.x + (part.u - part.x) * t, z: part.z + (part.v - part.z) * t },
+    })
+  }
+  for (const { road, pos } of names.values())
+    add(road.name, 'Yol · Yalı Mahallesi', { ...pos, name: road.name, road })
+  for (const raw of registry)
+    if (!names.has(roadKey(raw)))
+      add(pretty(raw) + (/^\d/.test(raw) ? '. Sokak' : ''), 'Belediye kaydı · Konumu doğrulanmadı')
+  function find(query: string) {
+    const q = clean(query)
+    const words = q.split(' ')
+    const rank = (e: Entry) => (e.key === q ? 0 : e.key.startsWith(q + ' ') ? 1 : e.key.startsWith(q) ? 2 : 3)
+    return entries
+      .filter((e) => words.every((w) => e.key.includes(w)))
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          Number(!a.spot) - Number(!b.spot) ||
+          a.title.localeCompare(b.title, 'tr', { numeric: true }),
+      )
+  }
+  return { pois, find, linked }
+}
+
+// Coordinates are local metres, canvas interaction uses CSS pixels at all DPRs.
+export class MapView {
+  x = -75
+  z = 255
+  zoom = 1
+  width = 1
+  height = 1
+  get scale() {
+    return Math.min(this.width / 5250, this.height / 3750) * this.zoom
+  }
+  project(x: number, z: number): Point {
+    return [(x - this.x) * this.scale + this.width / 2, (z - this.z) * this.scale + this.height / 2]
+  }
+  unproject(a: number, b: number): XY {
+    return { x: this.x + (a - this.width / 2) / this.scale, z: this.z + (b - this.height / 2) / this.scale }
+  }
+  clamp() {
+    const limit = (value: number, center: number, extent: number, view: number) => {
+      const d = Math.max(0, extent / 2 - view / (2 * this.scale))
+      return Math.max(center - d, Math.min(center + d, value))
+    }
+    this.x = limit(this.x, -75, 5250, this.width)
+    this.z = limit(this.z, 255, 3750, this.height)
+  }
+  move(dx: number, dy: number) {
+    this.x -= dx / this.scale
+    this.z -= dy / this.scale
+    this.clamp()
+  }
+  focus({ x, z }: XY, zoom: number) {
+    this.x = x
+    this.z = z
+    this.zoom = Math.min(64, Math.max(1, zoom))
+    this.clamp()
+  }
+  fit() {
+    this.focus({ x: -75, z: 255 }, 1)
+  }
+  magnify(factor: number, a = this.width / 2, b = this.height / 2) {
+    const p = this.unproject(a, b)
+    this.zoom = Math.min(64, Math.max(1, this.zoom * factor))
+    const next = this.unproject(a, b)
+    this.x += p.x - next.x
+    this.z += p.z - next.z
+    this.clamp()
+  }
+}
+export function footprintAt(buildings: Building[], p: XY) {
+  return buildings.find((b) => inside(p.x, p.z, b.points))
+}
+
+export function coordinate({ x, z }: XY) {
+  return (41.11 - z / 111063).toFixed(6) + ',' + (30.69 + x / 83995).toFixed(6)
+}
+export function googleSearch(query: string) {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query)
+}
+export function panorama(road: XY, target?: XY) {
+  const url = new URL('https://www.google.com/maps/@')
+  url.searchParams.set('api', '1')
+  url.searchParams.set('map_action', 'pano')
+  url.searchParams.set('viewpoint', coordinate(road))
+  if (target && Math.hypot(target.x - road.x, target.z - road.z) > 3)
+    url.searchParams.set(
+      'heading',
+      String(Math.round((Math.atan2(target.x - road.x, road.z - target.z) * 180) / Math.PI)),
+    )
+  return url.href
+}

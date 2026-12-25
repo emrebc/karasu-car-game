@@ -14,3 +14,24 @@ See CDLA-Permissive-2.0.txt
 
 Local metric projection, road descriptions, footprint filtering, height estimates,
 triangulated surfaces and synthetic markings are modifications for a driving game.
+
+Place data from Overture Maps Foundation, Places 2026-12-16.0.
+Contributors in this subset include Meta, Microsoft, Uberall, AllThePlaces
+and Overture. CDLA-Permissive-2.0 and CC0-1.0 as applicable.
+https://docs.overturemaps.org/attribution/
+https://creativecommons.org/publicdomain/zero/1.0/
+See CDLA-Permissive-2.0.txt
+Names, addresses and categories were filtered, normalized and deduplicated.
+Points are approximate. Local references for 173. Sokak and 66 Evler are listed
+in tools/gis/README.md.
+
+GBHM, High-resolution global building height map (10 m), Chen et al.
+https://doi.org/10.5281/zenodo.13285155
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The raster was cropped to the area of interest and converted from centimetres
+to metres. Median values within footprints supply estimated building heights.
+Chen X, Xiong J, Hou X, Liu Y, Wu Q, Zhang Z, Yuan Y. 2025. Global inequalities
+in building infrastructure: A three-dimensional building perspective based
+on remote sensing. Habitat International, 166, 103617.
+https://doi.org/10.1016/j.habitatint.2025.103617

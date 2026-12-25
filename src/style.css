@@ -602,3 +602,232 @@ aside footer {
     min-height: clamp(176px, calc(90dvh - 330px), 440px);
   }
 }
+#mapHead,
+#searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#mapHead {
+  margin-bottom: 9px;
+}
+#mapHead .eyebrow {
+  margin: 0;
+  flex: 1;
+  height: auto;
+}
+#mapHead button {
+  width: auto;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+#mapHead #mapClose {
+  font-size: 23px;
+  width: 30px;
+  padding: 0;
+  font-weight: 400;
+}
+#searchBox {
+  position: relative;
+  margin-bottom: 10px;
+  background: #223238;
+  border-radius: 10px;
+  border: 1px solid #ffffff20;
+  padding: 0 12px;
+}
+#searchBox:focus-within {
+  border-color: var(--gold);
+}
+#searchBox svg {
+  width: 17px;
+  color: #bed0d6;
+  flex: none;
+}
+#mapSearch {
+  background: none;
+  border: none;
+  outline: none;
+  color: white;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  height: 40px;
+  user-select: text;
+}
+#mapSearch::placeholder {
+  color: #bccccc;
+}
+#mapResults {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 5;
+  max-height: min(46dvh, 325px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid #47565b;
+  border-radius: 10px;
+  background: #142127;
+  box-shadow: 0 6px 14px #0005;
+}
+#mapResults > * {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  min-height: 54px;
+  padding: 8px 12px;
+  gap: 3px;
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+  background: none;
+  border-radius: 0;
+  text-align: left;
+  border-bottom: 1px solid #ffffff13;
+}
+#mapResults > *:hover,
+#mapResults > *:focus-visible {
+  background: #2b3d45;
+}
+#mapResults small,
+#mapDetails {
+  color: #a2c1c6;
+  font-size: 12px;
+}
+#mapDetails:not(:empty) {
+  display: block;
+  line-height: 1.4;
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+#full:focus {
+  outline: none;
+}
+#full:focus-visible {
+  outline: 2px solid #ffc83a;
+  outline-offset: -2px;
+}
+#zoom button {
+  width: 38px;
+  height: 38px;
+}
+aside footer {
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 11px;
+}
+aside footer a:last-child {
+  margin-left: auto;
+}
+aside footer a:not(:last-child) {
+  color: #d1e2e7;
+  text-decoration: none;
+}
+aside footer a:hover {
+  color: var(--gold);
+}
+dialog.atlas[open] {
+  width: 96vw;
+  max-width: none;
+  height: 94dvh;
+  padding: clamp(12px, 2vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: auto;
+}
+dialog.atlas[open] section {
+  display: none;
+}
+dialog.atlas aside {
+  height: 100%;
+  margin: 0;
+}
+dialog.atlas #mapFrame {
+  min-height: 170px;
+}
+@media (min-width: 800px) {
+  dialog.atlas #mapHead {
+    min-height: 42px;
+    margin-bottom: 15px;
+  }
+  dialog.atlas #searchBox {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: clamp(12px, 2vw, 26px);
+    width: min(43vw, 540px);
+    z-index: 3;
+  }
+  dialog.atlas #destination {
+    min-height: 75px;
+  }
+  dialog.atlas #street {
+    font-size: 18px;
+  }
+}
+@media (max-height: 500px) {
+  #zoom {
+    gap: 1px;
+    top: 5px;
+    right: 5px;
+  }
+  #zoom button {
+    width: 31px;
+    height: 31px;
+  }
+  #mapHead {
+    margin-bottom: 4px;
+  }
+  #mapSearch {
+    height: 32px;
+    font-size: 13px;
+  }
+  #searchBox {
+    margin-bottom: 5px;
+  }
+  #destination {
+    margin: 3px 0;
+  }
+  dialog.atlas #mapFrame {
+    min-height: 136px;
+  }
+}
+@media (max-width: 580px) {
+  #mapSearch {
+    font-size: 16px;
+  }
+  aside footer {
+    gap: 6px;
+    font-size: 10px;
+  }
+  #mapHead button {
+    height: 28px;
+  }
+}
+
+aside footer a:nth-child(n + 3) {
+  font-size: 10px;
+  color: #adbec3;
+}
+aside footer a:nth-child(3) {
+  margin-left: auto;
+}
+aside footer a:last-child {
+  margin-left: 0;
+}
+@media (max-width: 740px) {
+  aside footer {
+    line-height: 1.25;
+    gap: 4px 8px;
+  }
+  aside footer a:nth-child(3) {
+    margin-left: 0;
+  }
+}

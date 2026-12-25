@@ -75,12 +75,39 @@
         </div>
       </section>
       <aside>
-        <div class="eyebrow" id="location">KONUM SEÇ</div>
+        <div id="mapHead">
+          <div class="eyebrow" id="location">YALI MAHALLESİ</div>
+          <button id="expandMap">Büyüt</button>
+          <button id="mapClose" aria-label="Haritayı kapat" title="Sürüşe dön">×</button>
+        </div>
+        <div id="searchBox">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            id="mapSearch"
+            type="search"
+            placeholder="Sokak, site veya işletme ara"
+            aria-label="Yalı Mahallesi’nde ara"
+            aria-controls="mapResults"
+            aria-expanded="false"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div id="mapResults" hidden></div>
+        </div>
         <div id="mapFrame">
-          <canvas id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
+          <canvas tabindex="0" id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
           <div id="zoom">
             <button id="zoomIn" aria-label="Haritayı yakınlaştır">+</button>
             <button id="zoomOut" aria-label="Haritayı uzaklaştır">−</button>
+            <button id="locateCar" aria-label="Aracımı göster" title="Aracımı göster">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="7" />
+                <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
+              </svg>
+            </button>
             <button id="fitMap" aria-label="Tüm mahalleyi göster" title="Tüm mahalleyi göster">
               <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
             </button>
@@ -89,7 +116,8 @@
         <div id="destination">
           <div aria-live="polite">
             <strong id="street">Haritadan bir yol seç</strong>
-            <span id="hint">Yakınlaştırabilir ve haritayı sürükleyebilirsin.</span>
+            <span id="mapDetails"></span
+            ><span id="hint">Yakınlaştırabilir ve haritayı sürükleyebilirsin.</span>
           </div>
           <div id="actions" hidden>
             <button id="cancelTravel">Vazgeç</button>
@@ -97,8 +125,13 @@
           </div>
         </div>
         <footer>
+          <a id="googleMaps" target="_blank" rel="noopener noreferrer">Google Haritalar ↗</a>
+          <a id="streetView" target="_blank" rel="noopener noreferrer">Street View ↗</a>
+          <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture</a>
+          <a href="https://doi.org/10.5281/zenodo.13285155" target="_blank" rel="noopener">Chen vd. · GBHM</a>
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
-            >© OpenStreetMap katkıcıları · ODbL</a
+            >© OpenStreetMap · ODbL</a
           >
         </footer>
       </aside>

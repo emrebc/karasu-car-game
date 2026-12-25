@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["shapely==2.2.0"]
-# ///
 """Compile a local, metrically scaled Yalı district for the browser, without a runtime map API."""
 
 import argparse
@@ -10,8 +6,9 @@ import hashlib
 import json
 import math
 import pathlib
-import random
+from heights import assign_heights
 import subprocess
+from places import enrich
 from shapely import constrained_delaunay_triangles, get_coordinates
 from shapely.ops import substring
 import numpy as np
@@ -172,7 +169,9 @@ for way in data["elements"]:
                 if "height" in t:
                     b["height"] = float(t["height"].split(" ")[0])
                 elif "building:levels" in t:
-                    b["height"] = float(t["building:levels"]) * 3.1
+                    b["height"] = round(float(t["building:levels"]) * 3.1, 2)
+                    b["heightSource"] = "OSM:levels"
+                    b["estimated"] = True
             except ValueError:
                 pass
             buildings.append(b)
@@ -212,6 +211,11 @@ if coast[0][0] > coast[-1][0]:
     coast.reverse()
 sea = Polygon(coast + [[coast[-1][0], -4000], [coast[0][0], -4000]]).buffer(0)
 beach = union_all(beach).difference(sea)
+# The blind end of 996692200 runs through the corner of 996692197.
+# Move just the final dead-end vertex parallel to Ankara Cd., preserving its junction.
+for road in roads:
+    if road["id"] == 996692200 and road["points"][0] == [562.37, 688.37]:
+        road["points"][0] = [568.1, 691.55]
 lines = [LineString(r["points"]) for r in roads]
 surfaces = [segment.buffer(r["width"] / 2, quad_segs=5) for segment, r in zip(lines, roads)]
 paved = union_all(surfaces).simplify(0.045)
@@ -291,17 +295,8 @@ print(
     spawn,
     flush=True,
 )
-for b in buildings:
-    if b["height"] <= 0:
-        p = Polygon(b["points"])
-        rng = random.Random(b["id"])
-        levels = (
-            rng.choice([1, 2, 2, 3])
-            if p.area < 125 or b.get("kind") == "house"
-            else rng.choice([3, 3, 4, 4, 5, 5, 6])
-        )
-        b["height"] = round(3.1 * levels, 2)
-        b["estimated"] = True
+assign_heights(buildings, point, snapshot, args.refresh)
+places = enrich(buildings, roads, region, point, snapshot, args.refresh)
 write(
     "yali.json",
     {
@@ -312,6 +307,7 @@ write(
         "buildings": buildings,
         "coast": coast,
         "spawn": spawn,
+        "places": places,
     },
 )
 

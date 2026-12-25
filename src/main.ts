@@ -79,9 +79,9 @@ async function init() {
     safe = { ...p }
     keys.clear()
     menu.close()
-    notice(road.name === 'Yalı Mahallesi' ? 'İsimsiz yol' : road.name)
+    notice(road.name === 'Yalı Mahallesi' ? 'Yol adı kayıtlı değil' : road.name)
   }
-  function pause() {
+  function pause(expanded = false) {
     if (menu.open) {
       menu.close()
       return
@@ -90,7 +90,7 @@ async function init() {
     audio.tick(s, 0, true)
     drag = false
     menu.showModal()
-    ui.openMap()
+    ui.openMap(expanded)
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight
@@ -129,7 +129,8 @@ async function init() {
     mode = (mode + 1) % 3
     notice(['Takip', 'Geniş takip', 'Kaput'][mode])
   }
-  el('mapOpen').onclick = el('resume').onclick = el('pause').onclick = pause
+  el('mapOpen').onclick = () => pause(true)
+  el('resume').onclick = el('pause').onclick = () => pause()
   el('restart').onclick = () => reset({ ...near(world.spawn.x, world.spawn.z), ...world.spawn })
   el('recover').onclick = () => reset()
   menu.oncancel = (e) => {
@@ -140,9 +141,10 @@ async function init() {
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
     if ((e.code === 'Tab' && !menu.open) || e.code === 'Escape') {
       e.preventDefault()
-      if (!menu.open || !ui.cancel()) pause()
+      if (!menu.open || !ui.cancel()) pause(e.code === 'Tab')
       return
     }
+    if (menu.open && e.target instanceof HTMLInputElement) return
     if (e.code === 'KeyR') {
       reset()
       return

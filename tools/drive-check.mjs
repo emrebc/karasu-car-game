@@ -88,7 +88,9 @@ try {
   assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false')
   await page.click('#camera')
   await page.click('#mapOpen')
+  await page.click('#expandMap')
   await page.click('#weather')
+  await page.click('#expandMap')
   const screen = () =>
     page.evaluate(() => {
       const view = document.querySelector('#view')
@@ -110,8 +112,28 @@ try {
   assert.deepEqual(await screen(), initialView)
   await page.click('#mapOpen')
   assert.ok(await page.isDisabled('#zoomOut'))
+  const query = page.locator('#mapSearch')
+  await query.fill('ogretmenler')
+  await page.locator('#mapResults button').filter({ hasText: '66 Evler Öğretmenler Sitesi' }).click()
+  assert.match(await page.innerText('#mapDetails'), /Yaklaşık konum/)
+  assert.equal(await page.isVisible('#actions'), true)
+  await shot('site')
+  await query.fill('emek apt')
+  assert.equal(await page.isVisible('#actions'), false)
+  await page.locator('#mapResults button').filter({ hasText: 'Emek Apt.' }).first().click()
+  assert.equal(await page.innerText('#street'), 'Emek Apt.')
+  assert.match(await page.getAttribute('#streetView', 'href'), /map_action=pano.*viewpoint=41/)
+  assert.match(await page.getAttribute('#googleMaps', 'href'), /google.com.*query=41/)
+  await shot('building')
+  await page.click('#cancelTravel')
+  await page.click('#fitMap')
+  await query.fill('plaj')
+  await query.press('Enter')
+  assert.equal(await page.innerText('#street'), 'Plaj Caddesi')
+  await page.click('#cancelTravel')
+  await page.click('#fitMap')
   await page.mouse.click(...center)
-  assert.match(await page.innerText('#street'), /İsimsiz yol.*Sahil Caddesi/)
+  assert.match(await page.innerText('#street'), /Adı kayıtlı değil.*Sahil Caddesi/)
   await page.click('#cancelTravel')
   assert.equal(await page.isVisible('#actions'), false)
   assert.deepEqual(await screen(), initialView)
@@ -151,6 +173,26 @@ try {
     await page.waitForFunction(() => window.inspectDrive().speed > 2)
     await dev.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await shot('mobile')
+    await page.click('#mapOpen')
+    const mobileMap = await map.boundingBox()
+    const pinch = (type, distance) =>
+      dev.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: distance
+          ? [-1, 1].map((side, id) => ({
+              id,
+              x: mobileMap.x + mobileMap.width / 2 + distance * side,
+              y: mobileMap.y + mobileMap.height / 2,
+            }))
+          : [],
+      })
+    await pinch('touchStart', 30)
+    await pinch('touchMove', 77)
+    await pinch('touchEnd', 0)
+    await page.waitForSelector('#zoomOut:enabled')
+    assert.equal(await page.isVisible('#actions'), false)
+    assert.equal(await page.evaluate(() => visualViewport.scale), 1)
+    await page.click('#mapClose')
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('portrait')
