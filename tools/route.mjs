@@ -1,6 +1,8 @@
+import { models } from '../src/car.ts'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { inside, streets } from '../src/navigation.ts'
+import { verifyClearance } from './gis/check-clearance.mjs'
 import { Drive } from '../src/drive.ts'
 const read = (name) => JSON.parse(readFileSync(new URL('../public/world/' + name + '.json', import.meta.url)))
 const { roads, buildings, spawn, boundary, coast } = read('yali')
@@ -21,7 +23,7 @@ for (const { points, width } of roads) {
 for (const b of buildings) {
   assert.ok(b.height > 0 && b.points.length >= 3 && b.points.flat().every(Number.isFinite))
 }
-for (const field of ['ground', 'grass', 'sand', 'road', 'walk', 'curb']) {
+for (const field of ['ground', 'grass', 'sand', 'road', 'walk', 'curb', 'median']) {
   const [vertices, indices] = surface[field]
   assert.ok(vertices.length > 0 && vertices.every(Number.isFinite))
   assert.ok(
@@ -38,6 +40,7 @@ for (let i = 0; i < 600; i++) {
 }
 assert.ok(sim.speed > 20)
 console.log({
+  clearance: verifyClearance(roads, buildings, surface, models),
   roadSegments: roads.length,
   km: meters / 1000,
   buildings: buildings.length,

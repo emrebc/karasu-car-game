@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="tr">
   <meta charset="utf-8" />
-  <title>KARA 54 S • Stüdyo</title>
+  <title>Karasu • Araç stüdyosu</title>
   <link rel="icon" href="data:," />
   <body style="margin: 0">
     <script type="module">
       import * as T from 'three'
       import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-      import { createCar } from '../../src/car'
+      const selected = new URLSearchParams(location.search).get('car') || 'mercedes'
+      const modules = import.meta.glob('../../src/cars/*.ts')
+      const { createCar, spec } = await modules['../../src/cars/' + selected + '.ts']()
       const renderer = new T.WebGLRenderer({ antialias: true })
       renderer.setSize(1120, 708)
       document.body.append(renderer.domElement)
@@ -22,8 +24,25 @@
       floor.rotation.x = -Math.PI / 2
       scene.add(floor)
       const camera = new T.PerspectiveCamera(38, 1120 / 708, 0.01, 200)
-      createCar(scene)
-      window.shot = (x, y, z) => {
+      const car = createCar(scene)
+      window.dimensions = () => {
+        const bounds = new T.Box3()
+        const wheels = []
+        for (const node of car.root.children) {
+          if (node.isGroup) {
+            bounds.expandByObject(node, true)
+            if (node.position.x !== 0) wheels.push(node.position.z)
+          }
+        }
+        const { x: width, y: height, z: length } = bounds.getSize(new T.Vector3())
+        return { spec, width, height, length, axles: [...new Set(wheels)] }
+      }
+      window.shot = (x, y, z, brake = false) => {
+        car.update(
+          { x: 0, z: 0, speed: 0, yaw: 0, longitudinalG: 0, lateralG: 0, travel: 0, steering: 0, gear: 1 },
+          { throttle: 0, brake: brake ? 1 : 0, handbrake: false, steer: 0 },
+          0,
+        )
         camera.position.set(x, y, z)
         camera.lookAt(0, 0.65, 0.2)
         renderer.render(scene, camera)

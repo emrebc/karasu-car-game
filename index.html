@@ -63,6 +63,7 @@
         <h2>KARASU</h2>
         <p>Yalı Mahallesi · Serbest sürüş</p>
         <button id="resume">Sürüşe dön <kbd>ESC</kbd></button>
+        <button id="garageOpen">Garaj <kbd>G</kbd></button>
         <button id="recover">Yola dön <kbd>R</kbd></button>
         <button id="restart">Başlangıç noktasına git</button>
         <button id="weather">Hava <strong>Yağmur sonrası</strong></button>
@@ -135,6 +136,35 @@
           >
         </footer>
       </aside>
+    </dialog>
+    <dialog id="garage" aria-labelledby="garageTitle">
+      <div class="gBar">
+        <div><img src="./mark.svg" alt="" /><strong id="garageTitle">GARAJ</strong></div>
+        <button id="garageClose" aria-label="Garajı kapat">×</button>
+      </div>
+      <div class="gStage">
+        <div class="gInfo">
+          <div id="generation"></div>
+          <h2 id="carTitle"></h2>
+        </div>
+        <canvas
+          id="studio"
+          tabindex="0"
+          aria-label="Aracı döndürmek için sürükle veya yön tuşlarını kullan"
+        ></canvas>
+        <div class="gHint">↔ &nbsp; Döndürmek için sürükle</div>
+      </div>
+      <div class="gList">
+        <div class="gLabel">ARAÇLAR <span id="carCount"></span></div>
+        <div id="choices"></div>
+      </div>
+      <div class="gBottom">
+        <div class="paint">
+          <div class="gLabel">GÖVDE RENGİ <strong id="paintName" aria-live="polite"></strong></div>
+          <div id="swatches"></div>
+        </div>
+        <button id="applyCar">Seç ve sür <span>→</span></button>
+      </div>
     </dialog>
     <div id="loading">
       <img src="./mark.svg" alt="" />

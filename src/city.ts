@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { facades } from './city-profiles'
+import { wallClearance, type StreetSegment as Segment } from './city-siting'
 import type { createWorld } from './world'
 
 type World = ReturnType<typeof createWorld>
@@ -33,7 +35,7 @@ function atlas() {
     colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v))
     return g
   }
-  for (let id = 0; id < 53; id++) {
+  for (let id = 0; id < 59; id++) {
     c.save()
     c.translate((id % 8) * 256, Math.floor(id / 8) * 256)
     c.beginPath()
@@ -232,6 +234,66 @@ function atlas() {
           fill('#49261866', i * 18 + 6, j * 22 + 4, 5, 17)
         }
       }
+    } else if (id === 53 || id === 54) {
+      // PVC clapboards and rolling shutters.
+      fill(grad(0, 256, '#b9b5af', '#faf8f6', '#ffffff', '#ebe9e7', '#c2bfba'))
+      const step = id === 53 ? 12 : 7
+      for (let y = 0; y < 256; y += step) {
+        fill('#281e193f', 0, y, 256, 1.5)
+        fill('#ffffffe3', 0, y + 2, 256, 1.1)
+      }
+      for (let k = 0; k < 32; k++) fill('#35241d07', r() * 256, 0, r() * 7, 12 + r() * 244)
+    } else if (id === 55) {
+      // Weathered pavers with pale joints and darker damp edges.
+      fill('#685e56')
+      for (let row = 0; row < 10; row++) {
+        for (let col = -1; col < 6; col++) {
+          const x = (col + (row % 2) * 0.5) * 51.2,
+            y = row * 25.6
+          fill(pick(r, ['#b0a8a3', '#aea7a0', '#b3aaa1', '#a49993', '#b8b0a8']), x + 0.6, y + 0.5, 50.2, 24.5)
+          fill('#ffffff5c', x + 1, y + 1, 50, 1)
+        }
+      }
+      for (let n = 0; n < 5600; n++)
+        fill(r() < 0.5 ? '#281d1830' : '#eae7be35', r() * 256, r() * 256, 1.3, 1.3)
+      fill(grad(0, 256, '#312f2a4c', '#312d2411', '#31291500'))
+    } else if (id === 56) {
+      // Pale PVC folding terrace panes. Thin jambs contrast with dark interior.
+      fill(grad(0, 256, '#7c8789', '#b2c3ca', '#9dacae', '#566369', '#344049'))
+      for (let j = 0; j < 4; j++) {
+        const x = j * 64
+        fill('#1e292e42', x, 105 + j * 5, 64, 157)
+        for (let v = 0; v < 18; v++)
+          fill('rgba(233,228,219,' + (r() * 0.36 + 0.08) + ')', x + v * 3.5, 5, 2.9, 246)
+        fill('#4f5759', x, 0, 6, 256)
+        fill('#efece4', x + 1, 0, 4, 256)
+      }
+      fill('#444442', 0, 48, 256, 8)
+      fill('#fff9ef', 0, 49, 256, 5)
+      fill('#f5f0e9', 0, 243, 256, 9)
+      fill(grad(0, 32, '#120b0640', '#120b0600'), 0, 0, 256, 32)
+    } else if (id === 57) {
+      fill(grad(0, 256, '#aaa59e', '#f5f0ea', '#fffcfa', '#e4e0dc'))
+      for (let n = 0; n < 37; n++) fill('#4b342009', r() * 256, 0, 1 + r() * 9, r() * 245)
+      for (let n = 0; n < 4800; n++)
+        fill(r() < 0.6 ? '#2c201318' : '#fffbea37', r() * 256, r() * 256, 1.25, 1.25)
+    } else if (id === 58) {
+      fill(grad(0, 256, '#896b5e', '#bb7460', '#c7806d', '#b7725c', '#9b5a49'))
+      for (let k = 0; k < 7300; k++) {
+        fill(r() < 0.5 ? '#d1a18928' : '#52271a22', r() * 256, r() * 256, r() * 2, 1 + r() * 4)
+      }
+      for (let i = 0; i < 16; i++) {
+        const theta = r() * tau
+        for (let k = 0; k < 65; k++) {
+          fill(
+            '#dfcab088',
+            76 + Math.cos(theta) * 23 + r() * 14,
+            180 + Math.sin(theta) * 36 + r() * 16,
+            1 + r() * 2,
+            1 + r() * 4,
+          )
+        }
+      }
     } else if (id === 52) {
       fill('#688545')
       for (let i = 0; i < 820; i++) {
@@ -340,8 +402,26 @@ type Layers = {
 }
 const white = 0xffffff
 // A frame along one footprint edge. Local +z points towards the street.
-function facade(batch: Batch, x: number, z: number, tx: number, tz: number) {
-  const at = (u: number, y: number, d: number): XYZ => [x + u * tx - d * tz, y, z + u * tz + d * tx]
+function facade(
+  batch: Batch,
+  x: number,
+  z: number,
+  tx: number,
+  tz: number,
+  room = Infinity,
+  span = Infinity,
+) {
+  // Compress anything projecting from the wall when the pavement is narrow.
+  // Leave the first 22 cm intact so glazing and its trims never z-fight.
+  const extension = Math.min(1, Math.max(0, (room - 0.22) / 1.34))
+  const at = (u: number, y: number, d: number): XYZ => {
+    if (room < 1.56) {
+      u = Math.max(-0.055, Math.min(span + 0.055, u))
+      d = d > 0.22 ? 0.22 + (d - 0.22) * extension : d
+      if (room < 0.22) d *= room / 0.22
+    }
+    return [x + u * tx - d * tz, y, z + u * tz + d * tx]
+  }
   function panel(
     u: number,
     y: number,
@@ -391,7 +471,14 @@ type Placard = {
   ink: string
   point?: Point
 }
-type Frontage = { house: House; face: number; labels: Placard[]; coastal: boolean; boulevard: number[] }
+type Frontage = {
+  house: House
+  face: number
+  labels: Placard[]
+  coastal: boolean
+  boulevard: number[]
+  clearance: number[]
+}
 type SignAtlas = {
   roads: Map<string, Placard>
   labels: Map<number, Placard[]>
@@ -553,6 +640,7 @@ function frontage(house: House, roads: Segment[], signs: SignAtlas, coastal: boo
     labels: signs.labels.get(house.id ?? NaN) ?? [],
     coastal,
     boulevard,
+    clearance: points.map((p, i) => wallClearance(p, points[(i + 1) % points.length], roads)),
   }
 }
 function placeLabel(
@@ -573,19 +661,132 @@ function placeLabel(
   l.labels.quad(at(x, y, d), at(x + w, y, d), at(x + w, y + h, d), at(x, y + h, d), white)
   l.labels.uv.splice(l.labels.uv.length - 8, 8, u, v, u1, v, u1, v1, u, v1)
 }
+// Westbound 4 June 2020. Same four-cornered seafront footprint near the
+// crossing. Red gable, small dormer, sun porch, wall damage and basement lights.
+// https://www.mapillary.com/app/?pKey=817664549136094
+// https://www.mapillary.com/app/?pKey=970185457051882
+// https://www.mapillary.com/app/?pKey=1354836691600661
+// The photographs constrain the silhouette. All dimensions above grade
+// are estimates. Do not apply the profile to a newly subdivided footprint.
+function beachHouse(l: Layers, front: Frontage, detail: number) {
+  const p = front.house.points
+  if (p.length !== 4) return false
+  const j = p.findIndex(([x], i) => p[(i + 1) % 4][0] - x > 7)
+  if (j < 0) return false
+  const [x, z] = p[j],
+    [a, b] = p[(j + 1) % 4],
+    [c, e] = p[(j + 3) % 4]
+  const w = Math.hypot(a - x, b - z),
+    depth = Math.hypot(c - x, e - z)
+  if (w < 7 || w > 10 || depth < 13 || depth > 17 || Math.min(...front.clearance) < 1.7) return false
+  const tx = (a - x) / w,
+    tz = (b - z) / w
+  const { at, box, panel } = facade(l.solid, x, z, tx, tz)
+  const top = 4.04,
+    ridge = 6.23,
+    mid = w / 2
+  const brick = 0xbf7963,
+    eave = 0x674636,
+    clay = 0xffd3b2
+  // Align the porch and the ground floor to the measured polygon.
+  box(0, -0.12, -depth, w, top + 0.12, depth - 1.36, brick)
+  for (const d of [-1.36, -depth]) {
+    l.solid.quad(at(0, top, d), at(w, top, d), at(mid, ridge, d), at(mid, ridge, d), brick, 57)
+  }
+  for (const u of [-0.27, w + 0.27]) {
+    for (let k = 0; k < 5; k++) {
+      const d1 = -depth - 0.29 + ((depth - 0.78) * k) / 5,
+        d2 = -depth - 0.29 + ((depth - 0.78) * (k + 1)) / 5
+      l.solid.quad(at(u, top, d1), at(u, top, d2), at(mid, ridge, d2), at(mid, ridge, d1), clay, ROOF)
+    }
+    box(u - 0.065, top - 0.1, -depth - 0.26, 0.126, 0.12, depth - 0.8, eave)
+    l.solid.quad(
+      at(u, top, -1.06),
+      at(mid, ridge, -1.06),
+      at(mid, ridge - 0.13, -1.06),
+      at(u, top - 0.13, -1.06),
+      eave,
+    )
+  }
+  box(mid - 0.094, ridge - 0.03, -depth - 0.29, 0.188, 0.102, depth - 0.77, 0x95533c)
+  panel(mid - 1.32, 3.78, -1.33, 2.64, 0.97, white, 56, l.glass)
+  box(0, -0.08, -1.38, w, 1.15, 1.38, brick)
+  panel(0, 1.07, 0, w, 1.45, 0x8a8475, 56, l.glass)
+  for (let i = 0; i <= 9; i++) box((i * w) / 9 - 0.035, 0.98, -0.065, 0.07, 1.58, 0.102, 0x584638)
+  panel(mid - 0.61, 0.08, 0.065, 1.22, 2.37, white, 17, l.glass)
+  l.solid.quad(
+    at(-0.21, 2.54, 0.31),
+    at(w + 0.21, 2.54, 0.31),
+    at(w + 0.21, 3.13, -1.39),
+    at(-0.21, 3.13, -1.39),
+    clay,
+    ROOF,
+  )
+  box(-0.25, 2.43, 0.21, w + 0.5, 0.124, 0.125, eave)
+  for (const side of [1, -1]) {
+    const x0 = side > 0 ? w : 0
+    const org = at(x0, 0, side > 0 ? 0 : -depth)
+    const sidewall = facade(l.solid, org[0], org[2], tz * side, -tx * side)
+    const start = side > 0 ? 1.36 : 0
+    sidewall.panel(start, -0.09, 0.013, depth - 1.36, top + 0.1, white, 58)
+    sidewall.panel(side > 0 ? 0 : depth - 1.36, 1.07, 0, 1.36, 1.45, 0x8a8475, 16, l.glass)
+    sidewall.panel(side > 0 ? 0 : depth - 1.36, 2.49, 0, 1.36, 0.29, brick)
+    for (let i = 0; i < 5; i++)
+      sidewall.panel(start + 0.34 + i * 2.65, 0.02, 0.026, 1.15, 0.61, 0xbeb6b5, 16, l.glass)
+    if (!detail) continue
+    sidewall.panel(start + depth - 3.1, 1.32, 0.031, 1.03, 1.35, white, 56, l.glass)
+    sidewall.box(start + 2.22, 0.05, 0.015, 0.084, 3.94, 0.084, 0x9c6149)
+    sidewall.box(start + 6.4, 0.05, 0.015, 0.079, 3.94, 0.079, 0x8d5443)
+    l.solid.quad(
+      sidewall.at(start + 4.25, 4.71, 0.192),
+      sidewall.at(start + 6.21, 4.71, 0.192),
+      sidewall.at(start + 5.23, 5.2, 0.192),
+      sidewall.at(start + 5.23, 5.2, 0.192),
+      brick,
+    )
+    sidewall.box(start + 4.4, 3.85, -1.49, 1.66, 0.89, 1.59, brick)
+    sidewall.panel(start + 4.49, 4.05, 0.121, 1.47, 0.56, white, 16, l.glass)
+    for (const u of [start + 4.25, start + 6.21])
+      l.solid.quad(
+        sidewall.at(u, 4.72, 0.2),
+        sidewall.at(start + 5.23, 5.22, 0.2),
+        sidewall.at(start + 5.23, 5.22, -2.03),
+        sidewall.at(u, 4.72, -2.03),
+        clay,
+        ROOF,
+      )
+    sidewall.box(start, 2.5, 0.03, 0.76, 0.43, 0.34, 0xded2bc)
+    sidewall.panel(start, 2.5, 0.38, 0.76, 0.43, white, AC)
+  }
+  l.shade.quad(
+    at(-4, 0.011, 3),
+    at(w + 4, 0.011, 3),
+    at(w + 4, 0.011, -depth - 4),
+    at(-4, 0.011, -depth - 4),
+    white,
+    SHADOW,
+  )
+  return true
+}
+
 // Facade details are typological estimates. Never replace the outline or add
 // a site, shop, block or floor using a random draw. Unmapped uses stay neutral.
 function buildHouse(l: Layers, front: Frontage, detail: number) {
   const { house, face, labels, coastal } = front
+  if (house.id === -15330 && beachHouse(l, front, detail)) return
+  const profile = facades.get(house.id ?? NaN)
   const p = house.points
   const n = p.length
-  const floors = T.MathUtils.clamp(house.levels ?? Math.round(house.height / 3.1), 1, 16)
+  // The small low building visible west of the red gable has no visible
+  // upper storey (Mapillary 929955491137537). The roofline is estimated.
+  const shoreHut = house.id === -31889
+  const floors = shoreHut ? 1 : T.MathUtils.clamp(house.levels ?? Math.round(house.height / 3.1), 1, 16)
   const mosque = house.kind === 'mosque'
   const school = house.kind === 'school' || labels.some((s) => s.text.includes('OKULU'))
   const office = house.kind === 'commercial' || labels.some((s) => s.text.includes('MERKEZ OFİS'))
   const villa = house.kind === 'house' || floors <= 2
   const institutional = mosque || school || office
-  const roofY = house.height * (mosque ? 0.59 : 1)
+  const roofY = shoreHut ? 3.03 : house.height * (mosque && !profile ? 0.59 : 1)
   const floorCount = mosque ? 2 : floors
   const h = roofY / floorCount
   const cx = p.reduce((s, b) => s + b[0], 0) / n,
@@ -599,40 +800,65 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
   const classic = front.boulevard.length > 0 && !institutional && floors <= 4
   const modern =
     !classic &&
+    !profile &&
     !mosque &&
     !school &&
     !villa &&
     ((coastal && floors >= 4) || maxEdge >= 18 || house.name?.includes('İnci Evler'))
-  const wall = mosque
-    ? 0xf2e6d3
-    : school
-      ? 0xecd6b1
-      : modern
-        ? 0xf7f5ef
-        : classic
-          ? maxEdge > 21
-            ? 0xf3e6d9
-            : 0xf2e2bf
-          : villa
-            ? 0xf2e0c6
-            : 0xe8e0d6
-  const accent = mosque
-    ? 0xa58e66
-    : school
-      ? 0x965545
-      : modern
-        ? 0x4b4c4e
-        : classic
-          ? maxEdge > 21
-            ? 0x9b7464
-            : 0xbdb19b
-          : villa
-            ? 0x986547
-            : 0x8f7d70
+  // Nearby blocks of the same massing share finishes, instead of assigning
+  // independent random colours to houses or apartment units.
+  const longWing = maxEdge >= 24 && floors >= 3
+  const compact = maxEdge < 14
+  const wall =
+    profile?.shell ??
+    (mosque
+      ? 0xf2e6d3
+      : school
+        ? 0xecd6b1
+        : modern
+          ? longWing
+            ? 0xe3ddd1
+            : floors > 4
+              ? 0xe1e5e1
+              : 0xf7f5ef
+          : classic
+            ? maxEdge > 21
+              ? 0xf3e6d9
+              : 0xf2e2bf
+            : villa
+              ? 0xf2e0c6
+              : compact
+                ? 0xe3c8b7
+                : floors === 3
+                  ? 0xeee7dc
+                  : 0xe8e0d6)
+  const accent =
+    profile?.trim ??
+    (mosque
+      ? 0xa58e66
+      : school
+        ? 0x965545
+        : modern
+          ? longWing
+            ? 0x78665c
+            : floors > 4
+              ? 0x52676d
+              : 0x4b4c4e
+          : classic
+            ? maxEdge > 21
+              ? 0x9b7464
+              : 0xbdb19b
+            : villa
+              ? 0x986547
+              : compact
+                ? 0x956e58
+                : floors === 3
+                  ? 0xa28f7b
+                  : 0x8f7d70)
   const casing = modern ? 0x394042 : 0xf2eae1
-  const hip = !mosque && !office && n <= 5 && maxEdge < 36
+  const hip = !mosque && !office && n <= 5 && maxEdge < 40
   const topY = roofY + 0.12
-  const ridgeY = topY + Math.min(2.8, Math.min(spanX, spanZ) * 0.148)
+  const ridgeY = topY + Math.min(2.8, Math.min(spanX, spanZ) * (profile?.finish === 'siding' ? 0.072 : 0.148))
   const roofColor = modern && !coastal ? 0x808080 : 0xf4c19e
   const [fx, fz] = p[face],
     [fu, fv] = p[(face + 1) % n]
@@ -660,8 +886,14 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
       wide = w >= maxEdge * 0.72
     const seaFacing = coastal && tx < -0.4
     const glazedBase = !institutional && !villa && front.boulevard.includes(j)
-    const { at, box, panel } = facade(l.solid, x, z, tx, tz)
-    const eaves = hip ? 0.33 : 0.14
+    const cladding =
+      profile?.finish === 'siding' || (!profile && compact && !modern && !institutional) ? 53 : 57
+    const fin = profile?.finish === 'ribbed' || (!profile && !modern && floors >= 4 && !institutional)
+    const enclosed =
+      (profile?.enclosed || (!profile && !modern && !villa && (compact || classic))) && (main || seaFacing)
+    const room = Math.max(0, front.clearance[j] - 0.24)
+    const { at, box, panel } = facade(l.solid, x, z, tx, tz, room, w)
+    const eaves = Math.min(room * 0.65, hip ? 0.33 : 0.14)
     if (hip) {
       const upper = (u: number): XYZ => [
         x + tx * u + (cx - x - tx * u) * 0.74,
@@ -670,7 +902,19 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
       ]
       const a = upper(0),
         b = upper(w)
-      l.solid.quad(at(-eaves, topY, eaves), at(w + eaves, topY, eaves), b, a, roofColor, ROOF)
+      const strips = detail === 2 ? Math.ceil(w / 4.6) : 1
+      for (let i = 0; i < strips; i++) {
+        const u = i / strips,
+          v = (i + 1) / strips
+        l.solid.quad(
+          at(-eaves + u * (w + 2 * eaves), topY, eaves),
+          at(-eaves + v * (w + 2 * eaves), topY, eaves),
+          upper(w * v),
+          upper(w * u),
+          roofColor,
+          ROOF,
+        )
+      }
       l.solid.quad(a, b, [cx, ridgeY + 0.05, cz], [cx, ridgeY + 0.05, cz], roofColor, ROOF)
       if (detail) box(-eaves, roofY - 0.12, 0, w + 2 * eaves, 0.24, eaves, modern ? 0x3e4142 : 0x66554a, true)
       else panel(0, roofY, 0, w, 0.14, roofColor)
@@ -682,17 +926,43 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
       panel(0, -0.08, 0, w, roofY + 0.16, wall, 0)
       continue
     }
-    const count = Math.max(1, Math.round(w / (school ? 3.1 : modern ? 3.72 : 3.4))),
+    const count = Math.max(1, Math.round(w / (school ? 3.1 : modern ? 3.72 : compact ? 3.18 : 3.4))),
       bay = w / count
     if (detail === 0) {
       for (let k = 0; k < floorCount; k++)
         for (let i = 0; i < count; i++) panel(i * bay, k * h, 0, bay, h, wall, mosque ? 23 : 2 + 2 * (i % 4))
       continue
     }
-    const close = detail === 2 && (main || wide || seaFacing || institutional)
+    const close =
+      detail === 2 && (main || wide || seaFacing || institutional || !!profile || front.clearance[j] < 3.6)
+    if (close && (main || glazedBase)) {
+      // Connect street-facing foyers to the walk, below its 11.5 cm surface.
+      // The strip stops short of the nearest lane and never replaces a street.
+      const open = glazedBase || shopSigns.length > 0 || institutional
+      const deep = Math.min(open ? 9 : 5.4, room)
+      const paved = open ? w : Math.min(2.1, bay - 0.12)
+      const start = open ? 0 : (Math.floor((count - 1) * 0.5) + 0.5) * bay - paved * 0.5
+      const zones = Math.max(1, Math.round(paved / 3.2))
+      const rows = Math.max(1, Math.round(deep / 3))
+      const slab = paved / zones
+      if (deep > 0.44) {
+        for (let k = 0; k < zones; k++) {
+          const a = start + slab * k,
+            b = a + slab
+          for (let v = 0; v < rows; v++) {
+            const d1 = (deep * v) / rows,
+              d2 = (deep * (v + 1)) / rows
+            l.solid.quad(at(a, 0.093, d2), at(b, 0.093, d2), at(b, 0.093, d1), at(a, 0.093, d1), white, 55)
+          }
+        }
+        panel(start, -0.061, deep, paved, 0.154, 0x867f79)
+        for (const a of [start, start + paved])
+          l.solid.quad(at(a, -0.06, 0), at(a, -0.06, deep), at(a, 0.093, deep), at(a, 0.093, 0), 0x948d86)
+      }
+    }
     // Give buildings a sloped contact shadow and a continuous masonry base.
     if (close) {
-      const depth = Math.min(1.62, w * 0.25)
+      const depth = Math.min(1.45, w * 0.25)
       l.shade.quad(at(0, 0.016, depth), at(w, 0.016, depth), at(w, 0.016, 0), at(0, 0.016, 0), white, SHADOW)
       box(-0.028, -0.11, -0.015, w + 0.056, 0.42, 0.11, 0x6c6964, true)
       for (let m = 0; m < count; m++) panel(m * bay, -0.03, 0.1, bay, 0.34, white, 19)
@@ -706,12 +976,40 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
       const u = i * bay
       const end = i === 0 || i === count - 1
       const balcony =
-        apartment && count >= 2 && (main || wide || seaFacing) && (end || (count >= 6 && i % 4 === 1))
+        apartment &&
+        room > 0.47 &&
+        count >= 2 &&
+        (main || wide || seaFacing) &&
+        (end || (count >= 6 && i % 4 === 1))
       const stair = main && i === entrance && !end && count > 2 && apartment
       const strong = modern && (balcony || stair)
       const exposed = main || seaFacing || wide
       for (let f = 0; f < floorCount; f++) {
         const y = f * h
+        if (f > 0 && enclosed && balcony) {
+          // Stacked enclosed winter gardens follow the observed siding row.
+          const d = Math.min(0.91, bay * 0.3),
+            sill = h * 0.305,
+            top = h - 0.145
+          box(u, y, 0, bay, sill, d, wall, true)
+          panel(u, y, d + 0.009, bay, sill, wall, cladding)
+          box(u, y + top, 0, bay, h - top, d + 0.08, 0xe2dacf, true)
+          panel(u + 0.03, y + sill, d, bay - 0.06, top - sill, white, 56, l.glass)
+          panel(u, y, 0, bay, h, wall, cladding)
+          for (const a of [u + 0.015, u + bay - 0.015]) {
+            l.glass.quad(
+              at(a, y + sill, 0),
+              at(a, y + sill, d),
+              at(a, y + top, d),
+              at(a, y + top, 0),
+              white,
+              16,
+            )
+            if (close) box(a - 0.029, y + sill, d - 0.025, 0.058, top - sill, 0.075, 0xeeeae3, true)
+          }
+          if (close) box(u, y + sill - 0.044, d - 0.03, bay, 0.058, 0.133, 0xd4cdc1, true)
+          continue
+        }
         const retail =
           f === 0 && ((main && shopSigns.length > 0) || (glazedBase && !(main && i === entrance)))
         const entry = main && f === 0 && i === entrance && !retail
@@ -720,7 +1018,10 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
             left = u + bay * 0.17
           panel(u, y, 0, bay, h, accent, 30)
           if (retail) {
-            panel(u + 0.08, 0.09, 0.041, bay - 0.16, top - 0.09, white, 21, l.glass)
+            const shutter = profile?.rollups && !shopSigns.length && (i === 1 || i === count - 2)
+            if (shutter)
+              panel(u + 0.08, 0.09, 0.042, bay - 0.16, top - 0.09, i === 1 ? 0xada8a1 : 0x89665d, 54)
+            else panel(u + 0.08, 0.09, 0.041, bay - 0.16, top - 0.09, white, 21, l.glass)
             box(u, 0.05, 0, 0.12, top, 0.14, 0x282f31, true)
             if (close) {
               // A recessed continuous ground-floor window line with a metal
@@ -728,7 +1029,7 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
               box(u, 0.1, 0.055, bay, 0.115, 0.18, 0x827c70, true)
               box(u, top - 0.48, 0.05, bay, 0.065, 0.061, 0x696862, true)
               box(u, top - 0.045, 0.06, bay, 0.083, 0.54, 0x61615d, true)
-              panel(u, top + 0.05, 0.04, bay, Math.max(0.08, h - top - 0.12), 0x646363, 30)
+              panel(u, top + 0.05, 0.04, bay, Math.max(0.08, h - top - 0.12), profile?.fascia ?? 0x646363, 30)
             }
             if (main && i === entrance)
               panel(u + bay * 0.31, 0.07, 0.12, bay * 0.38, top - 0.12, white, 17, l.glass)
@@ -757,9 +1058,9 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           if (close) box(u, y, 0, 0.19, h, 0.27, 0xd1bf9e, true)
           continue
         }
-        const tall = balcony || office || stair
+        const tall = balcony || office || stair || shoreHut
         const highDoor = balcony && f > 0
-        const faceColor = stair ? accent : balcony ? (classic ? 0xe3d8c5 : 0xcec7bc) : wall
+        const faceColor = profile ? wall : stair ? accent : balcony ? (classic ? 0xe3d8c5 : 0xcec7bc) : wall
         if (!close) {
           panel(u, y, 0, bay, h, faceColor, tall ? 11 : 2 + ((i + f) % 3) * 2)
         } else {
@@ -768,10 +1069,14 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           const low = y + h * (highDoor ? 0.062 : office ? 0.13 : tall ? 0.168 : 0.301)
           const winH = y + h * 0.839 - low
           const left = u + (bay - winW) * 0.5
-          const code = stair ? 16 : office ? 21 : 40 + ((f * 5 + i * 3 + j) % 8)
+          const code = shoreHut ? 56 : stair ? 16 : office ? 21 : 40 + ((f * 5 + i * 3 + j) % 8)
           // Projected wall skin, deep aluminium reveals and glazed recessed panes.
-          panel(u, y, 0, bay, h, faceColor, stair ? 31 : 0, l.solid, f === 0 ? 0.87 : 0.99)
+          panel(u, y, 0, bay, h, faceColor, stair && !profile ? 31 : cladding, l.solid, f === 0 ? 0.87 : 0.99)
           panel(left, low, 0.039, winW, winH, white, code, l.glass, highDoor ? 0.72 : 0.93)
+          if (fin && f > 0) {
+            box(u, y, 0, 0.186, h, 0.164, 0xddd7cd, true)
+            for (const off of [0.03, 0.117]) panel(u + off, y, 0.169, 0.036, h, 0xb4a99c)
+          }
           const lip = 0.062
           for (const d of [left - lip, left + winW]) panel(d, low - 0.05, 0.079, lip, winH + 0.1, casing)
           panel(left - lip, low + winH, 0.079, winW + 2 * lip, 0.075, casing)
@@ -814,7 +1119,17 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           }
           panel(u, railY + 0.883, d, bay, 0.058, 0x333637)
           panel(u, railY - 0.09, d + 0.009, bay, 0.086, accent)
-        } else if (close && exposed && !stair && !school && !office && i % 3 === 1 && f > 0 && h > 2.6) {
+        } else if (
+          close &&
+          !profile &&
+          exposed &&
+          !stair &&
+          !school &&
+          !office &&
+          (i + 2 * f + j) % 5 === 1 &&
+          f > 0 &&
+          h > 2.6
+        ) {
           box(u + bay * 0.52, y + 0.223, 0.013, 0.79, 0.47, 0.35, 0xd6cfc2, true)
           panel(u + bay * 0.52, y + 0.223, 0.369, 0.79, 0.47, white, AC)
         }
@@ -826,11 +1141,19 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
       const sorted = [...shopSigns].sort((a, b) => project(a) - project(b))
       const m = sorted.length
       for (let b = 0; b < m; b++) {
-        const sw = Math.max(0.5, Math.min(w / m - 0.08, Math.max(3.2, sorted[b].text.length * 0.283)))
+        const sw =
+          profile?.finish === 'office'
+            ? Math.min(w / m - 0.12, 10.6)
+            : Math.max(0.5, Math.min(w / m - 0.08, Math.max(3.2, sorted[b].text.length * 0.283)))
         const x0 = Math.max((w * b) / m, Math.min((w * (b + 1)) / m - sw, project(sorted[b]) - sw / 2))
         const sy = Math.min(h - 0.52, 2.48)
-        box(x0, sy, 0, sw, 0.5, 0.207, 0x313232, true)
-        placeLabel(l, at, sorted[b], x0, sy, 0.212, sw, 0.5)
+        if (profile?.finish === 'office' && m === 1) {
+          box(0.024, sy, 0, w - 0.048, 0.5, 0.207, 0xaa2727, true)
+          placeLabel(l, at, sorted[b], (w - sw) * 0.5, sy, 0.221, sw, 0.5)
+        } else {
+          box(x0, sy, 0, sw, 0.5, 0.207, 0x313232, true)
+          placeLabel(l, at, sorted[b], x0, sy, 0.221, sw, 0.5)
+        }
       }
     }
     if (close) {
@@ -869,8 +1192,37 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
         )
       }
     }
-    dome(cx, cz, radius, house.height - roofY)
+    dome(cx, cz, radius, profile?.finish === 'mosque' ? radius * 0.72 : house.height - roofY)
     if (house.name === 'Ulu Camii') {
+      const stone = 0xf0eee6
+      branch(
+        l.solid,
+        [cx, roofY - 0.12, cz],
+        [cx, roofY + 0.9, cz],
+        radius * 1.06,
+        radius * 1.03,
+        0x708264,
+        36,
+      )
+      // Pair of white minarets with a gold collar, seen in local coverage.
+      // Both axes are inside the footprint. The spire heights are estimates.
+      for (const t of [0.105, 0.895]) {
+        const mx = (fx + (fu - fx) * t) * 0.86 + cx * 0.14
+        const mz = (fz + (fv - fz) * t) * 0.86 + cz * 0.14
+        const ring = (y: number, y1: number, r0: number, r1: number, color = stone) =>
+          branch(l.solid, [mx, y, mz], [mx, y1, mz], r0, r1, color, 16)
+        ring(roofY - 0.12, roofY + 2, 1.23, 0.94)
+        ring(roofY + 2, 23, 0.83, 0.61)
+        for (const at of [17, 21.4]) {
+          ring(at - 0.9, at - 0.8, 0.81, 0.83, 0xd8ae61)
+          ring(at - 0.8, at - 0.06, 0.79, 1.18)
+          ring(at - 0.06, at + 0.69, 1.22, 1.22, 0xe3ddcc)
+          ring(at + 0.69, at + 0.76, 1.26, 1.26, 0xbfa46e)
+        }
+        ring(23, 24.5, 0.66, 0.64)
+        ring(24.5, 29.2, 0.75, 0.055, 0x838682)
+        ring(29.2, 29.8, 0.1, 0.02, 0xcfa654)
+      }
       const span = Math.hypot(fu - fx, fv - fz)
       const r = Math.min(radius * 0.27, span * 0.14)
       const offset = (r + 0.25) / Math.max(0.01, span)
@@ -891,7 +1243,7 @@ type Prop = {
   tz: number
   side: number
   road?: string
-  kind: 'car' | 'lamp' | 'tree' | 'bench' | 'sign' | 'hedge' | 'sunshade' | 'garden' | 'bush'
+  kind: 'lamp' | 'tree' | 'bench' | 'sign' | 'sunshade' | 'bush'
 }
 function branch(b: Batch, a: XYZ, d: XYZ, r0: number, r1: number, color: number, n = 5, tile = 24) {
   const edge = (p: XYZ, r: number, i: number): XYZ => [
@@ -907,172 +1259,20 @@ function branch(b: Batch, a: XYZ, d: XYZ, r0: number, r1: number, color: number,
       edge(a, r0, i + 1),
       color,
       tile,
-      0.79 + 0.21 * (i % 2),
+      0.95 + 0.05 * (i % 2),
     )
 }
-function foliage(l: Layers, p: Prop, detail: number) {
-  const { x, z } = p
-  const r = random(hash(x, z))
-  const tone = pick(r, [0xf5f6ba, 0xdeda91, 0xb3b278, 0xbddd9d, 0xc4c599])
-  const species = Math.floor(r() * 4),
-    shrub = p.kind === 'bush'
-  const h = shrub ? 0.9 + 1.7 * r() : 5.4 + r() * 5.5
-  const radius = h * (species === 3 ? 0.21 : 0.27) + r() * 0.85
-  const trunk = pick(r, [0x574734, 0x635542, 0x47372a, 0x766853])
-  const root: XYZ = [x, -0.06, z]
-  const fork: XYZ = [x + 0.4 * r() - 0.2, h * (shrub ? 0.12 : 0.33), z + 0.34 * r() - 0.17]
-  if (!shrub) {
-    const knee: XYZ = [x + (r() - 0.5) * 0.22, 0.83, z + (r() - 0.5) * 0.24]
-    const top: XYZ = [fork[0], fork[1] + 0.52, fork[2]]
-    branch(l.solid, root, knee, h * 0.026, h * 0.019, trunk, detail ? 8 : 3, 51)
-    branch(l.solid, knee, top, h * 0.019, h * 0.013, trunk, detail ? 8 : 3, 51)
-    branch(l.solid, top, [x + 0.15, h * 0.69, z + 0.17], h * 0.013, h * 0.006, trunk, 5, 51)
-  }
-  const n = detail === 2 ? 11 : detail === 1 ? 5 : 2
-  const blur = 1.58 * radius
-  if (detail > 0)
-    l.shade.quad(
-      [x - blur, 0.045, z + blur],
-      [x + blur, 0.045, z + blur],
-      [x + blur, 0.045, z - blur],
-      [x - blur, 0.045, z - blur],
-      white,
-      SHADOW,
-    )
-  for (let i = 0; i < n; i++) {
-    const t = i * 2.39996 + r() * 0.55
-    const y = h * ((shrub ? 0.22 : 0.51) + (0.35 * i) / n) + r() * h * 0.1
-    const spread = radius * (1 - i / n) ** 0.57 * (0.62 + r() * 0.29)
-    const x0 = x + Math.cos(t) * spread,
-      z0 = z + Math.sin(t) * spread
-    const elbow = r() * 0.78 + 0.33
-    const mid: XYZ = [
-      fork[0] + Math.cos(t + elbow) * spread * 0.66,
-      y * (0.67 + r() * 0.16),
-      fork[2] + Math.sin(t + elbow) * spread * 0.66,
-    ]
-    if (detail === 2 && !shrub) {
-      const split: XYZ = [fork[0], fork[1] - 0.04 + 0.43 * r(), fork[2]]
-      branch(l.solid, split, mid, 0.059, 0.043, trunk, 5, 51)
-      branch(l.solid, mid, [x0, y, z0], 0.055, 0.013, trunk, 3)
-    }
-    const wide = radius * (0.61 + 0.35 * r()) * (detail === 2 ? 1 : detail === 1 ? 1.25 : 1.78)
-    const tall = wide * (species === 3 ? 1.3 : 0.76)
-    for (let m = 0; m < (detail === 2 ? 3 : 2); m++) {
-      const phi = t + m * 1.53
-      const cs = Math.cos(phi) * wide,
-        sn = Math.sin(phi) * wide
-      const s = (m === 2 ? 0.95 : 0.36) * tall,
-        dy = m === 2 ? tall * 0.26 : tall
-      const sx = -Math.sin(phi) * s,
-        sz = Math.cos(phi) * s
-      const tile = LEAVES + species + (i % 2) * 4
-      l.leaves.quad(
-        [x0 - cs - sx, y - dy, z0 - sn - sz],
-        [x0 + cs - sx, y - dy, z0 + sn - sz],
-        [x0 + cs + sx, y + dy, z0 + sn + sz],
-        [x0 - cs + sx, y + dy, z0 - sn + sz],
-        tone,
-        tile,
-        0.63 + (0.63 * i) / n,
-      )
-    }
-  }
-}
+export type CityPlant = { x: number; z: number; kind: 'tree' | 'bush' }
+type PlantBatch = (group: T.Group, plants: readonly CityPlant[], detail: number) => void
+
 function streetProp(l: Layers, p: Prop, detail: number) {
   const { x, z, tx, tz, side } = p
   const r = random(hash(x, z))
-  if (p.kind === 'tree' || p.kind === 'bush') {
-    foliage(l, p, detail)
-    return
-  }
   if (detail === 0) return
   const { box, at, panel } = facade(l.solid, x, z, tx * side, tz * side)
-  const steel = 0x4c5050,
+  const steel = 0x70716d,
     wood = 0xa46f43
-  if (p.kind === 'car') {
-    const paint = pick(r, [0xe5e6dd, 0xf2efe5, 0x1e3443, 0x425360, 0x54282c, 0xa6aeb2, 0x3d4041, 0xe9e4d7])
-    const h = 1.4 + r() * 0.18,
-      roofback = -0.9 - r() * 0.35
-    const cross = (x: number, y: number, w: number) => [at(x, y, -w), at(x, y, w)]
-    const rows = [
-      cross(-2.16, 0.33, 0.81),
-      cross(-2.11, 0.84, 0.86),
-      cross(-1.73, 0.91, 0.85),
-      cross(roofback, h - 0.04, 0.66),
-      cross(-0.28, h, 0.67),
-      cross(0.52, h - 0.03, 0.66),
-      cross(1.34, 0.86, 0.82),
-      cross(2.03, 0.77, 0.834),
-      cross(2.16, 0.6, 0.847),
-      cross(2.12, 0.33, 0.824),
-    ]
-    for (let i = 1; i < rows.length; i++) {
-      const [a, b] = rows[i - 1],
-        [c, d] = rows[i]
-      if (i === 3 || i === 6) l.glass.quad(a, b, d, c, 0x262f38)
-      else l.solid.quad(a, b, d, c, paint)
-    }
-    box(-2.105, 0.236, -0.82, 4.19, 0.185, 1.64, 0x252527)
-    for (let i = 0; i < 2; i++) {
-      const s = i === 0 ? -1 : 1
-      const v = rows.map((a) => a[i])
-      l.solid.quad(v[0], v[9], v[8], v[1], paint)
-      l.solid.quad(v[1], v[8], v[7], v[2], paint)
-      l.solid.quad(v[7], v[6], v[2], v[2], paint)
-      l.glass.quad(v[2], v[6], v[5], v[3], 0x26323b)
-      l.solid.quad(v[3], v[4], v[5], v[5], paint)
-      l.solid.quad(
-        at(-0.22, 0.877, s * 0.85),
-        at(-0.093, 0.877, s * 0.85),
-        at(-0.094, h, s * 0.684),
-        at(-0.18, h, s * 0.684),
-        0x1b1e1f,
-      )
-      l.solid.quad(v[2], at(-1.37, 0.914, s * 0.851), at(roofback + 0.19, h - 0.049, s * 0.67), v[3], paint)
-      box(1.01, 0.866, s * 0.86 - 0.1, 0.17, 0.125, 0.2, paint)
-      box(-2.172, 0.67, s * 0.65 - 0.181, 0.095, 0.125, 0.362, 0xb5161e)
-      box(2.062, 0.565, s * 0.647 - 0.157, 0.128, 0.124, 0.314, 0xfff7d6)
-      const steps = detail === 2 ? 14 : 8
-      for (const axle of [-1.36, 1.4]) {
-        const ring = (j: number, radius: number, d: number) =>
-          at(axle + Math.cos((tau * j) / steps) * radius, 0.315 + Math.sin((tau * j) / steps) * radius, s * d)
-        for (let j = 0; j < steps; j++) {
-          l.solid.quad(
-            ring(j, 0.333, 0.91),
-            ring(j + 1, 0.333, 0.91),
-            ring(j + 1, 0.333, 0.742),
-            ring(j, 0.333, 0.742),
-            0x17191a,
-          )
-          l.solid.quad(
-            ring(j, 0.333, 0.91),
-            ring(j + 1, 0.333, 0.91),
-            ring(j + 1, 0.211, 0.909),
-            ring(j, 0.211, 0.909),
-            0x191c1d,
-          )
-          l.solid.quad(
-            ring(j, 0.211, 0.909),
-            ring(j + 1, 0.211, 0.909),
-            ring(j + 1, 0, 0.91),
-            ring(j, 0, 0.91),
-            j % 2 === 0 ? 0xb7babb : 0x52575a,
-          )
-        }
-      }
-    }
-    box(-2.164, 0.477, -0.258, 0.055, 0.132, 0.516, 0xe8e3d3)
-    box(2.125, 0.339, -0.515, 0.049, 0.213, 1.03, 0x171b1d)
-    l.shade.quad(
-      at(-3.2, 0.026, 1.85),
-      at(3.2, 0.026, 1.85),
-      at(3.2, 0.026, -1.85),
-      at(-3.2, 0.026, -1.85),
-      white,
-      SHADOW,
-    )
-  } else if (p.kind === 'lamp') {
+  if (p.kind === 'lamp') {
     branch(l.solid, at(0, 0.04, 0), at(0, 6.65, 0), 0.086, 0.056, steel, 6)
     branch(l.solid, at(0, -0.12, 0), at(0, 0.7, 0), 0.16, 0.113, 0x343634)
     if (detail === 2) {
@@ -1086,17 +1286,46 @@ function streetProp(l: Layers, p: Prop, detail: number) {
         SHADOW,
       )
     }
-    branch(l.solid, at(0, 6.35, 0), at(0, 6.92, 0.93), 0.063, 0.046, steel, 5)
-    box(-0.147, 6.866, 0.82, 0.294, 0.12, 0.89, steel)
-    box(-0.126, 6.845, 1.02, 0.25, 0.027, 0.57, 0xfff2cb)
+    if (p.road?.includes('Karadeniz Caddesi')) {
+      // Tapered Y-arms on the boulevard median. Keep both heads high and
+      // the actual footing wholly inside the reserved strip.
+      for (const dir of [-1, 1]) {
+        const point = (t: number, angle: number): XYZ => {
+          const radius = 0.067 - 0.027 * t
+          const dy = 2.43 - 1.98 * t
+          const h = Math.hypot(2.38, dy)
+          const r = radius * Math.sin(angle)
+          return at(
+            Math.cos(angle) * radius,
+            6.57 + 2.43 * t - 0.99 * t * t + (2.38 * r) / h,
+            dir * (2.38 * t - (dy * r) / h),
+          )
+        }
+        const segments = detail === 2 ? 6 : 3
+        for (let i = 0; i < segments; i++)
+          for (let n = 0; n < 5; n++) {
+            const t = i / segments,
+              next = (i + 1) / segments
+            const a = (n * tau) / 5,
+              b = ((n + 1) * tau) / 5
+            l.solid.quad(point(t, a), point(next, a), point(next, b), point(t, b), steel)
+          }
+        box(-0.112, 7.985, dir * 2.45 - 0.28, 0.224, 0.11, 0.56, 0xa9aaa7)
+        box(-0.095, 7.965, dir * 2.45 - 0.23, 0.19, 0.03, 0.46, 0xfff7d1)
+      }
+    } else {
+      branch(l.solid, at(0, 6.35, 0), at(0, 6.92, 0.93), 0.063, 0.046, steel, 5)
+      box(-0.147, 6.866, 0.82, 0.294, 0.12, 0.89, steel)
+      box(-0.126, 6.845, 1.02, 0.25, 0.027, 0.57, 0xfff2cb)
+    }
     if (detail === 2) {
       box(-0.066, 0.76, -0.061, 0.135, 0.22, 0.12, 0xc99d3b)
       branch(l.solid, at(0, 3.1, 0), at(0, 3.24, 0), 0.09, 0.09, 0xbcbaba)
     }
   } else if (p.kind === 'bench') {
     for (const u of [-0.73, 0.73]) {
-      box(u, 0.06, -0.18, 0.072, 0.48, 0.083, steel)
-      box(u, 0.06, 0.17, 0.072, 0.48, 0.083, steel)
+      box(u, -0.04, -0.18, 0.072, 0.58, 0.083, steel)
+      box(u, -0.04, 0.17, 0.072, 0.58, 0.083, steel)
       box(u, 0.42, -0.225, 0.072, 0.53, 0.074, steel)
       box(u, 0.42, -0.225, 0.072, 0.081, 0.53, steel)
     }
@@ -1104,32 +1333,13 @@ function streetProp(l: Layers, p: Prop, detail: number) {
       box(-0.92, 0.5, -0.166 + i * 0.12, 1.84, 0.052, 0.103, wood)
       if (i < 3) box(-0.92, 0.612 + i * 0.123, -0.215, 1.84, 0.115, 0.053, wood)
     }
-    box(1.32, 0.085, -0.21, 0.43, 0.83, 0.42, steel)
-    box(1.31, 0.92, -0.22, 0.45, 0.07, 0.44, 0x202c2b)
   } else if (p.kind === 'sign') {
-    branch(l.solid, at(0, 0.08, 0), at(0, 3.0, 0), 0.047, 0.044, 0xbab8ab)
+    branch(l.solid, at(0, -0.06, 0), at(0, 3.0, 0), 0.047, 0.044, 0xbab8ab)
     const street = l.atlas.roads.get(p.road ?? '')
     if (street) {
       const w = Math.min(2.32, Math.max(1.48, street.text.length * 0.1))
       box(-w * 0.5, 2.44, 0.036, w, 0.41, 0.05, 0xacaea8)
       placeLabel(l, at, street, -w * 0.5, 2.44, 0.092, w, 0.41)
-    }
-  } else if (p.kind === 'garden') {
-    const wall = pick(r, [0xbcb6a9, 0xcfcbc2, 0x998675])
-    box(-3, -0.08, 0, 6, 0.59, 0.26, wall)
-    box(-3, 0.5, -0.06, 6, 0.064, 0.38, 0xe9decb)
-    panel(-3, 0.55, 0.17, 6, 0.81, white, RAIL, l.cutout)
-    for (let j = 0; j < 3; j++) {
-      box(-3 + j * 3, 0, -0.04, 0.31, 1.41, 0.32, wall)
-      box(-3.06 + j * 3, 1.41, -0.095, 0.42, 0.069, 0.42, 0xede7dc)
-    }
-  } else if (p.kind === 'hedge') {
-    box(-1.45, -0.15, -0.47, 2.9, 0.72, 0.94, 0xb8ac97)
-    box(-1.5, 0.52, -0.51, 3, 0.093, 1.02, 0xede4d6)
-    for (let j = 0; j < 5; j++) {
-      const u = -1.8 + j * 0.59
-      panel(u, 0.45, 0.22, 1.32, 1.13 + r() * 0.46, 0xcbda90, LEAVES + (j % 3), l.leaves)
-      panel(u, 0.52, 0.02, 1.43, 1.21 + r() * 0.39, 0xdfdc92, LEAVES + 4 + (j % 3), l.leaves)
     }
   } else if (p.kind === 'sunshade') {
     const color = pick(r, [0xd69648, 0x386e9d, 0xcc6149, 0x31978f])
@@ -1150,19 +1360,19 @@ function streetProp(l: Layers, p: Prop, detail: number) {
 
 const CELL = 96
 const id = (x: number, z: number) => x * 65536 + z
-type Tile = { i: number; j: number; props: Prop[]; buildings: Frontage[]; lod: number; group?: T.Group }
-type Segment = {
-  x: number
-  z: number
-  dx: number
-  dz: number
-  inv: number
-  clearance: number
-  boulevard: boolean
+type Tile = {
+  i: number
+  j: number
+  props: Prop[]
+  plants: CityPlant[]
+  buildings: Frontage[]
+  lod: number
+  group?: T.Group
 }
 type Footprint = { x: number; z: number; r: number }
 function district(world: World, signs: SignAtlas) {
   const obstacles: House[] = []
+  const plantRoots: CityPlant[] = []
   const tiles = new Map<number, Tile>()
   function tile(x: number, z: number) {
     const i = Math.floor(x / CELL),
@@ -1170,7 +1380,7 @@ function district(world: World, signs: SignAtlas) {
       k = id(i, j)
     let t = tiles.get(k)
     if (!t) {
-      t = { i, j, props: [], buildings: [], lod: -1 }
+      t = { i, j, props: [], plants: [], buildings: [], lod: -1 }
       tiles.set(k, t)
     }
     return t
@@ -1225,7 +1435,7 @@ function district(world: World, signs: SignAtlas) {
         clearance: road.width / 2,
         boulevard: road.name.includes('Karadeniz Caddesi'),
       }
-      const margin = 58 + segment.clearance
+      const margin = 94 + segment.clearance
       index(
         streets,
         segment,
@@ -1275,34 +1485,29 @@ function district(world: World, signs: SignAtlas) {
           const prop = (kind: Prop['kind'], v: number, delta = 0, check = 0.6) => {
             const [a, b] = at(v, delta)
             if (kind === 'lamp' && Math.hypot(a - world.spawn.x, b - world.spawn.z) < 9) return
-            if (kind === 'sign' && !empty(a, b, 1.3)) return
+            // Use an enclosing radius for long objects at bends and junctions.
+            const radius =
+              kind === 'sign'
+                ? 1.2
+                : kind === 'bench'
+                  ? 1
+                  : kind === 'sunshade'
+                    ? 1.61
+                    : kind === 'bush'
+                      ? 1.35
+                      : 0.32
+            if (!empty(a, b, radius)) return
+            check = Math.max(check, radius + 0.16)
             if (inland(a, b) < 24 || !clear(a, b, check) || !empty(a, b, 0.15)) return
             if (kind === 'tree') {
               if (!empty(a, b, 2)) return
               if (trees.get(near(a, b))?.some((t) => (a - t.x) ** 2 + (b - t.z) ** 2 < 19)) return
               index(trees, { x: a, z: b, r: 4 }, a - 5, b - 5, a + 5, b + 5)
             }
-            if (
-              kind === 'car' ||
-              kind === 'sign' ||
-              kind === 'lamp' ||
-              kind === 'tree' ||
-              kind === 'garden' ||
-              kind === 'hedge' ||
-              kind === 'bench'
-            ) {
-              const length =
-                kind === 'car'
-                  ? 2.12
-                  : kind === 'bench'
-                    ? 0.93
-                    : kind === 'garden'
-                      ? 3
-                      : kind === 'hedge'
-                        ? 1.46
-                        : 0.11
-              const width = kind === 'car' ? 0.895 : kind === 'bench' ? 0.24 : kind === 'hedge' ? 0.5 : 0.117
-              const origin = v + (kind === 'garden' ? -0.14 : 0)
+            if (kind !== 'bush' && kind !== 'sunshade') {
+              const length = kind === 'bench' ? 0.93 : kind === 'lamp' ? 0.19 : 0.14
+              const width = kind === 'bench' ? 0.265 : kind === 'lamp' ? 0.19 : 0.14
+              const origin = v
               const points: Point[] = [
                 at(origin - width, delta - length),
                 at(origin - width, delta + length),
@@ -1311,20 +1516,34 @@ function district(world: World, signs: SignAtlas) {
               ]
               obstacles.push({ points, height: 1.5, kind: 'prop' })
             }
-            tile(a, b).props.push({ x: a, z: b, tx, tz, side: -side, kind, road: road.name })
+            if (kind === 'tree' || kind === 'bush') {
+              const plant: CityPlant = { x: a, z: b, kind }
+              plantRoots.push(plant)
+              tile(a, b).plants.push(plant)
+            } else tile(a, b).props.push({ x: a, z: b, tx, tz, side: -side, kind, road: road.name })
           }
           const post = main ? 1.13 : 0.78
-          if ((k % 2 === 0 && main) || (k % 3 === 0 && side === 1)) {
+          const median = isCoastal && road.oneway && side === -1
+          if (median) {
+            // A divided road contributes only one row of fittings, not a
+            // second beach across the opposite carriageway.
+            if (tx < 0 && k % 2 === 0 && clear(...at(post, -2.8), 0.48) && clear(...at(post, 2.8), 0.48))
+              prop('lamp', post)
+            next += 16
+            k++
+            continue
+          }
+          if (!isCoastal && ((k % 2 === 0 && main) || (k % 3 === 0 && side === 1))) {
             prop('lamp', post)
           }
-          if (road.name && side === 1 && (k === 0 || k % 9 === 5)) prop('sign', post, k === 0 ? 4 : 0)
+          if (road.name && side === 1 && (k === 0 || k % 9 === 5)) prop('sign', main ? 1.58 : 1.43, 4)
           if (seaward) {
             if (k % 3 === 1) prop('tree', 2.98, 4)
             const inlandOffset = 8 + r() * 4
             if (k % 3 === 0) prop('tree', inlandOffset, -2.3)
-            prop('bench', 3.15, -2.8)
-            prop('hedge', 3.6, 1.8)
-            for (let j = 0; j < 4; j++) prop('bush', 5 + r() * 9, j * 3 - 6, 2.65)
+            if (k % 3 === 1 && (ux < 570 || ux > 760)) prop('bench', 3.15, -2.8)
+
+            for (let j = 0; j < 3; j++) prop('bush', 5 + r() * 9, j * 3 - 6, 2.65)
             if (k % 2 === 0) {
               for (let j = 0; j < 4; j++) {
                 const dist = 4 * j - 4
@@ -1336,13 +1555,7 @@ function district(world: World, signs: SignAtlas) {
             }
           } else {
             if (r() < (isCoastal ? 0.27 : 0.75)) prop('tree', main ? 3.25 : 2.24, 3)
-            const bush = r() < 0.5
-            const v = r()
-            if (v < 0.36 && empty(...at(main ? 4.65 : 3.3, -2), 2.3)) prop('car', main ? 4.65 : 3.3, -2, 2.36)
-            else if (v < 0.74) {
-              prop('garden', 4.9, -1.5, 3.15)
-              if (bush) prop('bush', 6.2, -3)
-            } else prop('hedge', main ? 3.4 : 2.3, -3, 1.65)
+            if (!isCoastal && r() < 0.21) prop('bush', 4.6, -2.6)
           }
           next += main ? 16 : 18
           k++
@@ -1351,12 +1564,12 @@ function district(world: World, signs: SignAtlas) {
       }
     }
   }
-  return { tiles, obstacles }
+  return { tiles, obstacles, plantRoots }
 }
 
-export function createCity(scene: T.Scene, world: World) {
+export function createCity(scene: T.Scene, world: World, addTrees?: PlantBatch) {
   const signs = namedSigns(world)
-  const { tiles, obstacles } = district(world, signs),
+  const { tiles, obstacles, plantRoots } = district(world, signs),
     map = atlas()
   const common = { map, vertexColors: true, side: T.DoubleSide }
   const signage = new T.MeshStandardMaterial({ map: signs.texture, roughness: 0.49 })
@@ -1380,7 +1593,10 @@ export function createCity(scene: T.Scene, world: World) {
   function remove(t: Tile) {
     if (!t.group) return
     scene.remove(t.group)
-    for (const child of t.group.children) (child as T.Mesh).geometry.dispose()
+    t.group.traverse((child) => {
+      if (child instanceof T.InstancedMesh) child.dispose()
+      else if (child.parent === t.group && child instanceof T.Mesh) child.geometry.dispose()
+    })
     t.group = undefined
     t.lod = -1
     active.delete(t)
@@ -1400,6 +1616,11 @@ export function createCity(scene: T.Scene, world: World) {
     }
     for (const b of t.buildings) buildHouse(l, b, detail)
     for (const p of t.props) streetProp(l, p, detail)
+    if (t.plants.length && addTrees) {
+      const planting = new T.Group()
+      g.add(planting)
+      addTrees(planting, t.plants, detail)
+    }
     l.labels.mesh(signage, g, false)
     l.solid.mesh(solid, g, detail === 2)
     l.glass.mesh(glass, g, false)
@@ -1444,5 +1665,5 @@ export function createCity(scene: T.Scene, world: World) {
     const item = queue.pop()!
     build(item.tile, item.level)
   }
-  return { update, obstacles }
+  return { update, obstacles, plantRoots: plantRoots as readonly CityPlant[] }
 }

@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import pathlib
+from clearance import fit_road_widths
 from heights import assign_heights
 import subprocess
 from places import enrich
@@ -219,14 +220,6 @@ for road in roads:
 lines = [LineString(r["points"]) for r in roads]
 surfaces = [segment.buffer(r["width"] / 2, quad_segs=5) for segment, r in zip(lines, roads)]
 paved = union_all(surfaces).simplify(0.045)
-promenade = union_all(
-    [
-        segment.buffer(
-            r["width"] / 2 + (2.4 if r["kind"] in ("primary", "secondary") else 1.35), quad_segs=5
-        )
-        for segment, r in zip(lines, roads)
-    ]
-).simplify(0.055)
 # Use footprint detections only in gaps. Reject road incursions, overlaps with
 # surveyed OSM footprints and tiny / degenerate detections. Negative IDs
 # refer to stable row numbers within this pinned Microsoft tile.
@@ -274,6 +267,28 @@ for record, ring, height in json.loads(gzip.decompress(tile.read_bytes())):
         }
     )
 print("Microsoft additions:", len(buildings) - osm_count)
+# Keep the initial nominal road envelope above for rejecting dubious ML hits.
+# Once all accepted footprints are fixed, fit and rebake the whole street graph.
+fit_road_widths(roads, buildings)
+lines = [LineString(r["points"]) for r in roads]
+surfaces = [segment.buffer(r["width"] / 2, quad_segs=5) for segment, r in zip(lines, roads)]
+paved = union_all(surfaces).simplify(0.045)
+# A continuous central strip wide enough for a car, including all bends
+# and the common points between adjacent ways.
+usable = paved.buffer(-1.55)
+assert usable.geom_type == "Polygon" and all(usable.covers(line) for line in lines), (
+    "Broken road or pinch point in the drivable network"
+)
+promenade = union_all(
+    [
+        segment.buffer(
+            r["width"] / 2 + (2.4 if r["kind"] in ("primary", "secondary") else 1.35), quad_segs=5
+        )
+        for segment, r in zip(lines, roads)
+    ]
+).simplify(0.055)
+walls = union_all([Polygon(b["points"]).buffer(0.035, quad_segs=3) for b in buildings])
+promenade = promenade.difference(walls)
 spawn_road = next(segment for segment, r in zip(lines, roads) if r["id"] == 1568693011)
 s = spawn_road.project(Point(730, 195))
 a = spawn_road.interpolate(s)
@@ -324,6 +339,21 @@ def triangles(g):
 # Walkable perimeter. No per-road rectangular caps, no coplanar asphalt patches.
 walk = promenade.difference(paved)
 kerb = walk.intersection(paved.buffer(0.225, quad_segs=3))
+# Estimate planting only between opposing coastal carriageways. Exclude junction
+# asphalt, the full stone kerb and narrow remnants at median noses.
+def coast_side(east):
+    return union_all([
+        line.buffer(road["width"] / 2 + 5.5, cap_style=2)
+        for road, line in zip(roads, lines)
+        if "Karadeniz Caddesi" in road["name"]
+        and road.get("oneway")
+        and (line.coords[-1][0] > line.coords[0][0]) == east
+    ])
+
+
+strip = coast_side(True).intersection(coast_side(False))
+median = walk.difference(kerb).intersection(strip).buffer(-0.2, quad_segs=2).buffer(0.18, quad_segs=2)
+print(f"Planted coastal median estimate: {median.area:.1f} m²")
 # A small inset prevents long skinny markings at acute junctions.
 inset = paved.buffer(-0.33, quad_segs=4).boundary
 edge = []
@@ -397,7 +427,8 @@ write(
         grass=triangles(green),
         sand=triangles(shore),
         road=triangles(paved),
-        walk=triangles(walk),
+        walk=triangles(walk.difference(median)),
+        median=triangles(median),
         curb=triangles(kerb),
         rims=linecoords(paved.boundary),
         edge=edge,

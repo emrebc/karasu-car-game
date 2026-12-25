@@ -1,5 +1,5 @@
 import { build } from 'vite'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 const dir = '.local/portable'
 await build({
   base: './',
@@ -17,7 +17,11 @@ const inline = async (rx, tag) => {
   html = html.replace(element, () => tag(text))
 }
 const packed = {}
-for (const name of ['sky.hdr', 'sail.glb', 'world/surfaces.json', 'world/yali.json']) {
+const materials = (await readdir('public/materials'))
+  .filter((n) => n.endsWith('.jpg'))
+  .sort()
+  .map((n) => 'materials/' + n)
+for (const name of [...materials, 'sky.hdr', 'sail.glb', 'world/surfaces.json', 'world/yali.json']) {
   packed[name] = (await readFile('public/' + name)).toString('base64')
 }
 await inline(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (s) => '<style>' + s + '</style>')

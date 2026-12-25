@@ -1,3 +1,4 @@
+import { asphalt, normal, grass, pavers } from './materials'
 import { groundLight } from './ground-light'
 import { asset } from './asset'
 import * as T from 'three'
@@ -51,6 +52,7 @@ type Baked = {
   sand: Surface
   road: Surface
   walk: Surface
+  median: Surface
   curb: Surface
   rims: Point[][]
   edge: Point[][]
@@ -69,14 +71,9 @@ const [district, baked] = await Promise.all([load<District>('yali'), load<Baked>
 
 // Seeded aggregate, frost cracks, paving joints and granular shoulders. The same
 // world-space UVs continue across junctions and changes of OSM way id.
-function surface(
-  kind: 'road' | 'ground' | 'walk' | 'sand' | 'paint',
-  base: number,
-  tone: number,
-  contrast: number,
-) {
+function surface(kind: 'sand' | 'paint', base: number, tone: number, contrast: number) {
   const canvas = document.createElement('canvas')
-  const n = kind === 'road' ? 1024 : 512
+  const n = 512
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d')!
   const img = ctx.createImageData(n, n),
@@ -110,46 +107,6 @@ function surface(
       px[i + 3] = 255
     }
   ctx.putImageData(img, 0, 0)
-  if (kind === 'road') {
-    ctx.lineCap = 'round'
-    for (let i = 0; i < 18; i++) {
-      let x = random() * n,
-        y = random() * n,
-        a = random() * Math.PI * 2
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      for (let j = 0; j < 8 + random() * 24; j++) {
-        a += random() - 0.5
-        x += Math.cos(a) * (random() * 15 + 2)
-        y += Math.sin(a) * (random() * 15 + 2)
-        ctx.lineTo(x, y)
-      }
-      ctx.lineWidth = random() * 2 + 0.4
-      ctx.strokeStyle = '#211d1a72'
-      ctx.stroke()
-    }
-  }
-  if (kind === 'ground') {
-    // Thin bristles break up the verge at a grazing angle.
-    for (let i = 0; i < 23000; i++) {
-      const x = random() * n,
-        y = random() * n
-      ctx.fillStyle = i % 2 ? '#d1c47456' : '#39492a87'
-      ctx.fillRect(x, y, 0.36 + random() * 0.72, 0.45 + random() * 1.72)
-    }
-  }
-  if (kind === 'walk') {
-    for (let y = 0; y < n; y += 32)
-      for (let x = -32 * ((y / 32) % 2); x < n; x += 64) {
-        ctx.strokeStyle = 'rgba(45,33,17,.3)'
-        ctx.lineWidth = 1.9
-        ctx.strokeRect(x, y, 64, 32)
-        ctx.fillStyle = 'rgba(255,240,210,.28)'
-        ctx.fillRect(x + 1, y + 1, 62, 1)
-        ctx.fillStyle = 'rgba(73,53,24,' + random() * 0.11 + ')'
-        ctx.fillRect(x + 1, y + 1, 62, 30)
-      }
-  }
   if (kind === 'paint') {
     // Broken paint at aggregate scale and small flakes worn away by traffic.
     for (let i = 0; i < 9500; i++) {
@@ -293,19 +250,25 @@ export function createWorld(scene: T.Scene) {
       polygonOffsetFactor: -depth,
       polygonOffsetUnits: -depth,
     })
-  const ground = surface('ground', 0x79734c, 46, 72)
-  plane(scene, baked.ground, -0.035, 32, standard(ground, 0.97), 'Yalı • toprak')
+  const ground = grass
+  const soil = standard(ground, 0.97)
+  soil.color.setRGB(0.74, 1.08, 0.71)
+  plane(scene, baked.ground, -0.035, 4.6, soil, 'Yalı • toprak')
   const park = standard(ground, 0.91)
-  park.color.set(0x9ede86)
-  plane(scene, baked.grass, -0.025, 15, park, 'Yalı • yeşil alan')
+  park.color.setRGB(0.55, 1.14, 0.46)
+  plane(scene, baked.median, 0.115, 2.7, park, 'Yalı • sahil refüjü')
+  plane(scene, baked.grass, -0.025, 3.4, park, 'Yalı • yeşil alan')
   plane(scene, baked.sand, -0.015, 9, standard(surface('sand', 0xd4bc94, 23, 43), 0.97), 'Karasu • kumsal')
-  const asphalt = surface('road', 0x514f4d, 17, 40)
   const pavement = standard(asphalt, 0.65)
-  pavement.bumpMap = asphalt
-  pavement.bumpScale = 0.022
-  plane(scene, baked.road, 0, 10, pavement, 'Yalı • asfalt')
-  const stones = surface('walk', 0x978f81, 33, 55)
-  plane(scene, baked.walk, 0.115, 4.8, standard(stones, 0.91), 'Yalı • kaldırımlar')
+  pavement.normalMap = normal
+  pavement.normalScale.set(0.29, 0.29)
+  pavement.color.setRGB(1.06, 1.38, 1.63)
+  plane(scene, baked.road, 0, 3.6, pavement, 'Yalı • asfalt')
+  const stones = standard(pavers, 0.9)
+  stones.color.setRGB(0.91, 1.13, 1.37)
+  stones.bumpMap = pavers
+  stones.bumpScale = 0.023
+  plane(scene, baked.walk, 0.115, 2.5, stones, 'Yalı • kaldırımlar')
   const concrete = surface('sand', 0xb0a690, 30, 44)
   plane(scene, baked.curb, 0.115, 1.1, standard(concrete, 0.85, 1), 'Yalı • bordür')
   const rims = new Batch(),

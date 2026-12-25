@@ -35,3 +35,13 @@ Chen X, Xiong J, Hou X, Liu Y, Wu Q, Zhang Z, Yuan Y. 2025. Global inequalities
 in building infrastructure: A three-dimensional building perspective based
 on remote sensing. Habitat International, 166, 103617.
 https://doi.org/10.1016/j.habitatint.2025.103617
+
+Estimated road centrelines and widths were adjusted locally to clear building
+footprints. Pavements were clipped to their available space. These dimensions
+describe the simulated street network.
+
+Visual reference for selected facades, kerbs and utilities on Dogu Karadeniz
+Caddesi: boracasli via Mapillary, June and November 2020. No photos bundled.
+https://www.mapillary.com/app/?pKey=817664549136094
+https://www.mapillary.com/app/?pKey=311060433763507
+Facade notes and additional references: src/city-profiles.ts and src/city.ts.

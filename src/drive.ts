@@ -13,9 +13,12 @@ type Wall = { x: number; z: number; dx: number; dz: number; inverse: number }
 const { sin, cos, abs, atan2, tanh, sqrt, min, max, exp, floor } = Math
 const clamp = (x: number, lo: number, hi: number) => min(hi, max(lo, x))
 const gears = [16, 26, 37, 50, 64, 79] // m/s at redline
-const wheelbase = 2.76
-const front = 1.43
-const rear = wheelbase - front
+// The origin bisects the axles. The tyre/body clearance excludes mirrors.
+export function shellFor(spec: { front: number; length: number; width: number }) {
+  return { front: spec.front, rear: spec.length - spec.front, radius: spec.width / 2 + 0.025 }
+}
+export const shell = shellFor({ front: 2.21, length: 4.686, width: 1.81 })
+
 const grid = 24
 const key = (x: number, z: number) => x * 65536 + z
 
@@ -39,6 +42,12 @@ export class Drive {
   private shift = 0
   private walls = new Map<number, Wall[]>()
 
+  private wheelbase = 2.84
+  private body = shell
+  setDimensions(spec: { front: number; length: number; wheelbase: number; width: number }) {
+    this.wheelbase = spec.wheelbase
+    this.body = shellFor(spec)
+  }
   constructor(spawn: Pose, buildings: Building[]) {
     this.reset(spawn)
     // Static grid populated once. Expand by the hull length so each step can
@@ -74,6 +83,9 @@ export class Drive {
   }
 
   step(input: Controls, dt: number, onRoad: boolean) {
+    const wheelbase = this.wheelbase,
+      front = wheelbase / 2,
+      rear = wheelbase - front
     const v = this.speed,
       s = abs(v),
       grip = onRoad ? 1 : 0.57
@@ -158,24 +170,25 @@ export class Drive {
   }
 
   private resolve(walls: Wall[], c: number, a: number) {
-    // Four overlapping disks approximate the shell. Resolve impulses at
+    const shell = this.body
+    // Five overlapping disks approximate the shell. Resolve impulses at
     // their contact points so a glancing strike can rotate the vehicle.
     for (let pass = 0; pass < 2; pass++)
       for (const w of walls) {
-        for (let k = -3; k <= 3; k += 2) {
-          const offset = 0.45 * k
+        for (let k = 0; k < 5; k++) {
+          const offset = shell.radius - shell.rear + (k / 4) * (shell.front + shell.rear - 2 * shell.radius)
           const x = this.x - w.x - a * offset,
             z = this.z - w.z - c * offset
           const t = clamp((x * w.dx + z * w.dz) * w.inverse, 0, 1)
           const dx = x - w.dx * t,
             dz = z - w.dz * t,
             dd = dx * dx + dz * dz
-          if (dd >= 0.96 * 0.96 || dd < 1e-12) continue
+          if (dd >= shell.radius * shell.radius || dd < 1e-12) continue
           const d = sqrt(dd),
             nx = dx / d,
             nz = dz / d
-          this.x += nx * (0.96 - d)
-          this.z += nz * (0.96 - d)
+          this.x += nx * (shell.radius - d)
+          this.z += nz * (shell.radius - d)
           const longitudinal = -a * nx - c * nz,
             lateral = c * nx - a * nz,
             lever = lateral * offset

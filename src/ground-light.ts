@@ -1,3 +1,4 @@
+import { curbPaint } from './seafront'
 import * as T from 'three'
 
 type Point = [number, number]
@@ -50,6 +51,11 @@ export function groundLight(
     if (!(ground instanceof T.Mesh && ground.material instanceof T.MeshStandardMaterial)) continue
     const material = ground.material
     const road = ground.name === 'Yalı • asfalt'
+    const curb = ground.name.startsWith('Yalı • bordür')
+    const grass =
+      ground.name === 'Yalı • yeşil alan' ||
+      ground.name === 'Yalı • toprak' ||
+      ground.name === 'Yalı • sahil refüjü'
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { contactMap: { value: texture }, contactCenter: { value: center } })
       shader.vertexShader =
@@ -65,6 +71,15 @@ export function groundLight(
             '#include <map_fragment>',
             `
         #include <map_fragment>
+        ${curb ? curbPaint : ''}
+        ${
+          grass
+            ? `
+          vec3 dry=texture2D(map,vec2(.71*groundXZ.x-.71*groundXZ.y,.71*groundXZ.x+.71*groundXZ.y)*.069).rgb;
+          diffuseColor.rgb*=clamp(.39+dry*5.1,vec3(.47),vec3(1.34));
+        `
+            : ''
+        }
         vec2 localXZ=(groundXZ-contactCenter)/128.;
         vec3 contact=texture2D(contactMap,localXZ+.5).rgb;
         contact*=1.-smoothstep(.38,.50,max(abs(localXZ.x),abs(localXZ.y)));
@@ -79,14 +94,15 @@ export function groundLight(
         `,
           )
     }
-    material.customProgramCacheKey = () => (road ? 'street-water' : 'ground-contact')
+    material.customProgramCacheKey = () =>
+      road ? 'street-water' : curb ? 'seafront-curb' : grass ? 'grass-contact' : 'ground-contact'
   }
   function stroke(path: Path2D, width: number, color: string) {
     ctx.lineWidth = width
     ctx.strokeStyle = color
     ctx.stroke(path)
   }
-  return (x: number, z: number) => {
+  return (x: number, z: number, roots: readonly import('./city').CityPlant[]) => {
     if (Math.abs(center.x - x) < 20 && Math.abs(center.y - z) < 20) return
     center.set(Math.round(x), Math.round(z))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -101,6 +117,16 @@ export function groundLight(
     }
     for (const radius of [0.24, 0.39, 0.55, 0.8, 1.2]) stroke(paths, radius, '#002c00')
     for (const radius of [0.47, 0.87, 1.23, 2.1, 3.2]) stroke(edges, radius, '#00002b')
+    for (const root of roots) {
+      if (Math.abs(root.x - center.x) > 67 || Math.abs(root.z - center.y) > 67) continue
+      const radius = root.kind === 'tree' ? 3.1 : 1.6
+      const shade = ctx.createRadialGradient(root.x, root.z, 0, root.x, root.z, radius)
+      shade.addColorStop(0, '#ff0000')
+      shade.addColorStop(0.25, '#ac0000')
+      shade.addColorStop(1, '#000000')
+      ctx.fillStyle = shade
+      ctx.fillRect(root.x - radius, root.z - radius, 2 * radius, 2 * radius)
+    }
     texture.needsUpdate = true
   }
 }

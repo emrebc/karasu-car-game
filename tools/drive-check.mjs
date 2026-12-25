@@ -3,7 +3,8 @@ const portable = process.argv.includes('--portable')
 // Browser test against the packaged game. No external map or test server required.
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { mkdir } from 'node:fs/promises'
+import { verifyClearance } from './gis/check-clearance.mjs'
+import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 await mkdir('test-results', { recursive: true })
 const server = portable ? null : await preview({ preview: { host: '127.0.0.1', port: 4198 } })
@@ -44,6 +45,18 @@ try {
   await page.waitForSelector('#loading', { state: 'hidden' })
   const start = await inspect()
   assert.ok(start.onRoad && start.buildings > 1000)
+  if (!apple && !portable) {
+    const objects = await page.evaluate(() => window.inspectRoadside())
+    assert.ok(objects.length > 0)
+    const { roads } = JSON.parse(await readFile('public/world/yali.json', 'utf8'))
+    console.log(
+      'Roadside clearance',
+      verifyClearance(
+        roads,
+        objects.map((points, i) => ({ id: 'prop ' + i, points })),
+      ),
+    )
+  }
   await shot('coast')
   await page.keyboard.down('w')
   await page.waitForFunction(() => window.inspectDrive().speed > 10)

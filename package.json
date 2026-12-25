@@ -15,7 +15,8 @@
     "verify:portable": "node tools/drive-check.mjs --portable",
     "verify:car": "node art/car/check.mjs",
     "verify:webkit": "node tools/drive-check.mjs --webkit",
-    "verify": "npm test && npm run verify:route && npm run build && npm run portable && npm run verify:shaders && npm run verify:drive && npm run verify:portable && npm run verify:webkit && npm run verify:car"
+    "verify": "npm test && npm run verify:route && npm run build && npm run portable && npm run verify:shaders && npm run verify:drive && npm run verify:portable && npm run verify:webkit && npm run verify:car && npm run verify:garage",
+    "verify:garage": "node tools/garage-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

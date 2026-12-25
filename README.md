@@ -1,6 +1,6 @@
 # Karasu • Yalı Mahallesi
 
-Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. KARA 54 S ile sahil yolundan ayrılabilir, haritadan bir ara sokak seçebilir ve yağmurdan sonra asfaltın nasıl değiştiğini görebilirsin.
+Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. Garajdaki altı otomobilden biriyle sahil yolundan ayrılabilir, haritadan bir ara sokak seçebilir ve yağmurdan sonra asfaltın nasıl değiştiğini görebilirsin.
 
 ![Doğu Karadeniz Caddesi](docs/karasu.jpg)
 
@@ -19,9 +19,12 @@ Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yere
 | R | Yakın yola dön |
 | Esc | Duraklat, hava ve görüntü ayarları |
 | Tab / mini harita | Büyük haritada konum ara |
+| G | Garajı aç ve aracı boya |
 | H / M | Göstergeler / ses |
 
 Haritada tekerlek, iki parmak veya +/− ile yakınlaştır, sürükleyerek gezin. Sokak, bina, site ve işletme araması Türkçe karakter olmadan da çalışır. Yakından bir binaya veya işaretli noktaya dokununca sarı halka aracın gideceği yakın yolu gösterir. **Işınlan** ile onayla. **Vazgeç** veya **Esc** seçimi temizler. Seçim yokken **Esc** sürüşe döner. “≈” işareti yaklaşık konum anlamına gelir. Google Haritalar ve Street View bağlantıları tarayıcıda ayrı açılır ve internet gerektirir.
+
+**Garaj** menüsünde bir model seç. Aracı sürükleyerek veya ok tuşlarıyla döndür. Renk örneğine tıklayınca adı ve kodu gösterilir. **Seç ve sür** tüm renk tercihlerini ve seçili aracı bu tarayıcıya kaydeder. **Esc** değişiklikleri uygulamadan menüye döner. Depolama engelliyse seçim oturum boyunca geçerli olur. [Araçlar ve boya kaynakları](art/car/README.md).
 
 Standart oyun kolunda sol çubuk yön, RT gaz, LT fren, A el freni, Y kamera, B kurtarma, Start duraklatma. Dokunmatik cihazda sol tarafta direksiyon, sağ tarafta gaz ve fren bulunur.
 
@@ -43,7 +46,7 @@ npm run dev
 
 Haritada 495 yol parçası ve 2.476 bina izi bulunur. Yerel aramada [Karasu Belediyesi adres listesindeki](https://www.turkiye.gov.tr/karasu-belediyesi-arsa-rayic-degeri-sorgulama-v2) 250 adın 59'u yol çizgisiyle eşleşiyor. Eşleşmeyenler haritaya yerleştirilmedi. 215 yerin 156'sı yaklaşık konumla gösteriliyor. Bir işletmenin listelenmesi güncel faaliyetini doğrulamaz.
 
-Yalnızca dokuz binanın kat veya yükseklik etiketi var. 2.199 yükseklik uydu verisinden, 268'i taban alanı ve bina türünden tahmin edildi. Cepheler, girişler, ağaçlar ve park etmiş araçlar temsili. Bu sürüm navigasyon için uygun değildir.
+Yalnızca dokuz binanın kat veya yükseklik etiketi var. 2.199 yükseklik uydu verisinden, 268'i taban alanı ve bina türünden tahmin edildi. Sahilde sınırlı sayıda cephede 2020 görüntüleri kullanıldı. Diğer cepheler, girişler ve ağaçlar temsili. Park edilmiş örnek araçlar kaldırıldı. Bu sürüm navigasyon için uygun değildir.
 
 - [Panorama deneyi ve kaynak kapsamı](tools/panorama/README.md)
 - [Harita verisi ve üretim](tools/gis/README.md) · [Atıflar](public/world/ATTRIBUTION.txt) · [HDRI, Three.js ve yazı tipleri](public/NOTICE.txt)

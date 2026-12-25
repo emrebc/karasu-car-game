@@ -1,8 +1,10 @@
+import { powerLine } from './seafront'
 import { readPad } from './gamepad'
 import { reflections } from './reflections'
 import './style.css'
 import * as T from 'three'
-import { createCar } from './car'
+import { chosen, paintKey, loadSelection, findModel, paintCar, retire, remember } from './car'
+import { createGarage } from './garage'
 import { Drive } from './drive'
 import { createCity } from './city'
 import { cameraClearance, streets, inside } from './navigation'
@@ -22,10 +24,16 @@ async function init() {
   const world = createWorld(scene),
     sky = skyAndSea(scene, world.coast)
   const clearance = cameraClearance(world.buildings)
-  const city = createCity(scene, world)
-  const s = new Drive(world.spawn, world.buildings.concat(city.obstacles)),
-    car = createCar(scene),
+  const { vegetation } = await import('./plants')
+  const city = createCity(scene, world, vegetation())
+  const roadside = city.obstacles.concat(powerLine(scene))
+  const s = new Drive(world.spawn, world.buildings.concat(roadside)),
+    selection = loadSelection(),
     near = streets(world.roads)
+  let model = findModel(selection.id),
+    car = model.createCar(scene)
+  paintCar(car, chosen(model.spec, selection.paints))
+  s.setDimensions(model.spec)
   const light = await sky
   const reflect = reflections(renderer, scene, camera, car.root)
   const audio = new Motor(),
@@ -129,6 +137,25 @@ async function init() {
     mode = (mode + 1) % 3
     notice(['Takip', 'Geniş takip', 'Kaput'][mode])
   }
+  const garage = createGarage(selection, (draft) => {
+    const next = findModel(draft.id)
+    if (next !== model) {
+      const replacement = next.createCar(scene)
+      retire(car)
+      car = replacement
+      model = next
+      s.setDimensions(model.spec)
+      s.reset({ x: s.x, z: s.z, yaw: s.yaw })
+      yaw = s.yaw
+      turn = 0
+    }
+    Object.assign(selection, draft)
+    const color = chosen(model.spec, selection.paints)
+    paintCar(car, color)
+    menu.close()
+    notice(remember(selection) ? model.spec.name + ' · ' + color[0] : 'Seçim yalnızca bu oturumda geçerli')
+  })
+  el('garageOpen').onclick = garage.open
   el('mapOpen').onclick = () => pause(true)
   el('resume').onclick = el('pause').onclick = () => pause()
   el('restart').onclick = () => reset({ ...near(world.spawn.x, world.spawn.z), ...world.spawn })
@@ -138,6 +165,7 @@ async function init() {
     if (!ui.cancel()) menu.close()
   }
   window.addEventListener('keydown', (e) => {
+    if (garage.visible()) return
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
     if ((e.code === 'Tab' && !menu.open) || e.code === 'Escape') {
       e.preventDefault()
@@ -145,6 +173,11 @@ async function init() {
       return
     }
     if (menu.open && e.target instanceof HTMLInputElement) return
+    if (e.code === 'KeyG') {
+      if (!menu.open) pause()
+      garage.open()
+      return
+    }
     if (e.code === 'KeyR') {
       reset()
       return
@@ -212,30 +245,38 @@ async function init() {
     yaw += Math.atan2(Math.sin(s.yaw - yaw), Math.cos(s.yaw - yaw)) * (1 - Math.exp(-dt * 7))
     const front = mode === 2 && !keys.has('KeyB'),
       dir = (front ? s.yaw : yaw) + turn + (keys.has('KeyB') ? Math.PI : 0)
-    const desired = mode === 1 ? 9.4 : 7
+    const desired =
+      mode === 1
+        ? 9.4
+        : 6.12 + (model.spec.length - model.spec.front - 2.476) * 0.75 + (model.spec.width - 1.81) * 1.1
     const d = front ? -1.08 : clearance(s.x, s.z, dir, desired)
     const lift = front ? 0 : Math.min(2.8, (desired - d) * 0.54)
     camera.position.set(
       s.x + Math.sin(dir) * d,
-      front ? 1.09 : lift + (mode === 1 ? 4.16 : 2.5),
+      front
+        ? model.spec.height * 0.76
+        : lift + (mode === 1 ? 4.16 : 2.16 + (model.spec.height - 1.442) * 0.59),
       s.z + Math.cos(dir) * d,
     )
     dest.set(
       s.x - Math.sin(dir) * 10,
-      front ? 0.28 : (mode === 1 ? -0.62 : -0.2) - lift * 2,
+      front ? 0.28 : (mode === 1 ? -0.62 : -0.3) - lift * 2,
       s.z - Math.cos(dir) * 10,
     )
     camera.lookAt(dest)
     camera.rotateZ(T.MathUtils.clamp(s.lateralG, -1, 1) * 0.013)
-    camera.fov = (front ? 65 : 51) + Math.min(11, speed * 0.24) + Math.max(0, 1.45 - camera.aspect) * 28
+    camera.fov =
+      (front ? 65 : mode === 1 ? 51 : 48) +
+      Math.min(11, speed * 0.24) +
+      Math.max(0, 1.45 - camera.aspect) * 28
     camera.updateProjectionMatrix()
     car.update(s, input, dt)
-    world.update(s.x, s.z)
+    world.update(s.x, s.z, city.plantRoots)
     city.update(s.x, s.z)
     light(s.x, s.z, t, weather)
     audio.tick(s, input.throttle, false, weather === 2)
     ui.update(road.name, t)
-    reflect(t, weather === 1 ? 2 : quality, avg > 21)
+    reflect(t, weather === 1 ? 2 : quality, avg > 21, car.root)
     renderer.render(scene, camera)
     if (!ready) {
       ready = true
@@ -257,7 +298,10 @@ async function init() {
   }
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
+      inspectRoadside: () => roadside.map((o) => o.points),
       inspectDrive: () => ({
+        vehicle: model.spec.id,
+        paint: paintKey(chosen(model.spec, selection.paints)),
         x: s.x,
         z: s.z,
         speed: s.speed,

@@ -4,7 +4,7 @@ Mahalle sınırı [OSM R11174169](https://www.openstreetmap.org/relation/1117416
 
 Geometriler `public/world/yali.json`, üçgenlenmiş yol ve zeminler `surfaces.json` içindedir. Mahalle genelindeki statik yüzeyler bellekte kalır. Şehir ayrıntıları yaklaşık 510 m yarıçap çevresinde, 96 m hücrelerde üç farklı ayrıntı seviyesinde üretilir. Bina ve çevre çarpışmaları çizim mesafesinden bağımsızdır.
 
-Gelecek cephe çalışmalarında bina kimliğiyle kaynak URL'si, gözlem tarihi, izin, görülen cephe ve güven düzeyi eşleştirilmelidir. Google Street View görüntüsü veya bu görüntülerden çıkarılan geometri kullanılmadı.
+Doğu Karadeniz Caddesi için [Haziran](https://www.mapillary.com/app/?pKey=817664549136094) ve [Kasım 2020](https://www.mapillary.com/app/?pKey=311060433763507) görünümlerindeki çatı, cam, bina dizisi ve renkler gözle yorumlandı. Fotoğraflar oyun paketine girmedi. `src/city-profiles.ts` içindeki 11 kimlik ve `src/city.ts` içindeki 2 kıyı yapısı bu tür görsel tahminler içeriyor. Kıyıdaki -15330 ve -31889 yapılarında ham uydu tahmininden daha alçak siluet çizilir. Refüj, bitkiler, bordür boyası, elektrik hattı ve direk aralıkları tahminidir. Google Street View görüntüsü veya bu görüntülerden çıkarılan geometri kullanılmadı.
 
 ## Ad araması ve kaynak ayrımı
 

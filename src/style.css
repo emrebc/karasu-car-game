@@ -189,6 +189,9 @@ output {
   border-radius: 32px;
   transition: opacity 0.5s;
 }
+#guide {
+  bottom: 1.5vh;
+}
 #guide span {
   display: flex;
   align-items: center;

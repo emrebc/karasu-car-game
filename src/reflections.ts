@@ -127,12 +127,20 @@ export function reflections(
       }
     })
   }
-  return (t: number, quality: number, slow: boolean) => {
+  return (t: number, quality: number, slow: boolean, active: T.Group) => {
+    if (active !== car) {
+      car = active
+      lastWeather = -1
+    }
     time.value = t
     rain.value = sun.intensity < 1 ? 1 : 0
     const changed = sun.intensity !== lastWeather
     lastWeather = sun.intensity
-    if (changed || probe.position.distanceToSquared(car.position) > (quality === 1 ? 38 : 62) ** 2) {
+    if (
+      changed ||
+      probe.position.distanceToSquared(car.position) >
+        (quality === 1 ? 6 : quality === 2 || slow ? 28 : 12) ** 2
+    ) {
       sunDir.value.copy(sun.position).sub(sun.target.position).normalize()
       refresh()
     }

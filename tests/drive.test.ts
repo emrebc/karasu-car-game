@@ -64,3 +64,45 @@ test('drifting cannot add momentum while the handbrake is applied', () => {
     assert.ok(Math.hypot(d.speed, d.lateralSpeed) <= 40)
   }
 })
+
+test('W205 front and rear overhangs stop against walls in both gears', () => {
+  for (const reverse of [true, false]) {
+    const z = reverse ? 12 : -12
+    const d = new Drive(spawn, [
+      {
+        height: 4,
+        points: [
+          [-8, z],
+          [8, z],
+          [8, 2 * z],
+          [-8, 2 * z],
+        ],
+      },
+    ])
+    run(d, reverse ? brake : gas, 7)
+    const gap = Math.abs(z - d.z)
+    assert.ok(Math.abs(gap - (reverse ? 2.476 : 2.21)) < 0.025)
+  }
+})
+
+test('changing the model changes steering radius and bumper reach', () => {
+  const a = new Drive(spawn, []),
+    b = new Drive(spawn, [])
+  b.setDimensions({ front: 2.241, length: 4.542, width: 1.852, wheelbase: 2.45 })
+  for (const d of [a, b]) run(d, { ...gas, steer: 0.5 }, 0.66)
+  assert.ok(Math.abs(b.yaw) > Math.abs(a.yaw))
+  const car = new Drive(spawn, [
+    {
+      height: 2,
+      points: [
+        [-6, -12],
+        [6, -12],
+        [6, -14],
+        [-6, -14],
+      ],
+    },
+  ])
+  car.setDimensions({ front: 2.475, length: 4.78, width: 2.03, wheelbase: 2.7 })
+  run(car, gas, 7)
+  assert.ok(Math.abs(car.z + 12 - 2.475) < 0.025)
+})
