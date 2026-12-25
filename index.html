@@ -149,9 +149,13 @@
       </div>
       <aside id="atlas" hidden>
         <div id="mapHead">
-          <div class="eyebrow" id="location">YALI MAHALLESİ</div>
-          <button id="expandMap">‹ Menü</button>
-          <button id="mapClose" aria-label="Haritayı kapat" title="Sürüşe dön">×</button>
+          <div class="brand"><img src="./mark.svg" alt="" /><b>KARASU</b><i></i><span>HARİTA</span></div>
+          <button id="expandMap">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg> Menü
+          </button>
+          <button id="mapClose" aria-label="Haritayı kapat" title="Sürüşe dön">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
         </div>
         <div id="searchBox">
           <svg viewBox="0 0 24 24">
@@ -170,8 +174,43 @@
           />
           <div id="mapResults" hidden></div>
         </div>
+
+        <section id="mapDock">
+          <div id="destination" aria-live="polite">
+            <div class="mapKicker"><span id="location"></span><span id="distance"></span></div>
+            <strong id="street"></strong>
+            <span id="mapDetails"></span>
+            <div id="hint"></div>
+            <div id="actions" hidden>
+              <button id="cancelTravel">Vazgeç</button>
+              <button id="confirmTravel">
+                Işınlan <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+              </button>
+            </div>
+            <div id="external">
+              <a id="googleMaps" target="_blank" rel="noopener noreferrer">Google Haritalar ↗</a>
+              <a id="streetView" target="_blank" rel="noopener noreferrer">Street View ↗</a>
+            </div>
+          </div>
+          <div id="explore">
+            <div class="mapKicker">Yakınındaki yerler</div>
+            <div id="categories" aria-label="Yakındaki yerleri filtrele">
+              <button aria-pressed="true" data-kind="all">Tümü</button>
+              <button aria-pressed="false" data-kind="shop">Market</button>
+              <button aria-pressed="false" data-kind="food">Yeme içme</button>
+              <button aria-pressed="false" data-kind="site">Site</button>
+            </div>
+            <div id="nearby"></div>
+          </div>
+        </section>
         <div id="mapFrame">
           <canvas tabindex="0" id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
+          <div id="north" aria-hidden="true">
+            K<svg viewBox="0 0 28 28">
+              <path d="M14 1 6 24l8-5z" fill="currentColor" />
+              <path d="M14 1l8 23-8-5z" fill="#87a2b1" />
+            </svg>
+          </div>
           <div id="zoom">
             <button id="zoomIn" aria-label="Haritayı yakınlaştır">+</button>
             <button id="zoomOut" aria-label="Haritayı uzaklaştır">−</button>
@@ -186,20 +225,13 @@
             </button>
           </div>
         </div>
-        <div id="destination">
-          <div aria-live="polite">
-            <strong id="street">Haritadan bir yol seç</strong>
-            <span id="mapDetails"></span
-            ><span id="hint">Yakınlaştırabilir ve haritayı sürükleyebilirsin.</span>
-          </div>
-          <div id="actions" hidden>
-            <button id="cancelTravel">Vazgeç</button>
-            <button id="confirmTravel">Işınlan</button>
-          </div>
+
+        <div id="layers">
+          <button id="toggleBuildings" aria-pressed="true"><i></i>Binalar</button>
+          <button id="togglePlaces" aria-pressed="true"><i></i>Yerler</button>
+          <button id="toggleStreets" aria-pressed="true"><i></i>Yol adları</button>
         </div>
         <footer>
-          <a id="googleMaps" target="_blank" rel="noopener noreferrer">Google Haritalar ↗</a>
-          <a id="streetView" target="_blank" rel="noopener noreferrer">Street View ↗</a>
           <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture</a>
           <a href="https://doi.org/10.5281/zenodo.13285155" target="_blank" rel="noopener">Chen vd. · GBHM</a>
           <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>

@@ -146,7 +146,9 @@ export class Drive {
     }
     const ease = 1 - exp(-9 * dt)
     this.lateralG += (((f + b) * (1 - low)) / 9.81 - this.lateralG) * ease
-    this.longitudinalG += (accel / 9.81 - this.longitudinalG) * ease
+    // Sprung mass responds more slowly in pitch than the tyre loads.
+    // Do not send a one-step transmission cut straight into the shell.
+    this.longitudinalG += (accel / 9.81 - this.longitudinalG) * (1 - exp(-4.75 * dt))
     this.slip += (clamp((max(abs(alphaF), abs(alphaR)) - 0.1) * 4, 0, 1) * (1 - low) - this.slip) * ease
     // Rotate momentum into the new chassis frame. This preserves kinetic
     // energy even in a high-speed slide with a locked rear axle.

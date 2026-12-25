@@ -23,7 +23,7 @@ for (const { points, width } of roads) {
 for (const b of buildings) {
   assert.ok(b.height > 0 && b.points.length >= 3 && b.points.flat().every(Number.isFinite))
 }
-for (const field of ['ground', 'grass', 'sand', 'road', 'walk', 'curb', 'median']) {
+for (const field of ['ground', 'outside', 'grass', 'sand', 'road', 'walk', 'curb', 'median']) {
   const [vertices, indices] = surface[field]
   assert.ok(vertices.length > 0 && vertices.every(Number.isFinite))
   assert.ok(
@@ -40,7 +40,7 @@ for (let i = 0; i < 600; i++) {
 }
 assert.ok(sim.speed > 20)
 console.log({
-  clearance: verifyClearance(roads, buildings, surface, models),
+  clearance: verifyClearance(roads, [...buildings, ...surface.skyline], surface, models),
   roadSegments: roads.length,
   km: meters / 1000,
   buildings: buildings.length,

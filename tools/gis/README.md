@@ -4,14 +4,15 @@ Oyunun harita verileri `public/world` içindedir. Oyun sırasında harita servis
 
 ## Aynı haritayı tekrar üretme
 
-Proje kökünde Python bağımlılıkları hazırsa aşağıdaki komutlar kayıtlı kesiti kullanır.
+Proje kökünde Python, Shapely 2.1, NumPy ve Pillow hazırsa aşağıdaki komutlar kayıtlı kesiti kullanır.
 
 ```sh
 .venv/bin/python tools/gis/extract.py
+node --test tests/gis.test.mjs
 npm run verify:route
 ```
 
-Yalnızca veri güncellemesi için `.venv/bin/python tools/gis/extract.py --refresh` kullanılabilir. Bu komut Nominatim ve Overpass üzerinden güncel verileri alır, Microsoft, Overture ve GBHM kaynaklarının sabit sürümlerini indirir, arşivleri ve iki JSON çıktısını yeniler. OpenStreetMap üzerinde yol kimlikleri değişirse başlangıç noktasının tekrar seçilmesi gerekebilir. Değişikliklerden sonra güzergâh testini yeniden çalıştırın.
+Yalnızca veri güncellemesi için `.venv/bin/python tools/gis/extract.py --refresh` kullanılabilir. Bu komut Nominatim ve Overpass üzerinden güncel verileri alır, Microsoft, Overture, GBHM ve Sentinel-2 kaynaklarının sabit sürümlerini okur, arşivleri ve iki JSON çıktısını yeniler. Uydu verilerini yenilemek için ayrıca pyproj ve rasterio gerekir. [Overpass sorgusu](yali.ql) çevredeki ilişkileri de denetlemeye imkân verir. Bu kesitte bağımsız bina izi ekleyen bir çokgen ilişkisi bulunmadı. Ham sorgudaki gereksiz etiketler yerel arşive girmez. OpenStreetMap üzerinde yol kimlikleri değişirse başlangıç noktasının tekrar seçilmesi gerekebilir. Değişikliklerden sonra güzergâh testini yeniden çalıştırın.
 
 ## Kaynaklar ve kullanım koşulları
 
@@ -22,9 +23,12 @@ Yalnızca veri güncellemesi için `.venv/bin/python tools/gis/extract.py --refr
 
 - 41,11° kuzey ve 30,69° doğu konumunda yerel metre koordinatları kullanılır. X doğuya, Z güneye ilerler. İlçe ölçeğinde düzlemsel bir yaklaşımdır. Zemin düzdür.
 - 5,245 km²'lik yaklaşık oyun alanında 495 yol parçası vardır. 101,84 km toplam uzunluk bölünmüş yolların yönlerini ayrı sayar ve mahalle sınırındaki kavşaklarda 12 metrelik pay içerir.
-- Yol genişlikleri eksik olduğunda yol sınıfından türetilir. Kaldırımlar, geçitler, şerit çizgileri, yön okları ve mazgallar görsel tahminlerdir.
-- 1.070 bina tabanı OSM verisinden gelir. Çakışmalar elendikten sonra Microsoft kaynağından 1.406 ek taban kalır. Negatif kimlikler Microsoft kaynak satırının eksi işaretli halidir.
-- 2.476 binanın 9'unda yükseklik ya da kat etiketi vardır. Altısında doğrudan yükseklik, üçünde kat sayısı bulunur. Kat sayısı 3,1 metreyle çarpılır. 2.199 yükseklik GBHM uydu tahmininden, 268 yükseklik taban alanı ve bina türünden elde edilir. Türetilmiş tüm yükseklikler `estimated` işareti taşır. `heightSource` kaynağı belirtir. Dış cepheler modellenmiştir. Google Street View görüntüleri kullanılmamıştır.
+- 495 sürüş parçasının hiçbirinde OSM genişlik etiketi bulunmuyor. Dört adet 4 m genişlik etiketi Karasu Kanalı'na ait. Her yolun `widthEstimated` alanı bu nedenle doğru, `widthSource` alanı yöntem bilgisini taşıyor. İstanbul Caddesi'nin iki kesitinde üç şerit için 3 × 3,2 m ayrıldı. Üç ana yol kesitinde en az ikişer yaya geçidinin eksene dik izdüşümü, iki garaj yolunda servis yolu etiketi kullanıldı.
+- 11 dar sokakta eksene dik, iki yanda cephe bulan en az dört örnek 7 m aralıklarla toplandı. Karşılıklı cephe mesafelerinin alt çeyreğinden iki yanda 1,35 m kaldırım ve 1,2 m çekme payı çıkarıldı. Kalan 477 kesitte yol sınıfı kullanıldı. Son çakışma düzeltmelerinden önceki genişlikler değişen parçalarda `nominalWidth` alanında saklanır. Önceki kesite göre 18 genişlik değişti.
+- 1.070 bina tabanı OSM, 1.411 taban Microsoft kaynaklıdır. Negatif kimlikler Microsoft kaynak satırının eksi işaretli halidir. Eski 2.476 taban korundu. Önceki yakınlık filtresinden elenen beş aday, boş zeminde 200–2.000 m² alan, en az 60 cm yapı aralığı, 75 cm yol payı, üç tarihte de kiremit tonlu çatı ve GBHM yükseklik sinyaliyle eklendi. Bu kayıtların `confirmation` değeri `Sentinel-2+GBHM`. Overture'daki aynı Microsoft tabanları ikinci kaynak sayılmadı.
+- 2.481 tabanın altısında OSM yüksekliği, üçünde OSM kat sayısı var. Katlar 3,1 m katsayısıyla yüksekliğe çevrildi. Altı sahil yapısında [fotoğraf incelemesinden](../../src/city-profiles.ts) yaklaşık görünür kat sayısı ve yükseklik alındı. Kalan 2.117 yükseklik GBHM, 349 yükseklik taban alanı ve bina türüyle tahmin edildi. `estimated` tüm türetilmiş yüksekliklerde doğru, `heightSource` ve `levelsSource` bağımsız alanlardır.
+- 158 çevre kaydı arasında 32 ağaç, 13 trafik ışığı, 12 yol ver işareti, altı geçit, üç okul, 10 havuz, bisiklet yolu, kanal ve yaya köprüleri var. `bearing` yerel +X ekseninden +Z'ye doğru radyandır. Altı geçit yol eksenine taşındı. Diğer yol işaretlemelerinde görsel tahminler bulunur. 174 yapı, merkezi ve alanının en az %65'i aynı etiketli bölge içindeyse o bölgeyle ilişkilendirildi. Arazi kullanım etiketleri binanın işlevini tek başına doğrulamaz.
+- [Sahil Parkı](https://www.openstreetmap.org/way/391941024) alanı kıyının yaklaşık 79 m gerisinde biter. Kıyı hattı korunur. Yol ve yapı boşlukları dışarıda bırakılınca park içindeki tahmini döşeme alanı 25.824 m² olur. OSM su kanalı, havuz, otopark, saha, yaya yolu, avlu ve çakıl yüzeyleri ayrı katmanlardadır.
 - `yali.json` sınırı, kıyı hattını, geometrileri ve başlangıç konumunu içerir. `surfaces.json` ise kesişimleri birleştirilmiş yüzeyleri ve yol işaretlerini içerir.
 
 ## Yer adları ve adresler
@@ -37,15 +41,27 @@ Yalnızca veri güncellemesi için `.venv/bin/python tools/gis/extract.py --refr
 
 ## Uydu tahmini
 
-[Chen ve diğerleri, GBHM 10 m](https://doi.org/10.5281/zenodo.13285155) Sentinel tabanlı yükseklik verisi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) kapsamında kullanılır. `--refresh` için curl ve bsdtar gerekir. `GBH_lonA030_latA040.tif` dosyasından mahalle çevresi kırpılır. Bir bina içinde merkezi bulunan, 2,5–45 metre aralığındaki hücrelerin medyanı alınır. Küçük veya bitişik yapılarda hata büyük olabilir. [Makale](https://doi.org/10.1016/j.habitatint.2025.103617) ve [tam atıf](../../public/world/ATTRIBUTION.txt) dağıtım bilgileri arasındadır.
+[Chen ve diğerleri, GBHM 10 m](https://doi.org/10.5281/zenodo.13285155) Sentinel tabanlı yükseklik verisi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) kapsamında kullanılır. `--refresh` için curl ve bsdtar gerekir. `GBH_lonA030_latA040.tif` dosyasından mahalle çevresi kırpılır. Merkezi ve alanının en az yarısı bina içinde kalan 2,5–45 m aralığındaki hücrelerin medyanı alınır. `heightSamples` kullanılan hücre sayısıdır. Küçük veya bitişik yapılarda hata büyük olabilir. [Makale](https://doi.org/10.1016/j.habitatint.2025.103617) ve [tam atıf](../../public/world/ATTRIBUTION.txt) dağıtım bilgileri arasındadır.
 
+## Çatı ve cephe renkleri
+
+OSM kesitinde boya ve çatı rengi etiketi bulunmuyor. 13 cephe tonu ve iki çatı tonu tarihli fotoğraflardaki yaklaşık görünüme dayanır. Tam kaynak listesi [atıf dosyasında](../../public/world/ATTRIBUTION.txt). Sokak fotoğrafları ve bunlardan kesilmiş dokular dağıtımda yer almaz.
+
+1.201 binada [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) 36TUL karosunun 12 Temmuz, 27 Temmuz ve 21 Ağustos 2026 tarihli 10 m çözünürlüklü RGB gözlemlerinden çatı tonu tahmin edildi. Her sahnede bina tabanının en az %70'ini kapladığı piksellerin medyanı alınır. En az bir pikselde kaplama %84'ü geçmelidir. Renk sınıfı en az iki tarihte, tek pikselli tabanlarda üç tarihte aynı olmalıdır. Aşırı parlak, gölgeli ve yeşile kayan örnekler elenir. `roofSamples` piksel sayısı, `roofColor` oyun paletindeki yaklaşık karşılık, `roofColorSource` ise kaynaktır. Geri kalan tabanlarda görsel tercihi çizim katmanı yapar. Uydu çatı rengi cepheye aktarılmaz. Geometrisi değişmiş bir binaya eski örnekler uygulanmaz.
 
 ## Yol ve bina çakışma testi
 
-`clearance.py`, bina tabanlarını sabit tutarak yol eksenlerine yerel düzeltmeler uygular. Aynı yerdeki kavşak düğümleri birlikte hareket eder. Kaynak veride birbirine temas eden 1.085 yol çifti korunur. Eksen düzeltmesi en fazla 3,75 metredir. Bu kesitte 25 yol parçası daraltılmıştır. En dar kesit 208. Sokak'ta 3,7 metredir. Yol kenarının bina tabanına mesafesi en az 55 cm olarak hesaplanır. Kaldırımlar bina sınırına 3,5 cm kala kesilir. Bu genişlikler oyun içi tahmindir.
+`clearance.py`, bina tabanlarını sabit tutarak yol eksenlerine yerel düzeltmeler uygular. Aynı yerdeki kavşak düğümleri birlikte hareket eder. Kaynak veride birbirine temas eden 1.085 yol çifti korunur. Eksen düzeltmesi en fazla 3,75 metredir. Bu kesitte 23 yol parçası daraltılmıştır. En dar kesit 208. Sokak'ta 3,9 metredir. Yol kenarının bina tabanına mesafesi en az 55 cm olarak hesaplanır. Kaldırımlar bina sınırına 3,5 cm kala kesilir. Bu genişlikler oyun içi tahmindir.
 
 - Üretimde `extract.py`, asfaltın her kenarından 1,55 metre çıkarıldığında tüm eksenleri kapsayan tek bağlantılı bir sürüş alanı kaldığını kontrol eder. Böylece oyun aracına ayrılan orta koridor en az 3,1 metre genişliğindedir.
-- `npm run verify:route` yalnızca dağıtıma çıkan iki JSON dosyasını kullanır. Python bağımlılığı olmadan her yolun tam genişliğini, asfalt, kaldırım ve bordür üçgenlerini, olukları, iki tür çizgiyi, geçitleri, yön oklarını ve mazgalları bina çokgenleriyle karşılaştırır. Tek bir temas testi başarısız kılar. Buna ek olarak, yol eksenine paralel iki sürüş yönünde de altı modelin tamponlarının duvara değmeyeceğini sınar. Oyun içinde ayrıca üretilen ağaçlar, direkler ve balkonlar bu veri kontrolüne dahil değildir.
-- İlk kesitte asfalt 127, kaldırım 382, bordür 158 bina tabanıyla kesişiyordu. Düzeltilen kesitte üç sayı da sıfırdır. 2.476 bina tabanı değişmemiştir.
+- `node --test tests/gis.test.mjs
+npm run verify:route` yalnızca dağıtıma çıkan iki JSON dosyasını kullanır. Python bağımlılığı olmadan her yolun tam genişliğini, asfalt, kaldırım ve bordür üçgenlerini, olukları, iki tür çizgiyi, geçitleri, yön oklarını ve mazgalları bina çokgenleriyle karşılaştırır. Tek bir temas testi başarısız kılar. Buna ek olarak, yol eksenine paralel iki sürüş yönünde de altı modelin tamponlarının duvara değmeyeceğini sınar. Oyun içinde ayrıca üretilen ağaçlar, direkler ve balkonlar bu veri kontrolüne dahil değildir.
+- İlk kesitte asfalt 127, kaldırım 382, bordür 158 bina tabanıyla kesişiyordu. Düzeltilen kesitte üç sayı da sıfırdır. Yeni sekiz yüzeyin üçgenleri de bina çakışması denetiminden geçer. Üretim sırasında taban kimlikleri, çokgen geçerliliği, karşılıklı alan çakışmaları ve deniz kesişimleri kontrol edilir.
 - Refüj tahmini karşı yönlerde ilerleyen iki sahil yolunun tampon bölgelerindeki kesişimden üretilir. Refüj üçgenleri de bina denetiminden geçer.
 - Tarayıcıdaki `verify:drive` testi ağaç gövdesi, bank, elektrik hattı ve ışık direği gibi nesnelerin gerçek çarpışma çokgenlerini yol genişlikleriyle karşılaştırır.
+
+## Sınırın karşı tarafı
+
+`backdrop.py` aynı arşivlerdeki bina ve yol izlerini mahalle dışındaki 265 metrelik şeritte ayrıca işler. Bu kesitte 173 OSM ve 360 Microsoft bina izi var. Yükseklik sıralaması mahalle içindeki yöntemle aynı. Bu yapılar `surfaces.json` içindeki `skyline` dizisinde, yollar `outside` yüzeyinde. Arka plan yalnızca görüntü ve gölgeler için kullanılır. Yalı'nın 2.481 bina sayısına, adreslere, çarpışma nesnelerine, sürüş alanına veya ışınlanma hedeflerine eklenmez. Çevre yollarının genişlikleri etiket veya yol sınıfı üzerinden yaklaşık hesaplanır.
+
+Yalı sınırını izleyen bir yolun ortası bazen dışarıda kalır. Harita, adla aranan bir cadde için aynı adlı yolun içeride kalan kısmını tarar. Diğer hedeflerde kayıtlı konumu korur ve en fazla 85 m uzakta bir yol noktası gösterir. Başlıktaki kuş uçuşu mesafe aracın hedefe uzaklığı, yol adının yanındaki değer ışınlanma noktasının hedefe uzaklığıdır. Aramada koordinatı olan 312 kaydın iki farklı yaklaşım yönü için sınır ve eksen testi bulunur.

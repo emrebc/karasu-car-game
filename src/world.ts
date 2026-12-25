@@ -10,6 +10,14 @@ export type Road = {
   name: string
   kind: string
   nameSource?: string
+  lanes?: number
+  speedLimit?: number
+  surface?: string
+  sidewalk?: string
+  sidewalkWidth?: number
+  widthSource?: string
+  widthEstimated?: boolean
+  nominalWidth?: number
   oneway: boolean
   id: number
 }
@@ -23,6 +31,19 @@ export type Building = {
   source?: string
   heightSource?: string
   levels?: number
+  levelsSource?: string
+  wallColor?: string
+  roofColor?: string
+  wallMaterial?: string
+  roofMaterial?: string
+  roofShape?: string
+  colorSource?: string
+  roofColorSource?: string
+  confirmation?: string
+  heightSamples?: number
+  roofSamples?: number
+  zoneId?: number
+  zone?: string
   addresses?: string[]
 }
 export type Place = {
@@ -36,7 +57,21 @@ export type Place = {
   address?: string
   source?: string
 }
+export type MapFeature = {
+  id: number
+  kind: string
+  points: Point[]
+  name?: string
+  surface?: string
+  width?: number
+  direction?: string
+  roadId?: number
+  bearing?: number
+  crossing?: string
+  sport?: string
+}
 type District = {
+  features: MapFeature[]
   places: Place[]
   roads: Road[]
   buildings: Building[]
@@ -47,6 +82,16 @@ type District = {
 }
 type Surface = [number[], number[]]
 type Baked = {
+  outside: Surface
+  skyline: Building[]
+  plaza: Surface
+  pool: Surface
+  parking: Surface
+  paths: Surface
+  channel: Surface
+  pitch: Surface
+  yard: Surface
+  gravel: Surface
   ground: Surface
   grass: Surface
   sand: Surface
@@ -240,6 +285,30 @@ class Batch {
   }
 }
 
+// Rasterise just the inland boundary of the mapped beach, in metres.
+// A metre-space height per column lets the soil shader extend the dry edge
+// several metres, independently of the sea's animated high-water line.
+function beachEdge([vertices, indices]: Surface) {
+  const n = 8192
+  const edge = new Float32Array(n).fill(-4096)
+  for (let i = 0; i < indices.length; i++) {
+    const p = indices[i] * 2,
+      q = indices[i % 3 === 2 ? i - 2 : i + 1] * 2
+    const [a, b] = vertices[p] < vertices[q] ? [p, q] : [q, p]
+    const x = vertices[a],
+      z = vertices[a + 1],
+      dx = vertices[b] - x
+    if (dx < 1e-6) continue
+    for (let j = Math.ceil(x); j <= vertices[b]; j++) {
+      const k = j + n / 2
+      edge[k] = Math.max(edge[k], z + ((vertices[b + 1] - z) * (j - x)) / dx)
+    }
+  }
+  const data = new T.DataTexture(edge, n, 1, T.RedFormat, T.FloatType)
+  data.magFilter = data.minFilter = T.NearestFilter
+  data.needsUpdate = true
+  return data
+}
 export function createWorld(scene: T.Scene) {
   const standard = (map: T.Texture, roughness: number, depth = 0) =>
     new T.MeshStandardMaterial({
@@ -252,20 +321,58 @@ export function createWorld(scene: T.Scene) {
     })
   const ground = grass
   const soil = standard(ground, 0.97)
-  soil.color.setRGB(0.74, 1.08, 0.71)
+  soil.color.setRGB(0.87, 1.21, 0.85)
   plane(scene, baked.ground, -0.035, 4.6, soil, 'Yalı • toprak')
   const park = standard(ground, 0.91)
-  park.color.setRGB(0.55, 1.14, 0.46)
+  park.color.setRGB(0.76, 1.37, 0.83)
   plane(scene, baked.median, 0.115, 2.7, park, 'Yalı • sahil refüjü')
   plane(scene, baked.grass, -0.025, 3.4, park, 'Yalı • yeşil alan')
-  plane(scene, baked.sand, -0.015, 9, standard(surface('sand', 0xd4bc94, 23, 43), 0.97), 'Karasu • kumsal')
+  const goldenSand = surface('sand', 0xd4bc94, 23, 43)
+  plane(scene, baked.sand, -0.015, 9, standard(goldenSand, 0.97), 'Karasu • kumsal')
+  // The importer clips these land-use polygons around the road network.
+  // Keep their skins below paths, foundations and raised paving.
+  const mapped = (
+    surfaceData: Surface | undefined,
+    y: number,
+    scale: number,
+    name: string,
+    base: T.Texture,
+    roughness: number,
+    tint: number,
+  ) => {
+    if (!surfaceData?.[1].length) return
+    const m = standard(base, roughness)
+    m.color.setHex(tint)
+    plane(scene, surfaceData, y, scale, m, 'Yalı • ' + name)
+  }
+  const granite = surface('sand', 0xbfb7a7, 19, 44)
+  const slabs = granite.image as HTMLCanvasElement
+  const joints = slabs.getContext('2d')!
+  joints.fillStyle = '#4b4b457d'
+  for (let i = 0; i < 512; i += 32) {
+    joints.fillRect(i, 0, 0.93, 512)
+    joints.fillRect(0, i, 512, 0.93)
+  }
+  joints.fillStyle = '#575859a9'
+  joints.fillRect(0, 0, 16, 512)
+  joints.fillRect(0, 0, 512, 16)
+  mapped(baked.plaza, 0.016, 8.4, 'sahil meydanı', granite, 0.77, 0xfffefa)
+  mapped(baked.yard, -0.021, 3.7, 'avlular', pavers, 0.88, 0xe4dbca)
+  mapped(baked.pitch, -0.018, 2.74, 'spor sahası', grass, 0.88, 0x8fe6ac)
+  mapped(baked.parking, -0.011, 3.27, 'otopark', asphalt, 0.81, 0xe8e7ea)
+  mapped(baked.paths, -0.005, 2.15, 'patikalar', pavers, 0.87, 0xe4d6c2)
+  mapped(baked.channel, -0.008, 5.64, 'kanal', surface('sand', 0x486a66, 12, 17), 0.34, 0xffffff)
+  mapped(baked.pool, 0.018, 2.58, 'havuz', surface('sand', 0x35969b, 16, 21), 0.19, 0xffffff)
   const pavement = standard(asphalt, 0.65)
   pavement.normalMap = normal
   pavement.normalScale.set(0.29, 0.29)
-  pavement.color.setRGB(1.06, 1.38, 1.63)
+  pavement.color.setRGB(1.21, 1.48, 1.68)
+  // Share reflections and world-space road UVs across the district edge.
+  plane(scene, baked.outside, -0.005, 3.6, pavement, 'Karasu • sınır ötesi yollar')
   plane(scene, baked.road, 0, 3.6, pavement, 'Yalı • asfalt')
+  mapped(baked.gravel, 0.004, 2.8, 'stabilize', surface('sand', 0x938b79, 53, 99), 0.93, 0xffffff)
   const stones = standard(pavers, 0.9)
-  stones.color.setRGB(0.91, 1.13, 1.37)
+  stones.color.setRGB(1.06, 1.24, 1.42)
   stones.bumpMap = pavers
   stones.bumpScale = 0.023
   plane(scene, baked.walk, 0.115, 2.5, stones, 'Yalı • kaldırımlar')
@@ -281,7 +388,7 @@ export function createWorld(scene: T.Scene) {
       const [x, z] = path[i - 1],
         [u, v] = path[i],
         j = rims.positions.length / 3
-      rims.positions.push(x, -0.015, z, x, 0.115, z, u, 0.115, v, u, -0.015, v)
+      rims.positions.push(x, -0.046, z, x, 0.115, z, u, 0.115, v, u, -0.046, v)
       const length = Math.hypot(u - x, v - z)
       const a = distance / 6.4,
         b = (distance += length) / 6.4
@@ -354,7 +461,10 @@ export function createWorld(scene: T.Scene) {
   for (const [x, z, a, w] of baked.drains) {
     const c = Math.cos(a),
       d = Math.sin(a)
-    for (let i = 0; i < 8; i++) drains.strip(x, z, c, d, 0.09 * i, 0.09 * i + 0.058, w - 0.38, w - 0.065)
+    drains.strip(x, z, c, d, -0.018, 0.729, w - 0.417, w - 0.389)
+    drains.strip(x, z, c, d, -0.018, 0.729, w - 0.069, w - 0.042)
+    drains.strip(x, z, c, d, -0.018, 0.729, w - 0.238, w - 0.224)
+    for (let i = 0; i < 9; i++) drains.strip(x, z, c, d, 0.083 * i, 0.083 * i + 0.047, w - 0.389, w - 0.069)
   }
   edge.add(scene, standard(surface('paint', 0xada99c, 76, 99), 0.82, 2), 'Yalı • şeritler')
   drains.add(
@@ -372,6 +482,14 @@ export function createWorld(scene: T.Scene) {
   return {
     ...district,
     buildings: [...district.buildings],
-    update: groundLight(scene, district.buildings, baked.track, baked.rims),
+    skyline: baked.skyline,
+    update: groundLight(
+      scene,
+      [...district.buildings, ...baked.skyline],
+      baked.track,
+      baked.rims,
+      beachEdge(baked.sand),
+      goldenSand,
+    ),
   }
 }

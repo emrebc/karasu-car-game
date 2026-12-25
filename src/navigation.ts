@@ -1,5 +1,5 @@
 type Point = [number, number]
-type Street = { points: Point[]; width: number; name: string }
+type Street = { points: Point[]; width: number; name: string; oneway?: boolean; id?: number }
 export function streets(roads: Street[]) {
   const segments = roads
     .flatMap((r) =>
@@ -51,7 +51,9 @@ export function streets(roads: Street[]) {
     return {
       x: u,
       z: v,
-      yaw: s.angle + (Math.cos(s.angle - yaw) < 0 ? Math.PI : 0),
+      yaw: s.angle + (!s.r.oneway && Math.cos(s.angle - yaw) < 0 ? Math.PI : 0),
+      oneway: !!s.r.oneway,
+      roadId: s.r.id,
       name: s.r.name || 'Yalı Mahallesi',
       distance,
       onRoad: distance < s.r.width / 2 + 0.4,
@@ -102,4 +104,11 @@ export function cameraClearance(buildings: { points: Point[] }[]) {
     }
     return d
   }
+}
+
+// A hard stop at a wall, a damped extension as soon as it clears.
+// Retain the current camera mode's nominal length when switching views.
+export function followDistance(previous: number, available: number, dt: number) {
+  if (previous <= 0 || available <= previous) return available
+  return available + (previous - available) * Math.exp(-dt * 6.5)
 }

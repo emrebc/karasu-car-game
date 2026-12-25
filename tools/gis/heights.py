@@ -13,7 +13,7 @@ import struct
 import subprocess
 from statistics import median
 import math
-from shapely import Point, Polygon
+from shapely import Point, Polygon, box
 
 HEIGHTS = Path(__file__).parent / "snapshot" / "gbhm.json.gz"
 URL = "https://zenodo.org/api/records/13285155/files/GBH_lonA030.rar/content"
@@ -117,10 +117,14 @@ def assign_heights(buildings, project, snapshot, refresh):
             ):
                 v = cells[j][i]
                 if 250 <= v <= 4500 and p.covers(Point(x0 + dx * (i + 0.5), z0 + dz * (j + 0.5))):
-                    values.append(v / 100)
+                    cell = box(x0 + dx * i, z0 + dz * j, x0 + dx * (i + 1), z0 + dz * (j + 1))
+                    # Reject cells dominated by other roofs, paved areas or vegetation.
+                    if p.intersection(cell).area >= 0.5 * dx * dz:
+                        values.append(v / 100)
         b["estimated"] = True
         if values:
             b["heightSource"] = "GBHM"
+            b["heightSamples"] = len(values)
             b["height"] = round(median(values), 2)
         else:
             levels = (

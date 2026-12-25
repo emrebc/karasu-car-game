@@ -60,6 +60,43 @@ try {
         path: 'test-results/car/' + (id === 'mercedes' ? '' : id + '-') + name + '.png',
       })
     }
+    for (const view of ['front', 'back', 'side', 'top']) {
+      const holes = await page.evaluate(
+        ({ view, spec, axles }) => {
+          window.elevation(view)
+          if (view !== 'side') return 0
+          // A visible studio backdrop above the tire indicates a gap between
+          // wheel liner and fender. Sample only the upper half of each arch.
+          const source = document.querySelector('canvas')
+          const copy = document.createElement('canvas')
+          copy.width = source.width
+          copy.height = source.height
+          const context = copy.getContext('2d')
+          context.drawImage(source, 0, 0)
+          const { data } = context.getImageData(0, 0, copy.width, copy.height)
+          const origin = spec.length * 0.5 - spec.front
+          const row = Math.round(copy.height / 2 + (spec.height * 0.5 - 0.75) * 250)
+          let count = 0
+          for (const axle of axles) {
+            const center = Math.round(copy.width / 2 + (axle - origin) * 250)
+            for (let y = row; y < row + 83; y++)
+              for (let x = center - 67; x <= center + 67; x++) {
+                const i = (y * copy.width + x) * 4
+                if (
+                  Math.abs(data[i] - data[0]) < 3 &&
+                  Math.abs(data[i + 1] - data[1]) < 3 &&
+                  Math.abs(data[i + 2] - data[2]) < 3
+                )
+                  count++
+              }
+          }
+          return count
+        },
+        { view, spec, axles },
+      )
+      assert.equal(holes, 0, id + ' wheel arch background leak')
+      await page.locator('canvas').screenshot({ path: 'test-results/car/ortho/' + id + '-' + view + '.png' })
+    }
   }
   assert.deepEqual(errors, [])
 } finally {

@@ -1,5 +1,6 @@
 import { curbPaint } from './seafront'
 import * as T from 'three'
+import { wear } from './materials'
 
 type Point = [number, number]
 
@@ -11,6 +12,8 @@ export function groundLight(
   buildings: { points: Point[] }[],
   tracks: [Point[], number][],
   rims: Point[][],
+  beachEdge: T.Texture,
+  sandPattern: T.Texture,
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
@@ -52,12 +55,26 @@ export function groundLight(
     const material = ground.material
     const road = ground.name === 'Yalı • asfalt'
     const curb = ground.name.startsWith('Yalı • bordür')
+    const paver = ground.name === 'Yalı • kaldırımlar' || ground.name === 'Yalı • patikalar'
+    const paint = ground.name === 'Yalı • şeritler'
+    const soil = ground.name === 'Yalı • toprak'
+    const sand = ground.name === 'Karasu • kumsal'
+    const lawn = ground.name === 'Yalı • sahil refüjü'
     const grass =
       ground.name === 'Yalı • yeşil alan' ||
       ground.name === 'Yalı • toprak' ||
       ground.name === 'Yalı • sahil refüjü'
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { contactMap: { value: texture }, contactCenter: { value: center } })
+      Object.assign(shader.uniforms, {
+        wearMap: { value: wear },
+        contactMap: { value: texture },
+        contactCenter: { value: center },
+      })
+      if (soil)
+        Object.assign(shader.uniforms, {
+          beachEdge: { value: beachEdge },
+          sandPattern: { value: sandPattern },
+        })
       shader.vertexShader =
         'varying vec2 groundXZ;\n' +
         shader.vertexShader.replace(
@@ -65,24 +82,83 @@ export function groundLight(
           '#include <begin_vertex>\ngroundXZ=position.xz;',
         )
       shader.fragmentShader =
-        'uniform sampler2D contactMap; uniform vec2 contactCenter; varying vec2 groundXZ;\n' +
+        (soil ? 'uniform sampler2D beachEdge; uniform sampler2D sandPattern;\n' : '') +
+        'uniform sampler2D contactMap; uniform sampler2D wearMap; uniform vec2 contactCenter; varying vec2 groundXZ;\n' +
         shader.fragmentShader
           .replace(
             '#include <map_fragment>',
             `
         #include <map_fragment>
         ${curb ? curbPaint : ''}
-        ${
-          grass
-            ? `
-          vec3 dry=texture2D(map,vec2(.71*groundXZ.x-.71*groundXZ.y,.71*groundXZ.x+.71*groundXZ.y)*.069).rgb;
-          diffuseColor.rgb*=clamp(.39+dry*5.1,vec3(.47),vec3(1.34));
-        `
-            : ''
-        }
         vec2 localXZ=(groundXZ-contactCenter)/128.;
         vec3 contact=texture2D(contactMap,localXZ+.5).rgb;
         contact*=1.-smoothstep(.38,.50,max(abs(localXZ.x),abs(localXZ.y)));
+        vec3 wearMask=texture2D(wearMap,groundXZ*.042).rgb;
+        vec3 grains=texture2D(wearMap,mat2(.299,-.186,.186,.299)*groundXZ).rgb;
+        float deposits=dot(wearMask,vec3(.48,.34,.18));
+        ${
+          grass
+            ? `
+          vec3 dry=texture2D(map,mat2(.051,-.072,.072,.051)*groundXZ).rgb;
+          float verge=clamp(contact.b*1.65+contact.r*.64,0.,1.);
+          float patchValue=deposits*.64+grains.r*.17+grains.g*.11+grains.b*.08;
+          float dirt=smoothstep(.55,.69,patchValue+verge*.21);
+          vec3 loam=vec3(.254,.173,.093)*(.50+grains.b*.54+wearMask.g*.4);
+          vec3 meadow=diffuseColor.rgb*clamp(.58+dry*4.02,vec3(.58),vec3(1.31));
+          meadow*=mix(vec3(.58,.96,.72),vec3(1.24,1.09,.92),smoothstep(.26,.69,patchValue));
+          diffuseColor.rgb=mix(meadow,loam,dirt*${lawn ? '.14' : '.74'});
+          diffuseColor.rgb*=.86+grains.b*.29;
+        `
+            : ''
+        }
+        ${
+          soil
+            ? `
+          float atX=clamp(groundXZ.x+4096.,0.,8190.);
+          float rimZ=mix(texelFetch(beachEdge,ivec2(int(atX),0),0).r,texelFetch(beachEdge,ivec2(int(atX)+1,0),0).r,fract(atX));
+          float inlandDistance=groundXZ.y-rimZ;
+          float windTrace=wearMask.g*4.1+grains.r*1.71+grains.b*1.12;
+          float powder=1.-smoothstep(.13+windTrace*.16,windTrace+1.52,inlandDistance);
+          vec3 loose=texture2D(sandPattern,groundXZ/9.).rgb*vec3(.91,.89,.86);
+          loose*=(.73+.37*deposits+.14*grains.g)*(.9+.14*wearMask.g);
+          diffuseColor.rgb=mix(diffuseColor.rgb,loose,powder);
+        `
+            : ''
+        }
+        ${
+          road
+            ? `
+          // Aggregate, polished wheel tracks, patched areas, and silty edges.
+          float resurfaced=smoothstep(.594,.628,wearMask.r*.53+wearMask.g*.35+grains.g*.12);
+          diffuseColor.rgb*=.89+grains.b*.12+deposits*.27-.16*resurfaced;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.177,.137,.095),min(.59,contact.b*(.48+grains.b*.58)));
+        `
+            : ''
+        }
+        ${
+          paver
+            ? `
+          diffuseColor.rgb*=mix(vec3(.82,.74,.68),vec3(1.26,1.22,1.04),deposits);
+          diffuseColor.rgb*=1.0-.21*contact.r-.15*contact.b*grains.g;
+        `
+            : ''
+        }
+        ${
+          paint
+            ? `
+          float chipped=smoothstep(.335,.44,grains.b*.59+wearMask.g*.41);
+          diffuseColor.rgb*=mix(.26,1.,chipped)*(.75+.42*wearMask.r);
+        `
+            : ''
+        }
+        ${
+          sand
+            ? `
+          float ripple=sin(groundXZ.y*37.4-13.*groundXZ.x+grains.r*4.);
+          diffuseColor.rgb*=.73+.37*deposits+.14*grains.g+.037*ripple*(1.-smoothstep(3.,13.,length(cameraPosition.xz-groundXZ)));
+        `
+            : ''
+        }
         `,
           )
           .replace(
@@ -94,8 +170,7 @@ export function groundLight(
         `,
           )
     }
-    material.customProgramCacheKey = () =>
-      road ? 'street-water' : curb ? 'seafront-curb' : grass ? 'grass-contact' : 'ground-contact'
+    material.customProgramCacheKey = () => 'city-ground-' + ground.name
   }
   function stroke(path: Path2D, width: number, color: string) {
     ctx.lineWidth = width

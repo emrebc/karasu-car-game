@@ -1,5 +1,5 @@
 import type { Building, Road, Place } from '../world'
-import { inside } from '../navigation.ts'
+import { inside, streets } from '../navigation.ts'
 
 export type Point = [number, number]
 export type XY = { x: number; z: number }
@@ -87,6 +87,62 @@ export function directory(roads: Road[], buildings: Building[], places: Place[],
   return { pois, find, linked }
 }
 
+// A road can run along either side of the district boundary. Only if
+// its centreline projection is unusable, try an in-bounds point on the
+// same named road, or within walking distance of the selected place.
+export function landing(
+  s: Spot,
+  yaw: number,
+  near: ReturnType<typeof streets>,
+  roads: Road[],
+  valid: (x: number, z: number) => boolean,
+) {
+  let p = near(s.x, s.z, yaw)
+  if (s.road && p.name !== s.name) p = streets([s.road])(s.x, s.z, yaw)
+  if (!s.road && p.distance > 85) return
+  if (valid(p.x, p.z)) return p
+  let best: typeof p | undefined
+  for (const r of roads) {
+    if (s.road && r.name !== s.name) continue
+    for (let i = 1; i < r.points.length; i++) {
+      const [a, b] = r.points[i - 1],
+        [c, d] = r.points[i]
+      const dx = c - a,
+        dz = d - b,
+        len = Math.hypot(dx, dz)
+      if (len < 0.1 || Math.hypot(a - s.x, b - s.z) > len + (best?.distance ?? (s.road ? Infinity : 85)))
+        continue
+      const angle = Math.atan2(-dx, -dz)
+      const direction = !r.oneway && Math.cos(angle - yaw) < 0 ? -1 : 1
+      const steps = Math.ceil(len / 2)
+      for (let j = 0; j < steps; j++) {
+        const t = (j + 0.5) / steps,
+          x = a + dx * t,
+          z = b + dz * t
+        const distance = Math.hypot(x - s.x, z - s.z)
+        if (distance >= (best?.distance ?? (s.road ? Infinity : 85))) continue
+        if (
+          !valid(x, z) ||
+          !valid(x + (direction * 6 * dx) / len, z + (direction * 6 * dz) / len) ||
+          !valid(x - (direction * 3 * dx) / len, z - (direction * 3 * dz) / len)
+        )
+          continue
+        best = {
+          x,
+          z,
+          yaw: angle + (direction < 0 ? Math.PI : 0),
+          oneway: !!r.oneway,
+          roadId: r.id,
+          name: r.name || 'Yalı Mahallesi',
+          distance,
+          onRoad: true,
+        }
+      }
+    }
+  }
+  return best
+}
+
 // Coordinates are local metres, canvas interaction uses CSS pixels at all DPRs.
 export class MapView {
   x = -75
@@ -95,7 +151,7 @@ export class MapView {
   width = 1
   height = 1
   get scale() {
-    return Math.min(this.width / 5250, this.height / 3750) * this.zoom
+    return Math.min(this.width / 5250, this.height / 2870) * this.zoom
   }
   project(x: number, z: number): Point {
     return [(x - this.x) * this.scale + this.width / 2, (z - this.z) * this.scale + this.height / 2]

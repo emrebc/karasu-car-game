@@ -105,7 +105,13 @@ export function reflections(
   let lastWeather = -1
   let last = -100,
     pm: ReturnType<typeof env.fromCubemap> | undefined
-  function refresh() {
+  // Keep the preceding prefiltered probe for a short dissolve. A sharp
+  // swap is especially conspicuous in the chase camera's rear window.
+  let spare: typeof pm,
+    sampleTime = -1
+  const previous = { value: null as T.CubeTexture | null },
+    amount = { value: 1 }
+  function refresh(t: number, cut: boolean) {
     const shadow = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
     car.visible = false
@@ -117,7 +123,11 @@ export function reflections(
     wet.value = film
     car.visible = true
     renderer.shadowMap.autoUpdate = shadow
-    pm = env.fromCubemap(probeTarget.texture, pm)
+    const old = pm
+    pm = env.fromCubemap(probeTarget.texture, spare)
+    spare = old
+    previous.value = (spare ?? pm).texture
+    sampleTime = cut ? -1 : t
     car.traverse((o) => {
       if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) {
         if (o.material.envMap === pm!.texture) return
@@ -127,6 +137,36 @@ export function reflections(
           : o.material.name === 'bodyPaint'
             ? 1.32
             : 1.12
+        if (!o.material.userData.probeBlend) {
+          const m = o.material
+          const compile = m.onBeforeCompile.bind(m)
+          const key = m.customProgramCacheKey()
+          m.customProgramCacheKey = () => key + '-probe-blend'
+          m.onBeforeCompile = (shader, renderer) => {
+            compile(shader, renderer)
+            shader.uniforms.prevProbe = previous
+            shader.uniforms.probeMix = amount
+            const ibl = T.ShaderChunk.envmap_physical_pars_fragment.replaceAll(
+              'textureLod( envMap,',
+              'probeLod(',
+            )
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <envmap_physical_pars_fragment>',
+              `
+              #ifdef USE_ENVMAP
+                uniform samplerCube prevProbe;
+                uniform float probeMix;
+                vec4 probeLod(vec3 d,float mip){
+                  vec4 next=textureLod(envMap,d,mip);
+                  if(probeMix>=1.)return next;
+                  return mix(textureLod(prevProbe,d,mip),next,probeMix);
+                }
+              #endif
+            ` + ibl,
+            )
+          }
+          m.userData.probeBlend = true
+        }
         if (o.material.name === 'bodyPaint' && !o.material.userData.shadowOffset) {
           // On mirrored panels with two-sided materials the normal can
           // point into the shell. Always bias the receiver toward the sun.
@@ -151,7 +191,7 @@ export function reflections(
           }
           material.userData.shadowOffset = true
         }
-        o.material.needsUpdate = true
+        if (!spare) o.material.needsUpdate = true
       }
     })
   }
@@ -170,8 +210,9 @@ export function reflections(
         (quality === 1 ? 6 : quality === 2 || slow ? 28 : 12) ** 2
     ) {
       sunDir.value.copy(sun.position).sub(sun.target.position).normalize()
-      refresh()
+      refresh(t, changed || probe.position.distanceToSquared(car.position) > 35 ** 2)
     }
+    amount.value = T.MathUtils.smoothstep(t - sampleTime, 0, quality === 1 ? 0.125 : 0.19)
     wet.value = quality === 2 ? 0 : 1
     const parked =
       camera.position.distanceToSquared(mirrorOrigin) < 0.00016 &&

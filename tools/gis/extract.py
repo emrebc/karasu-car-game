@@ -1,6 +1,9 @@
 """Compile a local, metrically scaled Yalı district for the browser, without a runtime map API."""
 
 import argparse
+from backdrop import surrounding
+import context
+import roof
 import gzip
 import hashlib
 import json
@@ -53,29 +56,7 @@ def request(name, url, data=None):
         result = subprocess.check_output(cmd)
         source = json.loads(result)
         if data:
-            assert "remark" not in source and len(source["elements"]) > 1000
-            for way in source["elements"]:
-                way.pop("bounds", None)
-                way.pop("nodes", None)
-                way["tags"] = {
-                    k: v
-                    for k, v in way.get("tags", {}).items()
-                    if k
-                    in {
-                        "highway",
-                        "building",
-                        "building:levels",
-                        "natural",
-                        "landuse",
-                        "leisure",
-                        "width",
-                        "oneway",
-                        "name",
-                        "height",
-                        "access",
-                        "junction",
-                    }
-                }
+            source = context.compact(source)
         snapshot(path, source)
     return json.loads(gzip.decompress(path.read_bytes()))
 
@@ -117,17 +98,11 @@ boundary = request(
 region = Polygon(
     [point(x, y) for x, y in shape(boundary["features"][0]["geometry"]).exterior.coords]
 )
-bbox = "(41.092,30.655,41.132,30.724)"
-query = (
-    "[out:json][timeout:45];("
-    + "".join(
-        "way[" + k + "]" + bbox + ";"
-        for k in ["highway", "building", "natural", "landuse", "leisure"]
-    )
-    + ");out geom;"
-)
+query = (CACHE.parent / "yali.ql").read_text()
 data = request("ways.json.gz", "https://overpass-api.de/api/interpreter", query)
 assert "remark" not in data and len(data["elements"]) > 1000, "Interrupted Overpass extract"
+features, context_geo, zones = context.context(data, point, region, coords)
+way_tags = {e["id"]: e["tags"] for e in data["elements"] if e["type"] == "way"}
 coast = []
 roads = []
 buildings = []
@@ -147,6 +122,8 @@ widths = {
     "tertiary_link": 5.5,
 }
 for way in data["elements"]:
+    if way["type"] != "way":
+        continue
     t = way.get("tags", {})
     pts = [point(n["lon"], n["lat"]) for n in way["geometry"]]
     line = LineString(pts)
@@ -269,7 +246,14 @@ for record, ring, height in json.loads(gzip.decompress(tile.read_bytes())):
 print("Microsoft additions:", len(buildings) - osm_count)
 # Keep the initial nominal road envelope above for rejecting dubious ML hits.
 # Once all accepted footprints are fixed, fit and rebake the whole street graph.
+context.widths(roads, way_tags, context_geo, buildings)
 fit_road_widths(roads, buildings)
+for road in roads:
+    if road["nominalWidth"] != road["width"]:
+        road["widthEstimated"] = True
+        road["widthSource"] += "+clearance"
+    else:
+        road.pop("nominalWidth")
 lines = [LineString(r["points"]) for r in roads]
 surfaces = [segment.buffer(r["width"] / 2, quad_segs=5) for segment, r in zip(lines, roads)]
 paved = union_all(surfaces).simplify(0.045)
@@ -279,11 +263,29 @@ usable = paved.buffer(-1.55)
 assert usable.geom_type == "Polygon" and all(usable.covers(line) for line in lines), (
     "Broken road or pinch point in the drivable network"
 )
+assign_heights(buildings, point, snapshot, args.refresh)
+if args.refresh:
+    roof.stats(roof.regions(tile, buildings, point, coords, region), snapshot)
+verified = context.confirmed_candidates(
+    buildings, tile, coords, point, region, beach, paved, context_geo
+)
+print("Additional corroborated footprints:", [b["id"] for b in verified])
+buildings.extend(verified)
+# Check the final centimetre-rounded polygons, including re-admitted candidates.
+polys = [Polygon(b["points"]) for b in buildings]
+assert len({b["id"] for b in buildings}) == len(polys)
+spatial = STRtree(polys)
+for i, poly in enumerate(polys):
+    assert poly.is_valid and not poly.intersects(sea), buildings[i]["id"]
+    for j in spatial.query(poly, predicate="intersects"):
+        if i > j:
+            assert poly.intersection(polys[j]).area < 0.001, (
+                buildings[i]["id"],
+                buildings[j]["id"],
+            )
 promenade = union_all(
     [
-        segment.buffer(
-            r["width"] / 2 + (2.4 if r["kind"] in ("primary", "secondary") else 1.35), quad_segs=5
-        )
+        segment.buffer(r["width"] / 2 + r["sidewalkWidth"], quad_segs=5)
         for segment, r in zip(lines, roads)
     ]
 ).simplify(0.055)
@@ -310,8 +312,10 @@ print(
     spawn,
     flush=True,
 )
-assign_heights(buildings, point, snapshot, args.refresh)
 places = enrich(buildings, roads, region, point, snapshot, args.refresh)
+context.annotate(buildings, way_tags, zones)
+roof.apply(buildings)
+observed = context.attach(features, roads, lines)
 write(
     "yali.json",
     {
@@ -319,6 +323,7 @@ write(
         "snapshot": data["osm3s"]["timestamp_osm_base"],
         "boundary": coords(region.exterior.coords[:-1]),
         "roads": roads,
+        "features": features,
         "buildings": buildings,
         "coast": coast,
         "spawn": spawn,
@@ -339,27 +344,33 @@ def triangles(g):
 # Walkable perimeter. No per-road rectangular caps, no coplanar asphalt patches.
 walk = promenade.difference(paved)
 kerb = walk.intersection(paved.buffer(0.225, quad_segs=3))
+
+
 # Estimate planting only between opposing coastal carriageways. Exclude junction
 # asphalt, the full stone kerb and narrow remnants at median noses.
 def coast_side(east):
-    return union_all([
-        line.buffer(road["width"] / 2 + 5.5, cap_style=2)
-        for road, line in zip(roads, lines)
-        if "Karadeniz Caddesi" in road["name"]
-        and road.get("oneway")
-        and (line.coords[-1][0] > line.coords[0][0]) == east
-    ])
+    return union_all(
+        [
+            line.buffer(road["width"] / 2 + 5.5, cap_style=2)
+            for road, line in zip(roads, lines)
+            if "Karadeniz Caddesi" in road["name"]
+            and road.get("oneway")
+            and (line.coords[-1][0] > line.coords[0][0]) == east
+        ]
+    )
 
 
 strip = coast_side(True).intersection(coast_side(False))
-median = walk.difference(kerb).intersection(strip).buffer(-0.2, quad_segs=2).buffer(0.18, quad_segs=2)
+median = (
+    walk.difference(kerb).intersection(strip).buffer(-0.2, quad_segs=2).buffer(0.18, quad_segs=2)
+)
 print(f"Planted coastal median estimate: {median.area:.1f} m²")
 # A small inset prevents long skinny markings at acute junctions.
 inset = paved.buffer(-0.33, quad_segs=4).boundary
 edge = []
 dash = []
 track = []
-crossings = []
+crossings = list(observed)
 drains = []
 arrows = []
 index = STRtree(lines)
@@ -391,9 +402,17 @@ for i, (r, line) in enumerate(zip(roads, lines)):
         if w > 3.15:
             has_crossing = r["kind"] in ("primary", "secondary") and path.length > 45
             # Don't run the lane separator through pedestrian crossing paint.
-            dash.append(coords(substring(active, 6 if has_crossing else 0, active.length).coords))
+            dashes = substring(active, 6 if has_crossing else 0, active.length)
+            for x, z, *_ in observed:
+                if dashes.distance(Point(x, z)) < 2:
+                    dashes = dashes.difference(Point(x, z).buffer(2.8))
+            dash.extend(linecoords(dashes))
         if r["kind"] in ("primary", "trunk", "secondary") and path.length > 45:
-            if r["kind"] != "trunk" and path.interpolate(5).distance(a_spawn) > 10:
+            if (
+                r["kind"] != "trunk"
+                and path.interpolate(5).distance(a_spawn) > 10
+                and not any(path.interpolate(5).distance(Point(x, z)) < 14 for x, z, *_ in observed)
+            ):
                 a, b = path.interpolate(5), path.interpolate(6)
                 crossings.append(
                     [round(a.x, 2), round(a.y, 2), round(math.atan2(b.y - a.y, b.x - a.x), 6), w]
@@ -419,11 +438,25 @@ for i, (r, line) in enumerate(zip(roads, lines)):
 # Broad silhouettes under the roads. Beach geometry clipped to the actual OSM shoreline.
 south = Polygon(coast + [[coast[-1][0], 4500], [coast[0][0], 4500]]).buffer(0)
 shore = union_all([beach, LineString(coast).buffer(8)]).intersection(south)
-green = union_all(parks).intersection(south)
+extras = context.terrain(context_geo, walls, paved, promenade, south, region, roads, lines)
+green = (
+    union_all(parks).intersection(south).difference(union_all([walls, promenade, *extras.values()]))
+)
+footprints = union_all([Polygon(b["points"]) for b in buildings])
+for key, g in extras.items():
+    print(key, round(g.area, 1), "m²")
+    assert g.area > 0 and not g.intersects(footprints), key
+
+skyline, outside = surrounding(
+    data, tile, widths, point, coords, region, south, promenade, beach, walls
+)
 write(
     "surfaces.json",
     dict(
+        skyline=skyline,
+        outside=triangles(outside),
         ground=triangles(south),
+        **{name: triangles(g) for name, g in extras.items()},
         grass=triangles(green),
         sand=triangles(shore),
         road=triangles(paved),

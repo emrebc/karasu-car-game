@@ -8,6 +8,7 @@ export type StreetSegment = {
   inv: number
   clearance: number
   boulevard: boolean
+  walk?: number
 }
 type Point = [number, number]
 function distanceSquared(x: number, z: number, dx: number, dz: number, inv: number) {

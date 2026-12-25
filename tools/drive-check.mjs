@@ -124,6 +124,18 @@ try {
   await page.click('#pause')
   await page.click('#openAtlas')
   await shot('map')
+  for (const key of ['Buildings', 'Streets', 'Places']) {
+    const layer = page.locator('#toggle' + key)
+    for (const expected of ['false', 'true']) {
+      await layer.click()
+      assert.equal(await layer.getAttribute('aria-pressed'), expected)
+    }
+  }
+  await page.click('#categories [data-kind=site]')
+  assert.equal(await page.getAttribute('#categories [data-kind=all]', 'aria-pressed'), 'false')
+  assert.match(await page.innerText('#nearby'), /66 Evler Öğretmenler Sitesi/)
+  await page.click('#categories [data-kind=all]')
+  assert.equal(await page.getAttribute('#categories [data-kind=site]', 'aria-pressed'), 'false')
   await page.click('#expandMap')
   await page.click('#settingsOpen')
   await page.locator('#weather button').nth(2).click()
@@ -178,8 +190,8 @@ try {
   assert.deepEqual(await screen(), initialView)
   await page.mouse.click(box.x + box.width * 0.65, box.y + box.height * 0.19)
   assert.equal(await page.isVisible('#actions'), false)
-  // Plaj Caddesi near (221,67) m, from the full extent of the 5250 × 3750 m map.
-  const unit = Math.min(box.width / 5250, box.height / 3750)
+  // Plaj Caddesi near (221,67) m, from the full extent of the 5250 × 2870 m map.
+  const unit = Math.min(box.width / 5250, box.height / 2870)
   const pick = () => page.mouse.click(center[0] + 296 * unit, center[1] - 188 * unit)
   await pick()
   await page.mouse.move(...center)

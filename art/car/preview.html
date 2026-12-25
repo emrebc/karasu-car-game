@@ -65,6 +65,22 @@
         const { calls, triangles } = renderer.info.render
         return { calls, triangles }
       }
+      // Fixed scale and datum across all vehicles. No perspective shortening.
+      window.elevation = (view) => {
+        const side = view === 'side',
+          top = view === 'top'
+        const width = side || top ? 5.1 : 2.56,
+          height = top ? 2.56 : 1.76
+        const cam = new T.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 100)
+        const z = spec.length * 0.5 - spec.front,
+          y = spec.height * 0.5
+        if (top) cam.up.set(1, 0, 0)
+        cam.position.set(side ? -7 : 0, top ? 7 : y, z + (side || top ? 0 : view === 'front' ? -7 : 7))
+        cam.lookAt(0, y, z)
+        renderer.setSize(width * 250, height * 250)
+        floor.visible = false
+        renderer.render(scene, cam)
+      }
       window.thumbnail = () => {
         renderer.setSize(960, 420)
         scene.background = null

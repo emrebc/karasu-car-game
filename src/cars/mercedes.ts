@@ -71,18 +71,21 @@ export function createCar(scene: T.Scene) {
             if (y > 0.48 || abs(z) < 1.57) continue
             const t = ramp((0.48 - y) / 0.33),
               q = ramp((abs(z) - 1.57) / 0.32)
-            const f = (z < 0 ? 0.098 : 0.12) * t * t * ease(q)
+            const f = (z < 0 ? 0.054 : 0.061) * t * t * ease(q)
             const dy = (-2 * f) / max(0.001, 0.48 - y),
-              dz = ((z < 0 ? -0.098 : 0.12) * t * t * 6 * q * (1 - q)) / 0.32
-            const curve = ramp((abs(x) - 0.35) / 0.48)
+              dz = ((z < 0 ? -0.054 : 0.061) * t * t * 6 * q * (1 - q)) / 0.32
+            // Continue the sill up from the bottom of each wheel opening.
+            const archLift =
+              (z < 0 ? 0.064 : 0.073) * ease((abs(z) - 1.68) / 0.104) * (1 - ease((abs(z) - 1.8) / 0.34))
+            const lift = archLift * t * t
             const cut =
               z < 0
-                ? 0.062 * ease((-z - 2) / 0.115) * ease((0.208 - y) / 0.051) * ease((0.628 - abs(x)) / 0.24)
+                ? 0.015 * ease((-z - 2) / 0.115) * ease((0.208 - y) / 0.051) * ease((0.628 - abs(x)) / 0.24)
                 : 0
-            p.setXYZ(i, x * (1 - f), y + 0.058 * curve ** 2 * t ** 3 * ease(q), z + cut)
+            p.setXYZ(i, x * (1 - f), y + lift + 0.019 * t * t * ease(q), z + cut)
             N.fromBufferAttribute(n, i)
             N.x /= 1 - f
-            N.y += x * dy * N.x
+            N.y = (N.y + x * dy * N.x) / max(0.55, 1 - (2 * t * (archLift + 0.019 * ease(q))) / 0.33)
             N.z += x * dz * N.x
             N.normalize()
             n.setXYZ(i, N.x, N.y, N.z)
@@ -146,8 +149,8 @@ export function createCar(scene: T.Scene) {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      float flake=speck(carP*432.);
-      float dust=speck(carP*147.);
+      float flake=mix(speck(carP*432.),.5,smoothstep(.001,.005,length(fwidth(carP))));
+      float dust=mix(speck(carP*147.),.5,smoothstep(.003,.012,length(fwidth(carP))));
       float rearSpray=1.-smoothstep(.17,.66,carP.y);
       float film=rearSpray*(.06+.13*smoothstep(.74,.97,dust));
       roughnessFactor+=flake*.035+.31*film;
@@ -234,45 +237,48 @@ export function createCar(scene: T.Scene) {
   const front = -2.171,
     rear = 2.476
   const axleDistance = 1.42
-  const cowl = -1.066,
-    screenBase = 1.883
+  const cowl = -0.84,
+    screenBase = 1.922
   const fender = (z: number) => Math.exp(-(((abs(z) - 1.42) / 0.46) ** 2))
   const ease = (n: number) => ramp(n) ** 2 * (3 - 2 * ramp(n))
   // Plan view pinches behind the rear axle and between the wheel housings.
   const width = (z: number) =>
-    0.846 + 0.057 * fender(z) - (z < 0 ? 0.058 : 0.043) * (z / (z < 0 ? front : rear)) ** 10
+    0.878 + 0.022 * fender(z) - (z < 0 ? 0.078 : 0.072) * (z / (z < 0 ? front : rear)) ** 10
   const deck = (z: number) =>
-    0.896 +
-    0.041 * z -
-    0.059 * max(0, -z - 1.123) ** 2 -
-    0.221 * max(0, z - 1.95) ** 2 +
-    0.012 * fender(z) +
-    0.022 * ease((-z - 1.33) / 0.72) +
-    0.009 * Math.exp(-(((z - 2.364) / 0.132) ** 2))
-  const crown = (z: number, k: number) => deck(z) + 0.039 - (z < 0 ? 0.092 : 0.126) * k ** 4
+    0.964 +
+    0.027 * z -
+    0.118 * max(0, -z - 1.014) ** 2 -
+    0.134 * max(0, z - 1.89) ** 2 +
+    0.002 * fender(z) +
+    0.037 * ease((z - 1.34) / 0.55) -
+    0.022 * ease((z - 1.9) / 0.36) +
+    0.004 * ease((-z - 1.33) / 0.72) +
+    0.003 * Math.exp(-(((z - 2.442) / 0.13) ** 2)) +
+    0.011 * Math.exp(-(((z + 0.996) / 0.143) ** 2))
+  const crown = (z: number, k: number) => deck(z) + 0.039 - (z < 0 ? 0.078 : 0.098) * k ** 4
   // Leave the wheel-centre sections on-axis. The bumper wraps only
   // beyond the hub, with a continuous slope through the wheel opening.
   const bent = (z: number, x: number) => {
     const lead = axleDistance + 0.296
     const q = ramp((abs(z) - lead) / (abs(z < 0 ? front : rear) - lead))
-    return z - Math.sign(z) * q * q * (1.49 - 0.49 * q) * (0.154 * x * x + 0.116 * x ** 8)
+    return z - Math.sign(z) * q * q * (1.49 - 0.49 * q) * (0.125 * x * x + 0.147 * x ** 10)
   }
   function face(s: number, x: number, y: number) {
     const z = s < 0 ? front : rear,
       k = x / (width(z) * lower(y))
     const drop =
       s > 0
-        ? 0.062 * ease((y - 0.465) / 0.161) +
+        ? 0.047 * ease((y - 0.465) / 0.161) +
           0.064 * ramp((0.427 - y) / 0.269) ** 1.65 +
-          0.036 * ease((y - 0.827) / 0.168)
-        : 0.058 * ease((y - 0.574) / 0.196) +
+          0.031 * ease((y - 0.827) / 0.168)
+        : 0.022 * ease((y - 0.624) / 0.186) +
           0.038 * ramp((0.363 - y) / 0.21) ** 1.6 +
-          0.039 *
+          0.02 *
             ease((abs(x) - 0.35) / 0.12) *
             ease((0.748 - abs(x)) / 0.068) *
             ease((y - 0.18) / 0.052) *
             ease((0.393 - y + 0.051 * abs(x)) / 0.073) +
-          0.029 * ease((0.495 - abs(x)) / 0.144) * ease((y - 0.203) / 0.049) * ease((0.427 - y) / 0.044)
+          0.021 * ease((0.495 - abs(x)) / 0.144) * ease((y - 0.203) / 0.049) * ease((0.427 - y) / 0.044)
     const recess =
       s > 0
         ? 0.04 *
@@ -280,12 +286,12 @@ export function createCar(scene: T.Scene) {
           ease((y - 0.562) / 0.067) *
           ease((0.832 - y) / 0.04)
         : 0
-    const radius = s > 0 ? 0.061 : 0.053
+    const radius = s > 0 ? 0.052 : 0.042
     const roll = radius * ramp(1 - (crown(z, k) - y) / radius) ** 3 * (1 - k ** 8)
     return bent(z, k) - s * (drop * max(0, 1 - k ** 6) + recess + roll)
   }
   const lower = (y: number) =>
-    1 - 0.067 * ramp((0.496 - y) / 0.362) ** 2 - 0.065 * ramp((y - 0.537) / 0.459) ** 2
+    1 - 0.046 * ramp((0.496 - y) / 0.362) ** 2 - 0.065 * ramp((y - 0.537) / 0.459) ** 2
   const arch = (z: number) => {
     const d = abs(abs(z) - 1.42)
     return d < 0.364 ? 0.33 + sqrt(0.364 ** 2 - d * d) : mix(0.33, 0.158, ramp((d - 0.364) * 50))
@@ -298,18 +304,18 @@ export function createCar(scene: T.Scene) {
     // Two overlapping sweeps, one descending from the front wheel arch
     // and a lower swage rising from the sill into the rear haunch.
     const mid = 1 - ease((abs(z) - 0.68) / 0.511)
-    const crease = 0.731 - 0.076 * min(z, 1.32) - 0.006 * z * z
+    const crease = 0.726 - 0.082 * min(z, 1.32) - 0.004 * z * z
     const door = mix(z, Math.sign(z) * 0.86, ease((abs(z) - 0.76) / 0.41))
     const hood = ease((-z - 0.92) / 0.33)
     const ridge = hood * ease((z - front) / 0.38)
     const shoulder = hood * (0.113 * (z + 1.49))
     const profile = [
-      [0.972 - 0.071 * mid, low],
+      [0.972 - 0.05 * mid, low],
       [0.994 - 0.044 * mid, low + 0.008],
       [1 - 0.035 * mid, low + 0.018],
       [0.998 - 0.022 * mid, max(low + 0.027, 0.219)],
       [0.992 - 0.013 * mid, max(low + 0.035, 0.295 + 0.082 * door)],
-      [0.992 - 0.028 * mid, max(low + 0.042, 0.362 + 0.082 * door)],
+      [0.992 - 0.019 * mid, max(low + 0.042, 0.362 + 0.082 * door)],
       [0.985 - 0.003 * mid, max(low + 0.05, min(h - 0.176, crease - 0.092))],
       [0.996, max(low + 0.058, min(h - 0.145, crease - 0.021))],
       [1, max(low + 0.064, min(h - 0.119, crease))],
@@ -366,10 +372,21 @@ export function createCar(scene: T.Scene) {
   for (const s of both) {
     panel(black, 176, 1, (u, v) => {
       const [x, y, z] = shell(mix(front, rear, u), s, 0)
-      return [x * (1 - v * 0.48), y - v * 0.029, z]
+      return [x * (1 - v * 0.48), y + v * 0.012, z]
     })
     for (const axle of both) {
       const z = axle * 1.42
+      // Close the wheel house as a dark U section. Leave the aperture
+      // open below the rocker, even with the body pitched under braking.
+      panel(black, 52, 1, (u, v) => {
+        const d = z + 0.37 * cos(PI * u)
+        return [s * 0.537, mix(0.17, 0.338 + 0.368 * sin(PI * u), v), d]
+      })
+      for (const end of both)
+        panel(black, 4, 2, (u, v) => {
+          const d = z + end * 0.365
+          return [s * mix(0.537, width(d) - 0.022, u), mix(0.167, 0.348, v), bent(d, u)]
+        })
       // Round over the arch lip, fading it into each vertical return.
       panel(silver, 56, 5, (u, v) => {
         const t = (u * 56 - 6) / 44
@@ -407,7 +424,7 @@ export function createCar(scene: T.Scene) {
     }
     for (const z of [-0.867, 0.237]) {
       seam(
-        Array.from({ length: 14 }, (_, i) => [i, z - 0.038 * sin((PI * i) / 13) + 0.052 * ramp(1 - i / 4)]),
+        Array.from({ length: 14 }, (_, i) => [i, z - 0.023 * sin((PI * i) / 13) + 0.067 * ramp(1 - i / 4)]),
       )
     }
     const flank = (y: number, z: number, off: number) => atHeight(s, y, z, off)
@@ -473,23 +490,36 @@ export function createCar(scene: T.Scene) {
     )
     block(black, [0.084, 0.029, 2.06], [0.775 * s, 0.155, 0])
   }
-  block(black, [1.503, 0.31, 4.09], [0, 0.306, 0.152], 0.079)
+  block(black, [1.39, 0.31, 4.09], [0, 0.306, 0.152], 0.079)
 
+  block(black, [1.31, 0.123, 3.0], [0, 0.208, 0], 0.026)
+  // Close both undersides up to the wheel liners. Each cross-section
+  // starts on the actual bumper surface, including the rounded corners.
+  for (const end of both) {
+    const d = end < 0 ? front : rear
+    panel(black, 72, 4, (u, v) => {
+      const x = (2 * u - 1) * width(d) * lower(0.158)
+      return [x * (1 - 0.12 * v), 0.158 + 0.019 * v, mix(face(end, x, 0.158), end * 1.802, v)]
+    })
+  }
   // Long cabin with a low leading edge and a rounded C-pillar. The side
   // glazing and the screens meet along the very same sampled edges.
   const roof = (u: number, k: number): P => [
-    k * (0.567 + 0.058 * sin(PI * u)),
-    1.442 - 0.094 * (u * 2 - 1) ** 2 - 0.052 * k * k - 0.028 * k ** 6,
-    -0.328 + 1.405 * u + 0.078 * (1 - 2 * u) * k * k,
+    k * (0.557 + 0.049 * sin(PI * u)),
+    1.442 - (0.091 - 0.054 * u) * (u * 2 - 1) ** 2 - 0.029 * k * k - 0.024 * k ** 8,
+    -0.174 + 1.391 * u + 0.082 * (1 - 2 * u) * k * k,
   ]
   panel(silver, 36, 24, (u, v) => roof(v, 2 * u - 1))
   const pane = (end: number, t: number, k: number): P => {
     const [x, y, z] = roof(end, k)
-    const d = end ? screenBase - 0.135 * k * k : cowl + 0.138 * k * k
+    const d = end ? screenBase - 0.135 * k * k : cowl + 0.089 * k * k
     return [
-      mix(x, k * (end ? 0.758 : 0.767), t) + k * 0.035 * sin(t * PI),
-      mix(y, deck(d) + 0.04 - 0.045 * k * k, t) + (end ? 0.031 : 0.055) * sin(t * PI),
-      mix(z, d, t) + (end ? 0.015 : -0.021) * sin(t * PI) * (1 - k * k),
+      mix(x, k * (end ? 0.753 : 0.762), t) + k * 0.035 * sin(t * PI),
+      mix(y, deck(d) + 0.04 - 0.045 * k * k, t) +
+        (end ? 0.026 : 0.005) * sin(t * PI) +
+        0.054 * t * (1 - t) ** 7 +
+        (end ? 0.038 * t ** 9 * (1 - t) : 0),
+      mix(z, d, t) + (end ? 0.009 : -0.012) * sin(t * PI) * (1 - k * k),
     ]
   }
   for (const end of [0, 1]) {
@@ -528,14 +558,14 @@ export function createCar(scene: T.Scene) {
       // Transfinite blend. Both screens and the roof rail match along
       // their entire shared edges, including the curved header corners.
       const at = (k: number) => mix(a[k], b[k], u) + (p[k] - mix(p0[k], p1[k], u)) * (1 - v)
-      const fullness = 0.042 * v + 0.015 * sin(PI * v)
+      const fullness = 0.023 * v + 0.011 * sin(PI * v)
       const z = at(2)
       const sillHeight = deck(z) - 0.007
       const sillOffset = sillHeight - mix(pane(0, 1, s)[1], pane(1, 1, s)[1], u)
       return [at(0) + s * (fullness * sin(u * PI) + off), at(1) + sillOffset * v ** 3, z]
     }
-    const left = (v: number) => 0.027 - 0.012 * v + 0.067 * (1 - v) ** 7
-    const right = (v: number) => 0.813 + 0.09 * sin(PI * v) - 0.128 * (1 - v) ** 4
+    const left = (v: number) => 0.025 - 0.013 * v + 0.056 * (1 - v) ** 7
+    const right = (v: number) => 0.865 + 0.045 * sin(PI * v) - 0.109 * (1 - v) ** 4
     const window = (u: number, v: number, off = 0) => side(mix(left(v), right(v), u), v, off)
     panel(glass, 36, 12, (u, v) => window(u, v))
     for (const s2 of both)
@@ -571,8 +601,8 @@ export function createCar(scene: T.Scene) {
       )
     }
     for (const [u, w] of [
-      [0.401, 0.053],
-      [0.729, 0.012],
+      [0.399, 0.054],
+      [0.788, 0.011],
     ]) {
       panel(black, 4, 16, (a, b) => side(u + ((2 * a - 1) * w) / (1 + b), 0.089 + b * 0.877, 0.009))
       line(
@@ -607,8 +637,8 @@ export function createCar(scene: T.Scene) {
       block(graphite, [0.49, 0.48, 0.174], [s * 0.368, 0.801, z], 0.059, [0.174, 0, 0])
       block(black, [0.23, 0.173, 0.147], [s * 0.368, z > 1 ? 1.053 : 1.11, z + 0.066], 0.059)
     }
-    block(black, [0.192, 0.042, 0.077], [0.823 * s, 0.92, -0.69], 0.016, [0, -s * 0.34, s * 0.33])
-    block(graphite, [0.203, 0.099, 0.133], [0.8997 * s, 0.97, -0.64], 0.046, [0, -s * 0.28, 0])
+    block(black, [0.184, 0.044, 0.083], [0.823 * s, 0.953, -0.61], 0.016, [0, -s * 0.34, s * 0.22])
+    block(graphite, [0.203, 0.099, 0.133], [0.8997 * s, 0.97, -0.562], 0.046, [0, -s * 0.28, 0])
     panel(silver, 32, 12, (u, v) => {
       const a = 2 * PI * u
       const t = cos(PI * v * 0.5) ** 0.67
@@ -617,7 +647,7 @@ export function createCar(scene: T.Scene) {
       return [
         s * (0.894 + x * 0.969 - z * 0.246),
         0.973 + 0.079 * sin(PI * v * 0.5) - 0.084 * x,
-        -0.64 + 0.246 * x + 0.969 * z,
+        -0.562 + 0.246 * x + 0.969 * z,
       ]
     })
     add(
@@ -625,14 +655,14 @@ export function createCar(scene: T.Scene) {
       new T.SphereGeometry(1, 16, 8)
         .scale(0.088, 0.044, 0.008)
         .rotateY(-s * 0.28)
-        .translate(0.89 * s, 0.978, -0.573),
+        .translate(0.89 * s, 0.978, -0.495),
     )
     line(
       graphite,
       samples(24, (u) => [
         0.89 * s + 0.089 * cos(2 * PI * u),
         0.978 + 0.045 * sin(2 * PI * u),
-        -0.573 + 0.026 * s * cos(2 * PI * u),
+        -0.495 + 0.026 * s * cos(2 * PI * u),
       ]),
       0.004,
       26,
@@ -647,7 +677,7 @@ export function createCar(scene: T.Scene) {
           const a = -2.18 + 2.29 * u,
             x = 0.11 * cos(a),
             z = 0.076 * sin(a)
-          return [s * (0.894 + x * 0.969 - z * 0.246), h - 0.084 * x, -0.64 + 0.246 * x + 0.969 * z]
+          return [s * (0.894 + x * 0.969 - z * 0.246), h - 0.084 * x, -0.562 + 0.246 * x + 0.969 * z]
         }),
         r,
         24,
@@ -666,9 +696,9 @@ export function createCar(scene: T.Scene) {
       )
     }
   }
-  block(black, [1.485, 0.182, 2.53], [0, 0.742, 0.344], 0.062)
-  block(black, [1.397, 0.185, 0.462], [0, 0.891, 1.543], 0.036)
-  add(rubber, new T.TorusGeometry(0.163, 0.016, 7, 30).rotateX(-0.4).translate(-0.375, 0.947, -0.372))
+  block(black, [1.485, 0.182, 2.53], [0, 0.777, 0.344], 0.062)
+  block(black, [1.397, 0.185, 0.462], [0, 0.913, 1.543], 0.036)
+  add(rubber, new T.TorusGeometry(0.163, 0.016, 7, 30).rotateX(-0.4).translate(-0.375, 0.983, -0.316))
   block(black, [0.368, 0.043, 0.12], [0, 1.013, 1.703], 0.02)
   block(brakeLens, [0.336, 0.013, 0.014], [0, 1.024, 1.766], 0.005)
   function outline(m: T.Material, fn: (u: number, v: number) => P, r: number) {
@@ -786,10 +816,10 @@ export function createCar(scene: T.Scene) {
     )
     // Bordeaux housings with swept LED light pipes and reversing prisms.
     const lens = (u: number, v: number, depth = 0): P => {
-      const x = 0.502 + 0.596 * u + 0.148 * v * (1 - u) + 0.015 * (2 * v - 1) ** 6 * (1 - u) ** 8
+      const x = 0.515 + 0.579 * u + 0.154 * v * (1 - u) + 0.015 * (2 * v - 1) ** 6 * (1 - u) ** 8
       const taper = (1 - u ** 3) ** 0.56
-      const base = 0.619 + 0.041 * u + 0.145 * u ** 3 + 0.026 * (1 - u) ** 8
-      const y = base + taper * (0.211 + 0.052 * sin(PI * u) - 0.063 * u - 0.04 * (1 - u) ** 8) * v
+      const base = 0.666 + 0.029 * u + 0.151 * u ** 3 + 0.026 * (1 - u) ** 8
+      const y = base + taper * (0.231 + 0.048 * sin(PI * u) - 0.106 * u - 0.04 * (1 - u) ** 8) * v
       return skin(1, s * x, y, depth * 0.75 + 0.005 * sin(PI * u) * sin(PI * v))
     }
     panel(smoked, 32, 7, (u, v) => lens(u, v, 0.008))
@@ -901,7 +931,7 @@ export function createCar(scene: T.Scene) {
     const tip = (u: number, v: number): P => {
       const a = 2 * u - 1,
         x = 0.586 + 0.123 * a - 0.024 * (v - 0.5)
-      const y = 0.254 - 0.006 * a + (v - 0.5) * 0.088 * (1 - 0.79 * a ** 6)
+      const y = 0.254 - 0.006 * a + (v - 0.5) * 0.085 * (1 - 0.79 * a ** 6)
       return skin(1, x * s, y, 0.024)
     }
     panel(black, 26, 5, tip)
@@ -948,7 +978,7 @@ export function createCar(scene: T.Scene) {
     }
   })
   for (const end of both) {
-    const y = end > 0 ? 0.713 : 0.372,
+    const y = end > 0 ? 0.713 : 0.414,
       z = end > 0 ? face(1, 0, y) + 0.018 : -2.187
     block(black, [0.55, 0.138, 0.025], [0, y, z - end * 0.017], 0.009)
     add(plate, new T.PlaneGeometry(0.52, 0.11).rotateY(end > 0 ? 0 : PI).translate(0, y, z))
@@ -977,10 +1007,17 @@ export function createCar(scene: T.Scene) {
   grill.color.setHex(0xdedede)
   function intake(u: number, v: number): P {
     const k = 2 * u - 1
-    const x = k * (0.35 + 0.118 * v + 0.029 * sin(v * PI))
-    return skin(-1, x, 0.445 + 0.082 * k ** 4 + v * (0.247 - 0.013 * k * k - 0.101 * k ** 8), 0.009)
+    const x = k * (0.382 + 0.107 * v + 0.026 * sin(v * PI))
+    return skin(-1, x, 0.491 + 0.032 * k ** 6 + v * (0.229 - 0.014 * k * k - 0.062 * k ** 8), 0.009)
   }
   panel(grill, 46, 9, intake)
+  // The two radiator slats return into the grille behind the badge.
+  for (const a of both)
+    panel(graphite, 18, 4, (u, v) => {
+      const x = 0.099 * a * (1 - v * 0.12),
+        y = 0.507 + u * 0.18
+      return [x, y, mix(face(-1, x, y) + 0.007, -2.188, v)]
+    })
   outline(graphite, intake, 0.012)
   outline(
     chrome,
@@ -1003,18 +1040,18 @@ export function createCar(scene: T.Scene) {
       32,
     )
   }
-  add(black, new T.CylinderGeometry(0.102, 0.102, 0.022, 48).rotateX(PI / 2).translate(0, 0.578, -2.1859))
-  star(0.103, 0.578, -2.1962, -1)
+  add(black, new T.CylinderGeometry(0.102, 0.102, 0.049, 48).rotateX(PI / 2).translate(0, 0.598, -2.1719))
+  star(0.103, 0.598, -2.1962, -1)
   const center = (u: number, v: number): P => {
     const k = 2 * u - 1
-    return skin(-1, k * (0.331 + 0.085 * v), 0.251 + 0.021 * k * k + (0.133 - 0.022 * k * k) * v, 0.005)
+    return skin(-1, k * (0.331 + 0.085 * v), 0.277 + 0.019 * k * k + (0.105 - 0.015 * k * k) * v, 0.005)
   }
   panel(grill, 28, 4, center)
   outline(graphite, center, 0.005)
   // Central shadow below the curved body-colour lip and its satin blade.
   const lip = (u: number, v: number): P => {
     const a = 2 * u - 1
-    return skin(-1, 0.477 * a, 0.164 + 0.046 * (1 - a ** 4) ** 2 + v * (0.023 + 0.013 * (1 - a ** 4)), 0.008)
+    return skin(-1, 0.477 * a, 0.17 + 0.032 * (1 - a ** 4) ** 2 + v * (0.023 + 0.013 * (1 - a ** 4)), 0.008)
   }
   panel(graphite, 38, 3, lip)
   line(
@@ -1028,8 +1065,8 @@ export function createCar(scene: T.Scene) {
       const a = u * 2 - 1
       return skin(
         -1,
-        s * (0.596 + 0.159 * a + 0.024 * (1 - v)),
-        0.216 + 0.016 * a ** 6 + v * (0.132 + 0.006 * a - 0.102 * a ** 4),
+        s * (0.628 + 0.175 * a + 0.023 * (1 - v) - 0.025 * v * a ** 3),
+        0.246 + 0.021 * a ** 6 + v * (0.162 + 0.014 * a - 0.101 * a ** 4),
         0.007,
       )
     }
@@ -1054,8 +1091,8 @@ export function createCar(scene: T.Scene) {
     line(
       graphite,
       samples(25, (u) => {
-        const [x, y, z] = shell(mix(front, -1.769, u), s, 16 + 0.53 * sin(u * PI))
-        return [x + 0.073 * s * u, y - 0.063 * u ** 1.56, z - 0.001]
+        const [x, y, z] = shell(mix(front, -1.769, u), s, 16 + 0.16 * sin(u * PI))
+        return [x, y + 0.0014, z]
       }),
       0.0019,
       32,
@@ -1083,9 +1120,9 @@ export function createCar(scene: T.Scene) {
     // rises towards the fender, the inner tip points at the lower louvre.
     const lamp = (u: number, v: number, k: number): P => {
       const x =
-        0.45 + 0.561 * u + 0.082 * v * (1 - u) ** 2 - 0.053 * (1 - v) * u ** 2 + 0.015 * sin(PI * v) * u ** 5
-      const h = (0.164 + 0.051 * sin(PI * u) - 0.114 * (1 - u) ** 9) * (1 - u ** 3) ** 0.54
-      const y = 0.479 - 0.029 * sin(PI * u) + 0.189 * u ** 3.14 + h * v
+        0.466 + 0.591 * u + 0.047 * v * (1 - u) ** 2 - 0.053 * (1 - v) * u ** 2 + 0.015 * sin(PI * v) * u ** 5
+      const h = (0.161 + 0.043 * sin(PI * u) - 0.098 * (1 - u) ** 9) * (1 - u ** 3) ** 0.54
+      const y = 0.547 + 0.003 * sin(PI * u) + 0.149 * u ** 2.28 + h * v
       const [X, Y, Z] = skin(-1, s * x, y, k * 0.75 + 0.003 * sin(PI * v) * sin(PI * u))
       // The lens rises slightly above the fender at its outer edge.
       const weight = ease((u - 0.28) / 0.72)
@@ -1319,7 +1356,7 @@ export function createCar(scene: T.Scene) {
       // The caliper turns with the steering knuckle, the rim and disc spin.
       const node = new T.Group()
       node.add(axle === 1 ? wheel : wheel.clone(), axle === 1 ? caliper : caliper.clone())
-      node.position.set(s * (axle > 0 ? 0.775 : 0.783), 0.328, axle * 1.42)
+      node.position.set(s * (axle > 0 ? 0.785 : 0.794), 0.328, axle * 1.42)
       wheels.push(node)
       root.add(node)
     }
@@ -1385,6 +1422,7 @@ export const spec = {
     ['designo Hyacinth Red', '996', '#ad1231'],
   ],
   sources: [
+    'https://www.car-mbenz.com/content/media_library/retailer/product/pc/c-class-w205/mercedes-benz_c-class_w205_facts_technical-data_315_de_de_03-2014.pdf#page=3',
     'https://www.autocar.co.th/2016-mercedes-benz-c200-w205-2-0-sedan/',
     'https://noticias.coches.com/fotos-de-coches/mercedes-clase-c-c200-avantgarde-line-w205-australia-2014/149016',
     'https://xr793.com/wp-content/uploads/2023/10/2016-Mercedes-Benz-C-Class-Sedan-Estate-AUS.pdf#page=9',

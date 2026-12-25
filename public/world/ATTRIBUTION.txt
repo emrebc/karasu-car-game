@@ -45,3 +45,30 @@ Caddesi: boracasli via Mapillary, June and November 2020. No photos bundled.
 https://www.mapillary.com/app/?pKey=817664549136094
 https://www.mapillary.com/app/?pKey=311060433763507
 Facade notes and additional references: src/city-profiles.ts and src/city.ts.
+
+Contains modified Copernicus Sentinel data 2026.
+Sentinel-2 Level-2A, tile 36TUL. True colour, 10 m, via Element 84 Earth
+Search and the Sentinel-2 Cloud-Optimized GeoTIFF collection on AWS.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+S2C_36TUL_20260712_0_L2A
+S2B_36TUL_20260727_0_L2A
+S2C_36TUL_20260821_0_L2A
+Per-footprint RGB medians were used to estimate broad roof colour classes
+and corroborate selected candidate footprints. Display colours are estimates.
+
+Selected approximate wall tones and visible floor counts interpreted from
+oblique views. Neither street photos nor textures taken from them are included.
+https://www.mapillary.com/app/?pKey=929955491137537
+https://www.mapillary.com/app/?pKey=177368820948695
+https://www.mapillary.com/app/?pKey=2311355438995365
+https://www.mapillary.com/app/?pKey=1014719932396626
+https://www.mapillary.com/app/?pKey=215582166772228
+https://www.mapillary.com/app/?pKey=296577055340578
+https://www.mapillary.com/app/?pKey=3856098444513171
+https://www.filizfidanoglu.net/sayfa/hakkimizda
+https://www.enuygun.com/otel/detay/koc-hotel-429745/
+https://www.karasuhaberleri.com/ulu-camiine-makyaj
+
+Background beyond the playable district uses the same OpenStreetMap road
+and building snapshot, Microsoft Global ML Building Footprints and GBHM
+sources credited above. This context is clipped to a 265 m exterior strip.

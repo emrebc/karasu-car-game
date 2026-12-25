@@ -36,3 +36,7 @@ Aynasız genişlik için üretici değeri 1.852 mm. Geometri testi aynaları da 
 Yerel karşılaştırma çıktıları `.local/round3/porsche/` altında. `compare.jpg` aynı açılarda gövdeyi, `details-compare.jpg` far, tekerlek ve stop yakın planlarını yan yana gösteriyor. Bu görseller oyun paketinin parçası değil.
 
 Yüzey eğrileri, kabin ayrıntıları ve boya karşılıkları gözle yorumlandı. Fotoğraflarda perspektif ve donanım farkları var. Üreticinin CAD yüzeyleri veya tarama verileri kullanılmadı.
+
+## 992.2 Carrera iz genişliği
+
+[Porsche 911 Carrera teknik verileri, s. 3](https://download.newsroom.porsche.com/dam/jcr%3A7f3751ae-477c-48a5-b087-31f4fde1c124/pag-911-carrera-en.pdf.PDF#page=3) esas alınarak ön aks 1.597 mm, arka aks 1.551 mm iz genişliğine taşındı. Tekerlek çevresindeki dış silüet ve iç davlumbazlar ön, arka ve yan izdüşümlerden kontrol edildi. Çamurluk kesitleri hâlâ görsel yaklaşımdır.

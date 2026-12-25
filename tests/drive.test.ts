@@ -106,3 +106,16 @@ test('changing the model changes steering radius and bumper reach', () => {
   run(car, gas, 7)
   assert.ok(Math.abs(car.z + 12 - 2.475) < 0.025)
 })
+
+test('an upshift eases the body pitch without losing forward momentum', () => {
+  const car = new Drive(spawn, [])
+  let prev = 0,
+    largest = 0
+  for (let i = 0; i < 365; i++) {
+    car.step(gas, 1 / 120, true)
+    largest = Math.max(largest, Math.abs(car.longitudinalG - prev))
+    prev = car.longitudinalG
+  }
+  assert.ok(car.gear > 1 && car.speed > 16)
+  assert.ok(largest < 0.045)
+})

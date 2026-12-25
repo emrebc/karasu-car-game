@@ -115,20 +115,20 @@ export function createCar(scene: T.Scene) {
   stroke(black, back, [...recess, recess[0]], 0.017, 0.005)
   panel(black, 48, 9, (u, v) => {
     const x = (u * 2 - 1) * 0.872
-    const top = 0.322 - 0.194 * k.ramp((abs(x) - 0.396) / 0.151)
+    const top = 0.322 - 0.128 * k.ramp((abs(x) - 0.396) / 0.214)
     return back(x, mix(0.101, top, v), 0.013)
   })
   panel(paint, 48, 8, (u, v) => {
     const t = 2 * u - 1
     const x = 0.875 * t
-    const low = 0.327 - 0.2 * k.ramp((abs(x) - 0.396) / 0.151)
-    return back(x, mix(low, 0.445 - 0.019 * t ** 4, v), 0.016 + 0.046 * Math.min(1, 1.52 * v, 3.2 * (1 - v)))
+    const low = 0.322 - 0.128 * k.ramp((abs(x) - 0.396) / 0.214)
+    return back(x, mix(low, 0.445 - 0.019 * t ** 4, v), 0.012 + 0.031 * Math.min(1, 1.42 * v, 3.5 * (1 - v)))
   })
   line(
     carbon,
     samples(40, (t) => {
       const x = (2 * t - 1) * 0.794
-      return back(x, 0.318 - 0.186 * k.ramp((abs(x) - 0.394) / 0.151), 0.021)
+      return back(x, 0.318 - 0.128 * k.ramp((abs(x) - 0.396) / 0.214), 0.021)
     }),
     0.011,
     44,
@@ -141,20 +141,28 @@ export function createCar(scene: T.Scene) {
     [0.179, 0.291],
     [-0.179, 0.291],
   ]
-  patch(black, back, exhaust, 0.023)
-  stroke(gunmetal, back, [...exhaust, exhaust[0]], 0.047, 0.011)
+  // A rigid, nearly vertical exhaust frame. The four individual pipes
+  // must not inherit the steep rake of the lower diffuser skin.
+  const outlet = (x: number, y: number, depth = 0): P => [x, y, rear - 0.032 + depth + 0.135 * (y - 0.21)]
+  patch(black, outlet, exhaust, 0.02)
+  stroke(gunmetal, outlet, [...exhaust, exhaust[0]], 0.047, 0.011)
   for (let i = 0; i < 6; i++) {
     const a = exhaust[i],
       b = exhaust[(i + 1) % 6]
+    panel(graphite, 7, 4, (u, v) => {
+      const x = mix(a[0], b[0], u),
+        y = mix(a[1], b[1], u)
+      return k.blend(outlet(x, y, 0.04), back(x, y, 0.01), v)
+    })
     panel(gunmetal, 7, 2, (u, v) => {
       const x = mix(a[0], b[0], u),
         y = mix(a[1], b[1], u)
-      return back(x * (1 - 0.08 * v), mix(y, 0.21, 0.159 * v), 0.041 - 0.015 * v)
+      return outlet(x * (1 - 0.08 * v), mix(y, 0.21, 0.159 * v), 0.041 - 0.015 * v)
     })
   }
   for (const t of [-0.127, -0.043, 0.043, 0.127]) {
     const nozzle = (u: number, v: number): P =>
-      back(t + v * 0.041 * cos(u * PI * 2), 0.218 + v * 0.055 * sin(u * PI * 2), 0.029)
+      outlet(t + v * 0.041 * cos(u * PI * 2), 0.218 + v * 0.055 * sin(u * PI * 2), 0.029)
     panel(black, 20, 3, nozzle)
     line(
       graphite,
@@ -164,12 +172,18 @@ export function createCar(scene: T.Scene) {
     )
   }
   // Thin, inset central grille below the painted nose.
-  panel(black, 36, 7, (u, v) => nose((2 * u - 1) * mix(0.524, 0.393, v), 0.116 + 0.131 * v, 0.008))
-  for (const h of [0.127, 0.192]) {
-    panel(graphite, 36, 4, (u, v) =>
-      nose((u * 2 - 1) * (0.489 - (h - 0.127) * 1.47), h + v * 0.012, 0.015 + 0.018 * sin(v * PI)),
-    )
-  }
+  panel(black, 36, 7, (u, v) => nose((2 * u - 1) * mix(0.492, 0.385, v), 0.116 + 0.105 * v, 0.008))
+  // Fold the splitter under the central mesh. Its upper and lower edges
+  // return into the valance, closing the nose from shallow side angles.
+  panel(carbon, 44, 8, (u, v) => {
+    const x = (2 * u - 1) * 0.51
+    const angle = PI * v
+    const y = 0.116 - 0.013 * cos(angle)
+    const p = nose(x, y, 0.011 + 0.012 * sin(angle))
+    p[2] += 0.024 * (1 - sin(angle)) ** 2
+    return p
+  })
+  panel(graphite, 36, 4, (u, v) => nose((u * 2 - 1) * 0.4, 0.176 + v * 0.012, 0.013 + 0.009 * sin(v * PI)))
   for (const s of both) {
     const aft = (x: number, y: number, p = 0.008) => back(s * x, y, p)
     const fore = (x: number, y: number, p = 0.008) => nose(s * x, y, p)
@@ -186,11 +200,11 @@ export function createCar(scene: T.Scene) {
     // reflector sits next to three separate chevrons, not over the grille.
     const lens = fillet(
       [
-        [0.371, 0.804],
-        [0.887, 0.801],
-        [0.869, 0.686],
-        [0.492, 0.676],
-        [0.382, 0.733],
+        [0.391, 0.799],
+        [0.903, 0.806],
+        [0.892, 0.682],
+        [0.511, 0.681],
+        [0.404, 0.732],
       ],
       0.017,
     )
@@ -275,21 +289,27 @@ export function createCar(scene: T.Scene) {
     panel(glow, 16, 2, (u, v) => aft(0.474 + 0.401 * u, 0.651 + 0.176 * v, 0.042))
     const opening = fillet(
       [
-        [0.428, 0.642],
-        [0.492, 0.675],
-        [0.86, 0.673],
-        [0.899, 0.468],
-        [0.755, 0.437],
-        [0.386, 0.455],
+        [0.421, 0.617],
+        [0.511, 0.652],
+        [0.886, 0.659],
+        [0.914, 0.431],
+        [0.691, 0.421],
+        [0.381, 0.433],
       ],
       0.019,
     )
-    duct(aft, opening, 0.047, black)
+    duct(aft, opening, 0.027, black)
+    // Parking sensors follow the upper bumper fold.
+    for (const x of [0.339, 0.816]) {
+      panel(graphite, 14, 2, (u, v) =>
+        aft(x + (0.009 + 0.003 * v) * cos(2 * PI * u), 0.39 + (0.009 + 0.003 * v) * sin(2 * PI * u), 0.054),
+      )
+    }
     for (const x of [0.266, 0.357, 0.495]) {
       panel(carbon, 5, 4, (u, v) => {
-        const p = aft(x, 0.094 + (0.204 - (x - 0.25) * 0.401) * v, 0.032)
+        const p = aft(x, 0.121 + (0.157 - (x - 0.25) * 0.401) * v, 0.032)
         p[2] -= 0.349 * u
-        p[1] -= 0.033 * u
+        p[1] += 0.012 * u
         return p
       })
     }
@@ -298,8 +318,8 @@ export function createCar(scene: T.Scene) {
     // The vane spans the edge of the deep scoop, making a rigid
     // bridge between its two lips instead of tracing the concavity.
     const vane = (u: number, v: number): P => {
-      const z = mix(0.382, 0.558, v) + mix(0.119, 0.196, v) * u
-      const y = mix(0.355, 0.761, v) + 0.014 * u - 0.066 * v * u
+      const z = mix(0.362, 0.522, v) + mix(0.095, 0.169, v) * u
+      const y = mix(0.354, 0.788, v) + 0.021 * u - 0.078 * v * u
       const p = flank(z, y)
       const x = mix(0.865, 0.954, v) + 0.017 * u - 0.018 * sin(v * PI)
       p[0] = s * (x - 0.034 * (1 - u))
@@ -323,12 +343,17 @@ export function createCar(scene: T.Scene) {
     }
     panel(paint, 30, 7, (u, v) => {
       const z = mix(-0.873, 0.769, u)
-      const y = 0.658 + 0.079 * (z + 0.88) - 0.049 * u ** 11
-      return flank(z, y + 0.045 * v, 0.026 * (1 - v) ** 2 * sin(PI * u))
+      const y = 0.639 + 0.126 * (z + 0.88) - 0.049 * u ** 11
+      return flank(z, y + 0.045 * v, 0.013 * (1 - v) ** 2 * sin(PI * u))
     })
     panel(paint, 32, 7, (u, v) => {
       const z = mix(-0.91, 0.459, u)
-      return flank(z, 0.235 + 0.116 * u - 0.067 * v, 0.046 * (1 - v) ** 2 * sin(PI * u))
+      return flank(z, 0.235 + 0.116 * u - 0.067 * v, 0.021 * (1 - v) ** 2 * sin(PI * u))
+    })
+    panel(paint, 26, 5, (u, v) => {
+      const z = mix(-0.858, 0.684, u)
+      const y = 0.152 + 0.064 * (1 - u)
+      return flank(z, y - 0.031 * v, 0.002 + 0.019 * sin(PI * v) * sin(PI * u))
     })
     patch(
       black,
@@ -364,8 +389,8 @@ export function createCar(scene: T.Scene) {
         [-0.901, 0.629],
         [-0.915, 0.492],
         [-0.844, 0.258],
-        [0.241, 0.335],
-        [0.414, 0.764],
+        [0.271, 0.335],
+        [0.409, 0.778],
       ],
       0.007,
       0.0024,
@@ -419,53 +444,53 @@ export function createCar(scene: T.Scene) {
     // outboard deflector and an orange return along its lower edge.
     const mouth = fillet(
       [
-        [0.414, 0.283],
-        [0.466, 0.359],
-        [0.676, 0.379],
-        [0.799, 0.406],
-        [0.89, 0.231],
-        [0.774, 0.185],
-        [0.521, 0.187],
+        [0.391, 0.253],
+        [0.428, 0.339],
+        [0.675, 0.375],
+        [0.801, 0.411],
+        [0.913, 0.219],
+        [0.803, 0.17],
+        [0.482, 0.174],
       ],
       0.013,
     )
-    duct(fore, mouth, 0.031)
+    duct(fore, mouth, 0.019)
     patch(
       carbon,
       fore,
       [
         [0.781, 0.399],
         [0.815, 0.41],
-        [0.896, 0.231],
-        [0.774, 0.181],
-        [0.741, 0.19],
-        [0.824, 0.243],
+        [0.913, 0.219],
+        [0.803, 0.17],
+        [0.766, 0.183],
+        [0.856, 0.213],
       ],
       0.034,
     )
     panel(paint, 16, 6, (u, v) =>
       fore(
-        0.378 + 0.125 * u + 0.042 * v,
-        0.24 - 0.121 * u + 0.038 * v,
-        0.003 + 0.024 * sin(PI * v) * sin(PI * u),
+        0.363 + 0.107 * u + 0.039 * v,
+        0.247 - 0.132 * u + 0.036 * v,
+        0.012 + 0.014 * sin(PI * v) * sin(PI * u),
       ),
     )
     panel(paint, 25, 7, (u, v) => {
-      const x = mix(0.489, 0.889, u) + 0.008 * v
-      const y = 0.122 + 0.006 * u + v * (0.066 + 0.048 * u ** 7)
+      const x = mix(0.463, 0.907, u) + 0.008 * v
+      const y = 0.111 + 0.004 * u + v * (0.067 + 0.031 * u ** 7)
       return fore(x, y, 0.003 + 0.022 * sin(v * PI) * sin(u * PI))
     })
-    panel(carbon, 26, 3, (u, v) => fore(0.494 + 0.377 * u, 0.111 + 0.021 * u + 0.011 * v, 0.012 + 0.011 * v))
+    panel(carbon, 26, 3, (u, v) => fore(0.459 + 0.451 * u, 0.108 + 0.012 * u + 0.009 * v, 0.025 + 0.01 * v))
 
     // LP 700-4 optical layout. The clipped pentagon follows the bonnet.
     // The xenon projector sits in the OUTBOARD upper corner of the Y.
     const eyes = fillet(
       [
-        [0.548, -2.117],
-        [0.599, -2.034],
-        [0.896, -1.863],
-        [0.862, -2.15],
-        [0.764, -2.251],
+        [0.567, -2.117],
+        [0.6, -2.019],
+        [0.882, -1.829],
+        [0.837, -2.175],
+        [0.764, -2.266],
         [0.697, -2.243],
       ],
       0.016,
@@ -481,7 +506,7 @@ export function createCar(scene: T.Scene) {
     )
     // The projector's slightly elliptical bezel is foreshortened in plan.
     const optic = (a: number, r: number, d: number) =>
-      bonnet(0.792 + 0.049 * r * cos(a * PI * 2), -2.035 + 0.087 * r * sin(a * PI * 2), d)
+      bonnet(0.765 + 0.047 * r * cos(a * PI * 2), -2.023 + 0.096 * r * sin(a * PI * 2), d)
     panel(gunmetal, 32, 4, (u, v) => optic(u, 0.78 + 0.22 * v, 0.008 + 0.006 * sin(PI * v)))
     panel(black, 32, 3, (u, v) => optic(u, v * 0.802, 0.009))
     panel(k.tint, 32, 5, (u, v) => optic(u, v * 0.684, 0.011 + 0.006 * cos(v * 1.571)))
@@ -513,8 +538,8 @@ export function createCar(scene: T.Scene) {
     blade([
       [0.716, -2.227],
       [0.754, -2.237],
-      [0.872, -1.91],
-      [0.829, -2.063],
+      [0.868, -1.865],
+      [0.819, -2.061],
     ])
     blade([
       [0.707, -2.217],
@@ -528,7 +553,7 @@ export function createCar(scene: T.Scene) {
       [
         [0, -2.216],
         [0.342, -2.19],
-        [0.548, -2.117],
+        [0.567, -2.117],
         [0.57, -1.195],
         [0.531, -1.109],
       ],
@@ -542,8 +567,8 @@ export function createCar(scene: T.Scene) {
       black,
       bonnet,
       [
-        [0.406, -1.284],
-        [0.561, -1.201],
+        [0.4, -1.454],
+        [0.562, -1.358],
       ],
       0.015,
       0.014,
@@ -556,7 +581,7 @@ export function createCar(scene: T.Scene) {
         [-1.859, 0.457],
       ],
       0.007,
-      0.007,
+      0.005,
     )
   }
   return k.finish()

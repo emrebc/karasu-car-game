@@ -16,3 +16,9 @@ Aynı oyun modeli için on kamera konumunu sabitledim. Tam ön, profil ve tam ar
 | Stüdyo ve sahil yolu | Kaput çizgilerini ve arka çamurluktaki yüzey katlanmasını düzelttim. Takip kamerasında yarısı kaybolan arka yıldızı bagaj kapağının eğrisini örnekleyerek yeniden yerleştirdim. |
 
 Dış kaynaklardaki fotoğraflar görsel inceleme için kullanıldı. Oyunun dosyaları özgün geometri ve programla çizilen malzemeler içerir.
+
+## W205 dış hat kontrolü
+
+[Daimler W205 ölçü çizimi, Mart 2014, s. 3](https://www.car-mbenz.com/content/media_library/retailer/product/pc/c-class-w205/mercedes-benz_c-class_w205_facts_technical-data_315_de_de_03-2014.pdf#page=3) üzerinden dingil mesafesi 2.840 mm, ön ve arka iz genişlikleri 1.588 ve 1.570 mm alındı. Ön aksın 790 mm önünden başlayan kaput, cam, tavan ve bagaj profili, yer çizgisinden yukarı doğru ölçüldü.
+
+Yan izdüşümde araç merkezine göre −2,1 m ile +2,4 m arasında 10 cm adımlarla 46 örnek alındı. Çizimin yatay ölçeği yaklaşık 465 piksel/metre, render ölçeği 250 piksel/metre. Üst konturda ortalama mutlak düşey fark bu tur öncesinde 56 mm, düzeltmeden sonra yaklaşık 4 mm. Bir render pikseli 4 mm. Bu yöntem sadece seçilen üst konturdaki biçim hatalarını yakalar. Kesitler, panel eğrilikleri ve donanım farkları için bu değerden ölçü hassasiyeti çıkarılamaz.

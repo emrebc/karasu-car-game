@@ -34,4 +34,4 @@ Gövde modelini değiştirdikten sonra `npm run thumbnails` ile altı araç kart
 
 [Mercedes-Benz C 200](mercedes-references.md) · [BMW 320i ve Volkswagen Scirocco](euro-references.md) · [Ferrari SF90 Stradale ve Lamborghini Aventador](super-references.md) · [Porsche 911 Carrera](porsche-references.md)
 
-Stüdyoda ve araç seçim kartlarında aynı ışık düzeni kullanılıyor. Sürüş sırasında yansımalar için otomobilin çevresi altı yönden örnekleniyor. Stüdyo testinin sabit ışığı, geometri değişikliklerini önceki sürümle aynı koşullarda karşılaştırmaya yarar. Her modelin 11 görünüşü alınır. Test ayrıca köşelerin ve yüzey normallerinin geçerli sayılardan oluştuğunu denetler.
+Stüdyoda ve araç seçim kartlarında aynı ışık düzeni kullanılıyor. Sürüş sırasında yansımalar için otomobilin çevresi altı yönden örnekleniyor. Stüdyo testinin sabit ışığı, geometri değişikliklerini önceki sürümle aynı koşullarda karşılaştırmaya yarar. Her modelin 11 perspektif görünüşü ile aynı ölçekte ön, arka, yan ve üst izdüşümleri alınır. Test ayrıca köşelerin ve yüzey normallerinin geçerli sayılardan oluştuğunu denetler.

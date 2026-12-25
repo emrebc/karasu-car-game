@@ -3,13 +3,14 @@ import { readPad } from './gamepad'
 import { reflections } from './reflections'
 import './style.css'
 import './menu.css'
+import './map/atlas.css'
 import { menuArt, optionGroup } from './menu'
 import * as T from 'three'
 import { chosen, paintKey, loadSelection, findModel, paintCar, retire, remember } from './car'
 import { createGarage } from './garage'
 import { Drive } from './drive'
 import { createCity } from './city'
-import { cameraClearance, streets, inside } from './navigation'
+import { cameraClearance, streets, inside, followDistance } from './navigation'
 import { hud, el } from './hud'
 import { skyAndSea } from './sea'
 import { Motor } from './audio'
@@ -27,7 +28,8 @@ async function init() {
     sky = skyAndSea(scene, world.coast)
   const clearance = cameraClearance(world.buildings)
   const { vegetation } = await import('./plants')
-  const city = createCity(scene, world, vegetation())
+  const breeze = { value: 0 }
+  const city = createCity(scene, world, vegetation(breeze))
   const roadside = city.obstacles.concat(powerLine(scene))
   const s = new Drive(world.spawn, world.buildings.concat(roadside)),
     selection = loadSelection(),
@@ -54,7 +56,7 @@ async function init() {
     near,
     (x, z) => inside(x, z, world.boundary) && !inside(x, z, seaBoundary),
     (p) => {
-      if (clearance(p.x, p.z, p.yaw, 7) < 5 && clearance(p.x, p.z, p.yaw + Math.PI, 7) > 6)
+      if (!p.oneway && clearance(p.x, p.z, p.yaw, 7) < 5 && clearance(p.x, p.z, p.yaw + Math.PI, 7) > 6)
         p = { ...p, yaw: p.yaw + Math.PI }
       reset(p)
     },
@@ -72,6 +74,8 @@ async function init() {
     avg = 16,
     report = 0,
     timer = 0
+  let boom = 0,
+    previousMode = -1
   let safe = { ...world.spawn },
     road = near(s.x, s.z, s.yaw)
   const notice = (msg: string) => {
@@ -83,6 +87,7 @@ async function init() {
     if (!inside(p.x, p.z, world.boundary) || inside(p.x, p.z, seaBoundary))
       p = { ...near(safe.x, safe.z, safe.yaw), ...safe }
     s.reset(p)
+    boom = 0
     yaw = p.yaw
     turn = 0
     road = near(s.x, s.z, s.yaw)
@@ -278,6 +283,7 @@ async function init() {
     }
     if (input.throttle || input.brake) el('guide').hidden = true
     t += dt
+    breeze.value = t
     accum += dt
     while (accum >= 1 / 120) {
       s.step(input, 1 / 120, road.onRoad)
@@ -298,7 +304,10 @@ async function init() {
       mode === 1
         ? 9.4
         : 6.12 + (model.spec.length - model.spec.front - 2.476) * 0.75 + (model.spec.width - 1.81) * 1.1
-    const d = front ? -1.08 : clearance(s.x, s.z, dir, desired)
+    const available = front ? -1.08 : clearance(s.x, s.z, dir, desired)
+    const d = followDistance(previousMode === mode ? boom : 0, available, dt)
+    previousMode = mode
+    boom = d
     const lift = front ? 0 : Math.min(2.8, (desired - d) * 0.54)
     camera.position.set(
       s.x + Math.sin(dir) * d,

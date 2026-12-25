@@ -33,6 +33,7 @@ export const spec = {
     ['Black', '741', '#090b0d'],
   ],
   sources: [
+    'https://download.newsroom.porsche.com/dam/jcr%3A7f3751ae-477c-48a5-b087-31f4fde1c124/pag-911-carrera-en.pdf.PDF#page=3',
     'https://www.porsche.com/uk/models/911/carrera-models/911-carrera/',
     'https://www.caranddriver.com/photos/g61543891/2025-porsche-911-carrera-drive-gallery/',
     'https://www.caranddriver.com/photos/g63829703/2025-porsche-911-carrera-test-exterior-gallery/',
@@ -216,8 +217,8 @@ export function createCar(scene: T.Scene) {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      float flake=speck(carP*432.);
-      float dust=speck(carP*147.);
+      float flake=mix(speck(carP*432.),.5,smoothstep(.001,.005,length(fwidth(carP))));
+      float dust=mix(speck(carP*147.),.5,smoothstep(.003,.012,length(fwidth(carP))));
       float rearSpray=1.-smoothstep(.17,.66,carP.y);
       float film=rearSpray*(.049+.073*smoothstep(.74,.97,dust));
       roughnessFactor+=flake*.024+.19*film;
@@ -338,7 +339,7 @@ export function createCar(scene: T.Scene) {
   const front = -2.222,
     rear = 2.277
   const width = (z: number) => {
-    const side = 0.838 + 0.062 * bell(z + 1.247, 0.68) + 0.088 * bell(z - 1.271, 0.682)
+    const side = 0.838 + 0.079 * bell(z + 1.247, 0.61) + 0.088 * bell(z - 1.271, 0.682)
     const t = ramp((abs(z) - 1.49) / ((z > 0 ? rear : -front) - 1.49))
     return mix(side, z > 0 ? 0.83 : 0.827, t * t * (3 - 2 * t)) + 0.141 * t * t * (1 - t)
   }
@@ -348,7 +349,7 @@ export function createCar(scene: T.Scene) {
     0.048 * bell(z - 1.47, 0.724) -
     0.269 * ramp((-z - 0.886) / 1.336) ** 1.72 -
     0.039 * ease((z - 2.046) / 0.248)
-  const peak = (z: number) => deck(z) + 0.136 * bell(z + 1.78, 0.606) + 0.062 * bell(z - 1.28, 0.535) - 0.007
+  const peak = (z: number) => deck(z) + 0.128 * bell(z + 1.725, 0.626) + 0.062 * bell(z - 1.28, 0.535) - 0.007
   const arch = (z: number) => {
     const r = z > 0 ? 0.384 : 0.361,
       h = z > 0 ? 0.357 : 0.335,
@@ -621,7 +622,7 @@ export function createCar(scene: T.Scene) {
   for (const s of both) {
     panel(black, 208, 1, (u, v) => {
       const [x, y, z] = section(mix(front, rear, u), s, 0)
-      return [x * (1 - 0.46 * v), y - 0.049 * v, z]
+      return [x * (1 - 0.46 * v), y - 0.016 * v, z]
     })
     seam((u) => section(-0.823 + 1.632 * u, s, 1), graphite, 0.018)
     seam(
@@ -651,10 +652,17 @@ export function createCar(scene: T.Scene) {
           d = z + r * cos(a)
         return [s * width(d) * (0.965 - 0.22 * v), h + r * sin(a) - 0.005 * v, d]
       })
-      add(
-        black,
-        new T.CylinderGeometry(h - 0.014, h - 0.014, 0.16, 40).rotateZ(PI / 2).translate(s * 0.615, h, z),
-      )
+      // An inboard wheel liner stops at the floor rather than projecting
+      // a second tyre silhouette when viewed along the longitudinal axis.
+      panel(black, 40, 1, (u, v) => {
+        const a = PI * u
+        return [s * 0.573, mix(0.153, h + r * Math.sin(a), v), z + (r + 0.006) * Math.cos(a)]
+      })
+      for (const end of both)
+        panel(black, 5, 2, (u, v) => {
+          const d = z + end * (r + 0.004)
+          return [s * mix(0.573, width(d) * 0.968, u), mix(0.151, h, v), d]
+        })
     }
   }
   block(black, [1.41, 0.16, 3.89], [0, 0.224, 0], 0.036)
@@ -698,9 +706,15 @@ export function createCar(scene: T.Scene) {
     [-0.146, 0.667, silver],
     [0.667, 1.645, glass],
   ] as const) {
-    panel(m, 42, 24, (u, v) => roof(mix(a, b, v), 2 * u - 1))
-    for (const s of both) if (m === glass) seam((u) => roof(mix(a, b, u), s), black, 0.007)
-    for (const z of [a, b]) seam((u) => roof(z, 2 * u - 1), black, 0.005)
+    const glassEdge = a < 0 ? 0.939 : 0.902
+    if (m === glass) {
+      panel(m, 46, 28, (u, v) => roof(mix(a, b, v), (2 * u - 1) * glassEdge))
+      for (const s of both) {
+        panel(silver, 6, 28, (u, v) => roof(mix(a, b, v), s * mix(glassEdge, 1, u)))
+        seam((u) => roof(mix(a, b, u), s * glassEdge), black, 0.0034)
+      }
+      for (const z of [a, b]) seam((u) => roof(z, (2 * u - 1) * glassEdge), black, 0.0027)
+    } else panel(m, 46, 28, (u, v) => roof(mix(a, b, v), 2 * u - 1))
   }
   for (const s of both) {
     // Aperture bounded by a slim A pillar, quarterlight and swept C pillar.
@@ -1355,7 +1369,7 @@ export function createCar(scene: T.Scene) {
         new T.PlaneGeometry(0.041, 0.051).rotateY((s * PI) / 2).translate(s * (width + 0.001), 0, 0),
       )
       w.finish()
-      group.position.set(s * (rearWheel ? 0.766 : 0.773), r, 1.225 * axle)
+      group.position.set(s * (rearWheel ? 0.7755 : 0.7985), r, 1.225 * axle)
       wheels.push(group)
       root.add(group)
     }

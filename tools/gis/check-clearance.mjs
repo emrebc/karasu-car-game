@@ -103,7 +103,21 @@ export function verifyClearance(roads, buildings, surface, models) {
     }
   }
   assert.ok(minMargin >= 0.5, 'Tight clearance on the road edge')
-  for (const kind of ['road', 'walk', 'curb', 'median']) {
+  for (const kind of [
+    'road',
+    'outside',
+    'walk',
+    'curb',
+    'median',
+    'pool',
+    'channel',
+    'parking',
+    'paths',
+    'pitch',
+    'yard',
+    'gravel',
+    'plaza',
+  ]) {
     const [xy, index] = surface[kind]
     const vertex = (i) => [Math.fround(xy[2 * i]), Math.fround(xy[2 * i + 1])]
     for (let i = 0; i < index.length; i += 3)
