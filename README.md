@@ -2,7 +2,7 @@
 
 Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. Garajdaki yedi otomobilden biriyle sahil yolundan ayrılabilir, haritadan bir ara sokak seçebilir ve yağmurdan sonra asfaltın nasıl değiştiğini görebilirsin.
 
-![Doğu Karadeniz Caddesi](docs/karasu.jpg)
+![Karasu sahilinde Tesla Model Y Juniper](public/karasu-model-y.jpg)
 
 ## Oyna
 
