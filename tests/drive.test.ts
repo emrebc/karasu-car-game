@@ -119,3 +119,87 @@ test('an upshift eases the body pitch without losing forward momentum', () => {
   assert.ok(car.gear > 1 && car.speed > 16)
   assert.ok(largest < 0.045)
 })
+
+test('a held handbrake permits sustained turns without spinning through reverse', () => {
+  for (const speed of [20, 36])
+    for (const steer of [-1, 1]) {
+      const d = new Drive(spawn, [])
+      d.speed = speed
+      run(d, { steer, handbrake: true }, 0.65)
+      assert.ok(d.slip > 0.45)
+      const start = d.yaw
+      run(d, { steer, handbrake: true }, 0.65)
+      assert.ok((start - d.yaw) * steer > 0.25)
+      assert.ok(d.speed > 5 && d.turnRate * steer > 0.2)
+      assert.ok(Math.abs(d.yaw) < Math.PI / 2)
+      d.reset(spawn)
+      assert.deepEqual(d, new Drive(spawn, []))
+    }
+})
+test('steering through a handbrake release maintains yaw until grip returns', () => {
+  for (const speed of [20, 36])
+    for (const steer of [-1, 1]) {
+      const d = new Drive(spawn, [])
+      d.speed = speed
+      run(d, { steer, handbrake: true }, 0.4)
+      const start = d.yaw
+      for (let i = 0; i < 160; i++) {
+        d.step({ ...gas, steer }, 1 / 120, true)
+        assert.ok(d.turnRate * steer > 0.1)
+      }
+      assert.ok((start - d.yaw) * steer > 0.42)
+      run(d, { steer: 0 }, 2.5)
+      assert.ok(Math.abs(d.lateralSpeed) < 0.1 && Math.abs(d.turnRate) < 0.02)
+    }
+})
+test('countersteering can reverse rotation during an active slide', () => {
+  for (const road of [false, true]) {
+    const d = new Drive(spawn, [])
+    d.speed = 26
+    run(d, { steer: 1, handbrake: true }, 0.78, road)
+    assert.ok(d.slip > 0.45 && d.turnRate > 0)
+    run(d, { steer: -1, handbrake: true }, 0.55, road)
+    assert.ok(d.turnRate < -0.05 && d.speed > 4)
+  }
+})
+
+test('short handbrake pulls turn the path as well as the car, on or off throttle', () => {
+  for (const speed of [7, 14, 20, 36, 45])
+    for (const throttle of [0, 0.5, 1])
+      for (const steer of [-1, 1]) {
+        const d = new Drive(spawn, [])
+        d.speed = speed
+        const input = { steer, throttle, handbrake: true }
+        run(d, input, 0.4)
+        assert.ok(-d.yaw * steer > 0.36, 'steering responds during a short pull')
+        run(d, input, 0.25)
+        assert.ok(-d.yaw * steer > 0.72 && -d.yaw * steer < 1.23, 'strong controlled yaw by 650 ms')
+        assert.ok(d.x * steer > 1.26, 'the trajectory also bends into the corner')
+        assert.ok(Math.hypot(d.speed, d.lateralSpeed) < speed)
+      }
+})
+
+test('the handbrake holds a parked car and stops a straight run without automatic yaw', () => {
+  for (const steer of [-1, 0, 1]) {
+    const d = new Drive(spawn, [])
+    run(d, { handbrake: true, steer }, 1.5)
+    assert.deepEqual([d.x, d.z, d.yaw], [0, 0, 0])
+  }
+  const d = new Drive(spawn, [])
+  d.speed = 16
+  run(d, { handbrake: true, steer: 0 }, 5)
+  assert.deepEqual([d.x, d.yaw, d.speed], [0, 0, 0])
+})
+
+test('opposite lock arrests a handbrake slide within 0.18 seconds', () => {
+  for (const speed of [15, 20, 29])
+    for (const steer of [-1, 1]) {
+      const d = new Drive(spawn, [])
+      d.speed = speed
+      run(d, { handbrake: true, steer }, 70 / 120)
+      assert.ok(d.turnRate * steer > 1.3)
+      run(d, { handbrake: true, steer: -steer }, 21 / 120)
+      assert.ok(d.turnRate * steer < -0.25)
+      assert.ok(Math.hypot(d.speed, d.lateralSpeed) < speed)
+    }
+})

@@ -43,6 +43,21 @@ try {
     throw err
   })
   await page.waitForSelector('#loading', { state: 'hidden' })
+  await page.waitForSelector('#menu.setup[open]')
+  assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 5)
+  await page.click('#settingsDone')
+  await page.click('#setupBack')
+  await page.click('#bindings')
+  await page.waitForSelector('#keyPanel[open]')
+  await press('Escape')
+  await page.waitForSelector('#keyPanel', { state: 'hidden' })
+  assert.equal(
+    await page
+      .locator('#conditions img')
+      .evaluateAll((photos) => photos.filter((photo) => photo.naturalWidth > 0).length),
+    4,
+  )
+  await page.click('#settingsDone')
   await page.waitForSelector('#garage[open]')
   assert.ok(await page.isHidden('#garageClose'))
   await press('Escape')
@@ -62,6 +77,11 @@ try {
       ),
     )
   }
+  assert.equal(start.running, false)
+  await press('k')
+  await page.waitForFunction(() => window.inspectDrive().running && window.inspectDrive().rpm >= 800)
+  await press('k')
+  await page.waitForFunction(() => !window.inspectDrive().running && window.inspectDrive().rpm === 0)
   await shot('coast')
   await page.keyboard.down('w')
   await page.waitForFunction(() => window.inspectDrive().speed > 10)
@@ -116,8 +136,40 @@ try {
   assert.equal((await inspect()).weather, 1)
   await press('c')
   assert.equal((await inspect()).mode, 1)
+  await shot('cockpit')
   await press('c')
   await shot('hood')
+  assert.equal((await inspect()).virtualMirror, true)
+  await press('v')
+  assert.equal((await inspect()).virtualMirror, false)
+  await press('v')
+  assert.equal((await inspect()).virtualMirror, true)
+  // High mode must restore the HDR chain after its GPU targets were released.
+  if (portable) {
+    const high = await inspect()
+    if (high.hdr) {
+      assert.ok(high.contact && high.bloom > 0)
+      assert.equal(high.blur, 0)
+    }
+    for (const quality of [2, 1]) {
+      await page.click('#pause')
+      await page.click('#settingsOpen')
+      await page.locator('#quality button').nth(quality).click()
+      await press('Escape')
+      await page.click('#resume')
+      await page.waitForFunction(
+        ([q, hdr]) => {
+          const frame = window.inspectDrive()
+          return frame.quality === q && frame.hdr === hdr && frame.temporal === hdr
+        },
+        [quality, quality === 1 && high.hdr],
+      )
+      if (quality === 2) {
+        const eco = await inspect()
+        assert.ok(!eco.contact && !eco.blur && !eco.bloom)
+      }
+    }
+  }
   await page.click('#sound')
   assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false')
   await page.click('#camera')
@@ -131,11 +183,18 @@ try {
       assert.equal(await layer.getAttribute('aria-pressed'), expected)
     }
   }
-  await page.click('#categories [data-kind=site]')
-  assert.equal(await page.getAttribute('#categories [data-kind=all]', 'aria-pressed'), 'false')
-  assert.match(await page.innerText('#nearby'), /66 Evler Öğretmenler Sitesi/)
-  await page.click('#categories [data-kind=all]')
-  assert.equal(await page.getAttribute('#categories [data-kind=site]', 'aria-pressed'), 'false')
+  const map = page.locator('#full')
+  async function centeredMap() {
+    const box = await map.boundingBox()
+    const { width, height } = page.viewportSize()
+    assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1, 'Map is horizontally centred')
+    assert.ok(Math.abs(box.y + box.height / 2 - height / 2) < 1, 'Map is vertically centred')
+    assert.ok(box.width >= width - 1, 'Map fills available width')
+    assert.ok(await page.isHidden('#destination'))
+    assert.equal(await page.locator('#atlas footer a:visible').count(), 4)
+    return box
+  }
+  await centeredMap()
   await page.click('#expandMap')
   await page.click('#settingsOpen')
   await page.locator('#weather button').nth(2).click()
@@ -149,8 +208,7 @@ try {
       return [x, z, fov, aspect, mode, view.clientWidth, view.clientHeight, visualViewport.scale]
     })
   const initialView = await screen()
-  const map = page.locator('#full')
-  const box = await map.boundingBox()
+  const box = await centeredMap()
   const center = [box.x + box.width / 2, box.y + box.height / 2]
   await page.click('#zoomIn')
   await page.mouse.move(...center)
@@ -200,6 +258,7 @@ try {
   await press('Escape')
   assert.equal(await page.isVisible('#actions'), false)
   await pick()
+  assert.ok(await page.isVisible('#mapFrame #destination #actions'))
   await shot('confirm')
   await page.click('#confirmTravel')
   await page.waitForSelector('dialog', { state: 'hidden' })
@@ -225,7 +284,7 @@ try {
     await dev.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await shot('mobile')
     await page.click('#mapOpen')
-    const mobileMap = await map.boundingBox()
+    const mobileMap = await centeredMap()
     const pinch = (type, distance) =>
       dev.send('Input.dispatchTouchEvent', {
         type,
@@ -248,11 +307,26 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('portrait')
+  await page.click('#mapOpen')
+  await centeredMap()
+  await page.click('#mapClose')
   await page.click('#pause')
   await page.click('#settingsOpen')
   assert.equal(await page.isVisible('#actions'), false)
   await page.click('#restart')
   assert.ok(Math.abs((await inspect()).x - start.x) < 0.01)
+  // Exercise the actual game key bindings, including simultaneous throttle.
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => window.inspectDrive().speed >= 16)
+  const entry = await inspect()
+  await page.keyboard.down('Space')
+  await page.keyboard.down('d')
+  await page.waitForFunction((t) => window.inspectDrive().elapsed >= t + 0.65, (await inspect()).elapsed)
+  const drift = await inspect()
+  for (const key of ['d', 'Space', 'w']) await page.keyboard.up(key)
+  const degrees = ((entry.yaw - drift.yaw) * 180) / Math.PI
+  console.log('Handbrake heading change (degrees)', degrees)
+  assert.ok(degrees > 38 && degrees < 98 && drift.speed < entry.speed)
   assert.deepEqual(errors, [])
   console.log(
     'Drive, steering, brake, resume, weather, map, camera, audio switch, mobile pedal and recovery passed',

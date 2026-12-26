@@ -27,6 +27,9 @@ export function powerLine(scene: T.Scene) {
       paint.setXYZ(i, tint.r * factor, tint.g * factor, tint.b * factor)
     }
     g.setAttribute('color', paint)
+    const radius = new Float32Array(paint.count)
+    if (color === 0x28231f) radius.fill(r)
+    g.setAttribute('cableRadius', new T.BufferAttribute(radius, 1))
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, delta.normalize()))
     const center = a.clone().lerp(b, 0.5)
     pieces.push(g.translate(center.x, center.y, center.z))
@@ -78,6 +81,42 @@ export function powerLine(scene: T.Scene) {
     mergeGeometries(pieces),
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.83 }),
   )
+  // Keep the projected wire diameter close to one pixel, fading the
+  // uncovered fraction into the haze. The shadow geometry stays unchanged.
+  const viewport = new T.Vector4()
+  const pixelHeight = { value: 1 }
+  m.onBeforeRender = (renderer) => {
+    pixelHeight.value = Math.max(1, renderer.getCurrentViewport(viewport).w)
+  }
+  m.material.onBeforeCompile = (shader) => {
+    shader.uniforms.pixelHeight = pixelHeight
+    shader.vertexShader =
+      'uniform float pixelHeight; attribute float cableRadius; varying float coverageWire;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        coverageWire=1.;
+        if(cableRadius>0.){
+          float distanceZ=-(modelViewMatrix*vec4(position,1.)).z;
+          float radius=max(cableRadius,min(.067,1.25*distanceZ/(pixelHeight*projectionMatrix[1][1])));
+          transformed+=normal*(radius-cableRadius);
+          coverageWire=cableRadius/radius;
+        }
+      `,
+      )
+    shader.fragmentShader =
+      'varying float coverageWire;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      #ifdef USE_FOG
+        outgoingLight=mix(fogColor,outgoingLight,coverageWire);
+      #endif
+      #include <opaque_fragment>
+    `,
+      )
+  }
   m.name = 'Doğu Karadeniz • elektrik hattı'
   m.castShadow = m.receiveShadow = true
   const g = new T.Group()

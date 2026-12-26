@@ -5,6 +5,9 @@ export type Controls = {
   brake: number
   steer: number
   handbrake: boolean
+  leftLamp?: boolean
+  rightLamp?: boolean
+  headlights?: boolean
 }
 type Pose = { x: number; z: number; yaw: number }
 type Building = { points: [number, number][]; height: number }
@@ -38,6 +41,8 @@ export class Drive {
   travel = 0
   impact = 0
   private brakeHold = 0
+  private rearLock = 0
+  private sliding = false
   private throttle = 0
   private shift = 0
   private walls = new Map<number, Wall[]>()
@@ -76,7 +81,8 @@ export class Drive {
     this.z = spawn.z
     this.yaw = spawn.yaw
     this.speed = this.lateralSpeed = this.turnRate = this.steering = 0
-    this.lateralG = this.longitudinalG = this.throttle = this.brakeHold = 0
+    this.lateralG = this.longitudinalG = this.throttle = this.brakeHold = this.rearLock = 0
+    this.sliding = false
     this.shift = this.slip = this.travel = this.impact = 0
     this.rpm = 850
     this.gear = 1
@@ -91,8 +97,11 @@ export class Drive {
       grip = onRoad ? 1 : 0.57
     const strength = clamp(input.steer, -1, 1)
     // Progressive steering and a variable rack ratio for keyboard driving.
-    const limit = 0.015 + 0.585 / (1 + (s * s) / 134)
-    this.steering += (strength * limit - this.steering) * (1 - exp(-(strength ? 7 : 12) * dt))
+    // Keep useful front-wheel lock when the rear axle is sliding. The
+    // normal high-speed rack is too slow to respond to a short lever tap.
+    const lock = input.handbrake ? 1 : this.rearLock
+    const limit = min(0.63, 0.015 + 0.585 / (1 + (s * s) / 134) + 0.164 * lock)
+    this.steering += (strength * limit - this.steering) * (1 - exp(-(strength ? 7 + lock * 9 : 12) * dt))
     if (input.brake > 0.1 && input.throttle < 0.1 && !input.handbrake && s < 0.25) {
       this.brakeHold += dt
       if (this.brakeHold > 0.2) this.gear = -1
@@ -118,43 +127,73 @@ export class Drive {
       clamp((1.04 - ratio) * 17, 0, 1)
     const motor = input.handbrake || brake > 0.1 || this.shift > 0 ? 0 : this.throttle * torque
     const drag = 0.00115 * s * s + 0.18 + (1 - this.throttle) * 0.62 + (onRoad ? 0 : 2 + 0.006 * s * s)
-    const decel = drag + grip * (brake * 11 + (input.handbrake ? 5.8 : 0))
+    // Rear tyre slip builds as the brake engages. Releasing the lever
+    // restores lateral grip over a short roll-out, not in one physics tick.
+    this.rearLock += (Number(input.handbrake) - this.rearLock) * (1 - exp(-dt * (input.handbrake ? 31 : 8)))
+    if (this.rearLock < 0.0001) this.rearLock = 0
+    // A locked rear tyre opposes its contact patch velocity. Split its
+    // braking budget across longitudinal and lateral components.
+    const dir = v < 0 ? -1 : 1,
+      side = this.lateralSpeed,
+      r = this.turnRate
+    const alphaR = -atan2(side - rear * r, max(s, 2.8))
+    const locked = (4.35 - 1.3 * this.throttle * abs(strength)) * this.rearLock
+    const rearBrake = input.handbrake ? locked * cos(alphaR) : 0
+    const decel = drag + grip * min(11, brake * 11 + rearBrake)
     const pushed = v + clamp(motor, -8 * grip, 8 * grip) * dt
     const next = Math.sign(pushed) * max(0, abs(pushed) - decel * dt)
     const accel = (next - v) / dt
 
     // Lateral slip at each axle. Saturate tyre forces smoothly and reserve
     // traction for the driven rear wheels under acceleration.
-    const dir = v < 0 ? -1 : 1,
-      side = this.lateralSpeed,
-      r = this.turnRate
     const alphaF = dir * this.steering * min(1, s) - atan2(side + front * r, max(s, 2.8))
-    const alphaR = -atan2(side - rear * r, max(s, 2.8))
     const g = grip * (10.7 + 0.00045 * s * s)
     const load = clamp(rear / wheelbase - accel * 0.011, 0.39, 0.6)
     const f = g * load * tanh(alphaF * 10.5)
-    const b = g * (1 - load) * tanh(alphaR * 13.5) * (input.handbrake ? 0.24 : 1 - (0.16 * abs(motor)) / 8.5)
+    const rolling = g * (1 - load) * tanh(alphaR * 13.5) * (1 - (0.16 * abs(motor)) / 8.5)
+    const b = rolling * (1 - this.rearLock) + locked * grip * sin(alphaR)
     const yawAcc = (front * f - rear * b) / 1.64
-    const low = clamp((4.2 - sqrt(v * v + side * side)) / 3, 0, 1)
+    const speed = sqrt(v * v + side * side)
+    const low = clamp((4.2 - speed) / 3, 0, 1)
     const spin = (v * Math.tan(this.steering)) / wheelbase
-    this.turnRate += yawAcc * (1 - low) * dt
+    const slip = abs(alphaR)
+    if (input.handbrake && speed > 3.2) this.sliding = true
+    else if (speed < 3 || (this.rearLock < 0.03 && slip < 0.09)) this.sliding = false
+    const catchSlide = this.sliding ? clamp((slip - 0.36) / 0.38, 0, 1) : 0
+    this.turnRate += yawAcc * (1 - low) * (1 - catchSlide) * dt
     this.turnRate += (spin - this.turnRate) * low * (1 - exp(-22 * dt))
-
-    if (!input.handbrake && s > 3) {
-      // Simple stability control when the rear starts to slide.
-      this.turnRate *= exp(-dt * max(0, abs(alphaR) - 0.055) * 20)
+    let pathAssist = 0
+    if (this.sliding) {
+      // After release keep authority until the tyres have recovered. Aim
+      // below the grip-limited rate so the rear can catch up while turning.
+      // Full road speed stays meaningful even in a sideways slide.
+      const demand = dir * clamp(this.steering / limit, -1, 1)
+      // Arcade cornering assistance bends the path with the nose. Apply
+      // it as an energy-neutral velocity rotation, fading out at a crawl.
+      pathAssist = (demand * this.rearLock * grip * 5.7 * (1 - low)) / speed
+      const target = demand * min((speed * Math.tan(limit)) / wheelbase, g / speed)
+      const drift = demand * (0.91 + min(0.93, (0.88 * g) / speed)) * clamp(1.84 - slip * 1.6, 0.19, 1)
+      const release = target * (0.65 - 0.32 * catchSlide)
+      const recovery = release + (drift - release) * this.rearLock
+      // Make a deliberate opposite lock catch a slide sooner without
+      // changing the entry angle or feeding energy into the tyres.
+      const counter = demand * this.turnRate < 0 ? Math.abs(demand) * this.rearLock : 0
+      const damping = max(6 * this.rearLock + 5 * counter, clamp((slip - 0.07) * 27, 0, 12))
+      this.turnRate += (recovery - this.turnRate) * (1 - exp(-dt * damping))
+    } else if (s > 3) {
+      this.turnRate *= exp(-dt * max(0, slip - 0.055) * 20)
     }
     const ease = 1 - exp(-9 * dt)
-    this.lateralG += (((f + b) * (1 - low)) / 9.81 - this.lateralG) * ease
+    this.lateralG += (((f + b) * (1 - low) + pathAssist * v) / 9.81 - this.lateralG) * ease
     // Sprung mass responds more slowly in pitch than the tyre loads.
     // Do not send a one-step transmission cut straight into the shell.
     this.longitudinalG += (accel / 9.81 - this.longitudinalG) * (1 - exp(-4.75 * dt))
     this.slip += (clamp((max(abs(alphaF), abs(alphaR)) - 0.1) * 4, 0, 1) * (1 - low) - this.slip) * ease
     // Rotate momentum into the new chassis frame. This preserves kinetic
     // energy even in a high-speed slide with a locked rear axle.
-    const angle = this.turnRate * dt,
-      cs = cos(angle),
-      sn = sin(angle)
+    const angle = this.turnRate * dt
+    const cs = cos(angle - pathAssist * dt),
+      sn = sin(angle - pathAssist * dt)
     const u = next - f * sin(this.steering) * dt * (1 - low)
     const w = side + (f * cos(this.steering) + b) * dt
     this.speed = (u * cs + w * sn) * (1 - low) + next * low

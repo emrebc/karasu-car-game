@@ -23,12 +23,40 @@ export function directory(roads: Road[], buildings: Building[], places: Place[],
   }
   const indexed = new Map<number | undefined, Building>(buildings.map((b) => [b.id, b]))
   const linked = new Map<number, Place[]>()
+  const categories: Record<string, string> = {
+    supermarket: 'Market',
+    convenience: 'Bakkal market',
+    cafe: 'Kafe',
+    pharmacy: 'Eczane',
+    restaurant: 'Restoran',
+    fast_food: 'Hızlı yemek',
+    school: 'Okul',
+    harbour: 'Liman',
+    fuel: 'Akaryakıt',
+    guest_house: 'Pansiyon',
+    hotel: 'Otel',
+    bakery: 'Fırın',
+    hairdresser: 'Kuaför',
+    car_repair: 'Oto tamir',
+    bank: 'Banka',
+    estate_agent: 'Emlak',
+    atm: 'ATM',
+    pet: 'Evcil hayvan',
+    furniture: 'Mobilya',
+    computer: 'Bilgisayar',
+  }
   const pois: Spot[] = places.map((p) => {
     const building = p.buildingId != null ? indexed.get(p.buildingId) : undefined
     if (p.buildingId != null) linked.set(p.buildingId, [...(linked.get(p.buildingId) || []), p])
     const spot = { x: p.x, z: p.z, name: p.name, place: p, building }
     const origin = p.source?.startsWith('osm:') ? 'OpenStreetMap' : 'Overture · Yaklaşık konum'
-    add(p.name, p.address ? origin + ' · ' + p.address : origin, spot, p.address)
+    const category = categories[p.kind]
+    add(
+      p.name,
+      [category, origin, p.address].filter(Boolean).join(' · '),
+      spot,
+      [p.address, category].filter(Boolean).join(' '),
+    )
     return spot
   })
   for (const b of buildings) {

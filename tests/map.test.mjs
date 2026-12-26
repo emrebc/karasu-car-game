@@ -1,3 +1,4 @@
+import { labelRoad } from '../src/road-labels.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -57,4 +58,19 @@ test('Street View uses road coordinates in lat/lon order and looks towards the s
   assert.equal(link.searchParams.get('viewpoint'), coordinate(road))
   assert.equal(link.searchParams.get('heading'), '90')
   assert.equal(new URL(panorama(road, { x: 0, z: -20 })).searchParams.get('heading'), '0')
+})
+
+test('Local street labels fill gaps without overriding mapped names or moving roads', () => {
+  const { roads } = JSON.parse(readFileSync('public/world/yali.json'))
+  const additions = roads.filter((r) => labelRoad(r) !== r)
+  assert.equal(additions.length, 15)
+  assert.equal(new Set(additions.map((r) => labelRoad(r).name)).size, 12)
+  for (const r of additions) {
+    const result = labelRoad(r)
+    assert.ok(!r.name && result.nameSource.startsWith('local:'))
+    assert.equal(result.points, r.points)
+    assert.equal(labelRoad(result), result)
+    const existing = { ...r, name: 'Atatürk Caddesi' }
+    assert.equal(labelRoad(existing), existing)
+  }
 })

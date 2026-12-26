@@ -33,6 +33,14 @@ export function readPad(state: Drive, garageOpen: boolean): Controls | null {
     if (!pad.buttons[index]?.pressed) continue
     buttons |= 1 << index
     if (!(previousButtons & (1 << index))) {
+      if (document.querySelector('#keyPanel[open]')) {
+        if ([0, 1, 9].includes(index)) document.getElementById('closeKeys')?.click()
+        continue
+      }
+      if (document.querySelector('#menu.setup[open]')) {
+        if (index === 0 || index === 9) document.getElementById('settingsDone')?.click()
+        continue
+      }
       if (garageOpen) {
         const action = {
           0: 'applyCar',

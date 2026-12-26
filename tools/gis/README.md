@@ -8,6 +8,7 @@ Proje kökünde Python, Shapely 2.1, NumPy ve Pillow hazırsa aşağıdaki komut
 
 ```sh
 .venv/bin/python tools/gis/extract.py
+.venv/bin/python tools/gis/promenade.py
 node --test tests/gis.test.mjs
 npm run verify:route
 ```
@@ -33,8 +34,8 @@ Yalnızca veri güncellemesi için `.venv/bin/python tools/gis/extract.py --refr
 
 ## Yer adları ve adresler
 
-- 215 adlandırılmış noktanın 59'u OSM, 156'sı [Overture Maps Places](https://docs.overturemaps.org/attribution/) 2026-12-16.0 sürümünden gelir. 123 noktada adres alanı doludur. Adresler kısmi olabilir. 28 OSM noktası doğrudan bina kaydı ya da tek bir taban poligonunun içine düşen konumla eşleşir. Overture noktaları `approximate: true` işareti taşır ve cepheye bağlanmaz. `confidence` Overture kayıt puanıdır. Konum hassasiyeti ölçmez.
-- Overture arşivinde yalnızca CDLA Permissive 2.0 ve CC0 1.0 katkıları tutulur. Bu kesitte Meta, Microsoft, Uberall, AllThePlaces ve Overture katkıları bulunur. Arşiv kimlik, kategori, işletme ya da site adı, kısaltılmış adres, konum, güven puanı ve kaynaklarla sınırlıdır. Genel eşik 0,85, site ve apartman adları için 0,78'dir. Kapanmış, yinelenen ve belirgin konum tutarsızlığı olan kayıtlar elenir. Veriler güncel olmayabilir.
+- 268 adlandırılmış noktanın 59'u OSM, 209'u [Overture Maps Places](https://docs.overturemaps.org/attribution/) 2026-12-16.0 sürümünden gelir. 173 noktada adres alanı doludur. Adresler kısmi olabilir. 28 OSM noktası doğrudan bina kaydı ya da tek bir taban poligonunun içine düşen konumla eşleşir. Overture noktaları `approximate: true` işareti taşır ve cepheye bağlanmaz. `confidence` Overture kayıt puanıdır. Konum hassasiyeti ölçmez.
+- Ana poi-overture arşivinde yalnızca CDLA Permissive 2.0 ve CC0 1.0 katkıları tutulur. Bu kesitte Meta, Microsoft, Uberall, AllThePlaces ve Overture katkıları bulunur. Arşiv kimlik, kategori, işletme ya da site adı, kısaltılmış adres, konum, güven puanı ve kaynaklarla sınırlıdır. Genel eşik 0,85, site ve apartman adları için 0,78'dir. Kapanmış, yinelenen ve belirgin konum tutarsızlığı olan kayıtlar elenir. Veriler güncel olmayabilir.
 - [66 Evler Öğretmenler Sitesi](https://emlakclick.com/siteler/sakarya/karasu) adının Overture karşılığı “Evler Ögretmenler Sitesi” olarak geçer. Bu istisnai kaydın puanı 0,646, kimliği `9a65ba31-4d2b-434a-8bfd-ba47e203493f` ve konumu yaklaşıktır. Bina veya blok numarası atanmamıştır.
 - [173. Sokak](https://www.haritamap.com/yer/173-sokak-karasu) merkez noktası, [İlkay Eczanesi adresi](https://nobetcieczaneleri.com/sakarya/karasu/ilkay-eczanesi) ve [yerel sağlık merkezi haberi](https://www.karasuhaberleri.com/yali-saglikli-hayat-merkezi-insaati-bes-ay-gecikmeyle-basladi) birlikte değerlendirilerek [214782196](https://www.openstreetmap.org/way/214782196) numaralı yola ad eklenmiştir. Bu yerel eşleşme `nameSource: local:173` ile işaretlenir. Toplam 96 yol parçasında 61 farklı ad vardır. Diğer parçaların adı boş bırakılır.
 - 996692200 numaralı çıkmazın son noktası, 996692197 numaralı bina köşesiyle çakışmayı gidermek için yaklaşık 6,6 metre kaydırılmıştır. Bu düzeltme, mahalle genelindeki yol genişliği hesabından önce uygulanır.
@@ -64,4 +65,20 @@ npm run verify:route` yalnızca dağıtıma çıkan iki JSON dosyasını kullan�
 
 `backdrop.py` aynı arşivlerdeki bina ve yol izlerini mahalle dışındaki 265 metrelik şeritte ayrıca işler. Bu kesitte 173 OSM ve 360 Microsoft bina izi var. Yükseklik sıralaması mahalle içindeki yöntemle aynı. Bu yapılar `surfaces.json` içindeki `skyline` dizisinde, yollar `outside` yüzeyinde. Arka plan yalnızca görüntü ve gölgeler için kullanılır. Yalı'nın 2.481 bina sayısına, adreslere, çarpışma nesnelerine, sürüş alanına veya ışınlanma hedeflerine eklenmez. Çevre yollarının genişlikleri etiket veya yol sınıfı üzerinden yaklaşık hesaplanır.
 
-Yalı sınırını izleyen bir yolun ortası bazen dışarıda kalır. Harita, adla aranan bir cadde için aynı adlı yolun içeride kalan kısmını tarar. Diğer hedeflerde kayıtlı konumu korur ve en fazla 85 m uzakta bir yol noktası gösterir. Başlıktaki kuş uçuşu mesafe aracın hedefe uzaklığı, yol adının yanındaki değer ışınlanma noktasının hedefe uzaklığıdır. Aramada koordinatı olan 312 kaydın iki farklı yaklaşım yönü için sınır ve eksen testi bulunur.
+Yalı sınırını izleyen bir yolun ortası bazen dışarıda kalır. Harita, adla aranan bir cadde için aynı adlı yolun içeride kalan kısmını tarar. Diğer hedeflerde kayıtlı konumu korur ve en fazla 85 m uzakta bir yol noktası gösterir. Başlıktaki kuş uçuşu mesafe aracın hedefe uzaklığı, yol adının yanındaki değer ışınlanma noktasının hedefe uzaklığıdır. Aramada koordinatı olan 365 kaydın iki farklı yaklaşım yönü için sınır ve eksen testi bulunur.
+
+Sahil düzenlemesi için `promenade.py`, kaynak veriyi koruyarak `src/promenade.json` üretir. Kıyı taşıt yolunun batı yönündeki beş parçasını izler. Parkı ve taşıt yollarını dışarıda bırakır. Eklenen yürüyüş yolu, banklar, duraklar, oyun grupları ve şemsiye yerleri oyun tasarımıdır. OSM kimlikleri değişince yol sırasını kontrol et.
+
+Kumsalda 10 voleybol sahası, 1.734 şemsiye ve 3.468 şezlong var. `paths` deniz yönündeki genel geçişleri, `playPaths` her oyun grubunun girişine ulaşan ayrı ahşap yolları içerir. Her satır başlangıç ve bitiş koordinatlarını metre cinsinden [x, z, u, v] olarak tutar. Oyun gruplarının sırası giriş yollarıyla eşleşir. Geometriyi yeniden ürettikten sonra `node --experimental-strip-types --test tests/promenade.test.mjs` ile kaldırım bağlantılarını ve engellere olan mesafeyi denetle.
+
+`facilities` dokuz temsili duş ve tuvalet alanını [x, z, açı] biçiminde tutar. Her 10 × 5 m platformun kısa kenarı mevcut ahşap geçide bitişiktir. Çocuk parklarına ayrılan yolların genişliği 2,24 m, diğer geçişlerin genişliği 1,76 m'dir. Kara tarafındaki bahçe sınırları bina cephesinden ve serbest kaldırım mesafesinden tahmin edilir. Kadastro verisi değildir.
+
+`promenade.py` sonrasında proje kökünde `.venv/bin/python tools/gis/street_details.py` çalıştır. `src/street-details.json` gerçekte ölçülmüş tesisleri temsil etmez. Geçit rampaları yol ve kaldırım yüzeylerinden, cankurtaran kuleleri sahil geçitlerinden türetilir. Boş arsalar ve çöp kutuları için uygun noktalar çalışma zamanında bitki ve engel konumlarıyla yeniden süzülür. Yeni yerleşimler için `tests/promenade.test.mjs` ve tarayıcıdaki yol açıklığı denetimini çalıştır.
+
+### Sokak taraması ve liman
+
+`snapshot/street-review.json` aynı Overture sürümünden elle seçilip isim ve adresleri düzenlenen 53 ek kaydı içerir. Bu ek grupta Foursquare Open Source Places (Apache 2.0) de vardır. Konumlar Overture'a aittir. Karşılaştırma örnekleri [Boost Coffee](https://yandex.com.tr/maps/org/boost_coffe_karasu/147996810758/), [EMT Petshop](https://yandex.com.tr/maps/org/emt_petshop/15715476016/), [Şok](https://yandex.com.tr/maps/org/sok/157083949554/), [ekipmanlar ve liman](https://www.karasuport.com.tr/TR/icerik/ekipmanlarimiz-13), [Burger King](https://www.burgerking.com.tr/restoranlar-subeler/sakarya/karasu/sakarya-karasu). Google Maps üzerinde seçili kayıtlar isim ve adres açısından incelendi. Plaj, Doğu Karadeniz, Batı Karadeniz ve limandaki deneme noktalarında Street View görüntüsü alınamadı. Sokak panoraması veya ticari harita görselleri dağıtıma dahil edilmedi.
+
+`.venv/bin/python tools/gis/street_audit.py` ile play/SokakTaramasi.html üretilir. 495 yol parçasının 277'sinin 50 metre yakınında 260 farklı nokta bulunur. Bu tarama geometriktir. Tek bir konum birden çok yolun yakınında olabilir. Kayıt bulunmaması o sokakta işletme olmadığı anlamına gelmez.
+
+[OSM 279612594](https://www.openstreetmap.org/way/279612594) liman geometrisi için referanstır. 17 terminal binasının izi ayrı işlenir. Gemiler, yük dağılımı, giriş düzeni, aydınlatma ve sahildeki 24 cankurtaran kulesi oyun için tasarlandı.

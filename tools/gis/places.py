@@ -140,6 +140,7 @@ def enrich(buildings, roads, region, project, snapshot, refresh):
     if refresh:
         refresh_overture(region, project, snapshot)
     merge_overture(places)
+    merge_review(places)
     for road in roads:
         if road["id"] == 214782196 and not road["name"]:
             road.update(name="173. Sokak", nameSource="local:173")
@@ -257,6 +258,15 @@ def refresh_overture(region, project, snapshot, frame=None):
             p["address"] = address
         rows.append([p, sorted(set(s["dataset"] for s in r.sources))])
     snapshot(OVERTURE, {"release": RELEASE, "rows": rows})
+
+
+def merge_review(places):
+    """Reviewed additional Overture locations, without speculative building links."""
+    known = {p["source"] for p in places}
+    for place, _ in json.loads(SOURCE.with_name("street-review.json").read_text()):
+        if place["source"] not in known:
+            places.append(place)
+            known.add(place["source"])
 
 
 def merge_overture(places):

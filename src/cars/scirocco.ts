@@ -1,14 +1,16 @@
 import type * as T from 'three'
-import { createEuropean } from './euro-base.ts'
+import { createImportedCar, loadModel } from './imported-car.ts'
+const template = await loadModel('scirocco.glb')
+// Game-space dimensions measured on the imported model.
 export const spec = {
   id: 'scirocco',
   name: 'Volkswagen Scirocco',
-  generation: 'III · 2015',
-  length: 4.256,
+  generation: 'III',
+  length: 4.255,
   width: 1.81,
   height: 1.406,
-  wheelbase: 2.578,
-  front: 2.213,
+  wheelbase: 2.582,
+  front: 2.211,
   colors: [
     ['Viper Green Metallic', 'R6T', '#78b626'],
     ['Rising Blue Metallic', 'R5Z', '#1d5195'],
@@ -26,11 +28,9 @@ export const spec = {
     ['Oryx White Mother-of-Pearl Effect', '0K1', '#e8e8e3'],
   ],
   sources: [
-    'https://www.volkswagen.co.uk/idhub/content/dam/onehub_pkw/importers/gb/downloads/brochures/used-cars/scirocco-gp/scirocco-gp-brochure-dec-2015.pdf#page=20',
-    'https://www.volkswagenclub.cz/images/clanky/pdf-technicka-data/Technicka-data-Scirocco.pdf#page=1',
-    'https://oemwolf.com/wiki/volkswagen/local_market/scirocco/2015/color_combinations.html',
+    'https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-072/9e7ea3e076e844c88c16092440413765.glb',
   ],
 }
 export function createCar(scene: T.Scene) {
-  return createEuropean(scene, spec)
+  return createImportedCar(scene, template, spec, 0.773, 0.3332)
 }

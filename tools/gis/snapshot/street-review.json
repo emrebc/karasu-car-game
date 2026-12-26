@@ -1,0 +1,847 @@
+[
+  [
+    {
+      "name": "IC İçtaş Karasu Limanı",
+      "kind": "harbour",
+      "x": -1637.61,
+      "z": -1102.84,
+      "source": "overture:5be3fe27-09f2-450d-82b4-bba9a6c7f086",
+      "approximate": true,
+      "confidence": 0.8098,
+      "address": "Batı Karadeniz Caddesi No 244/1"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Ship Agency",
+      "kind": "office",
+      "x": -1296.04,
+      "z": -757.45,
+      "source": "overture:b2d9df61-f73d-4daf-9773-230c5f225c72",
+      "approximate": true,
+      "confidence": 0.9141,
+      "address": "Batı Karadeniz Caddesi No 93"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Liman Evleri",
+      "kind": "residential",
+      "x": -841.37,
+      "z": -522.13,
+      "source": "overture:7c3243b4-2b2c-4230-99cf-6695c9a3b586",
+      "approximate": true,
+      "confidence": 0.7619,
+      "address": "Batı Karadeniz Caddesi"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şok",
+      "kind": "supermarket",
+      "x": -1566.25,
+      "z": -170.93,
+      "source": "overture:c6e1c03e-5c06-4d83-90c4-e6d61d8bb7f8",
+      "approximate": true,
+      "confidence": 0.8,
+      "address": "Piri Reis Caddesi No 32A-B"
+    },
+    [
+      "AllThePlaces",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Örsan Makina",
+      "kind": "industrial",
+      "x": -1298.23,
+      "z": -152.51,
+      "source": "overture:e7686ee8-7e38-407f-8885-bb842908c105",
+      "approximate": true,
+      "confidence": 0.7721,
+      "address": "Karasu Küçük Sanayi Sitesi"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Dizdar Kaynak",
+      "kind": "industrial",
+      "x": -1373.03,
+      "z": -107.56,
+      "source": "overture:ca45c3b8-7c41-4c1e-8688-c248a3301749",
+      "approximate": true,
+      "confidence": 0.7606,
+      "address": "135. Sokak No 30A"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Küçükler Metal",
+      "kind": "industrial",
+      "x": -1388.44,
+      "z": -46.65,
+      "source": "overture:a8e82cde-01bd-4988-b270-5f6906fe5b49",
+      "approximate": true,
+      "confidence": 0.8257,
+      "address": "135. Sokak No 48A"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Oto İsak Cam Kilit",
+      "kind": "car_repair",
+      "x": -746.8,
+      "z": 322.08,
+      "source": "overture:eef0492c-74b6-487a-85b2-c129928f2b3f",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "İstanbul Caddesi No 63B"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Serhat Reklam",
+      "kind": "office",
+      "x": 33.37,
+      "z": 820.22,
+      "source": "overture:8e6c3344-fef1-407f-80f7-803fb2930a8a",
+      "approximate": true,
+      "confidence": 0.858,
+      "address": "Vatan Caddesi No 60B"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Evim Mobilya",
+      "kind": "furniture",
+      "x": 38.64,
+      "z": 786.33,
+      "source": "overture:25092f41-f0d7-452f-afae-652be541e3e1",
+      "approximate": true,
+      "confidence": 0.8468,
+      "address": "Vatan Caddesi No 7"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Kahve6 Patisserie",
+      "kind": "cafe",
+      "x": 212.72,
+      "z": 765.86,
+      "source": "overture:6a00f966-c6ae-4975-a8d4-6c9bbb110636",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Plaj Caddesi No 73"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Doğuş Mühendislik",
+      "kind": "office",
+      "x": 30.65,
+      "z": 746.83,
+      "source": "overture:ce7099c9-c9d2-40a2-8e61-4d0732389aff",
+      "approximate": true,
+      "confidence": 0.8595,
+      "address": "Vatan Caddesi No 68A"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Koray Emlak Karasu",
+      "kind": "estate_agent",
+      "x": 276.28,
+      "z": 533.6,
+      "source": "overture:eeefa747-624d-4e3e-a4cd-a46986c78177",
+      "approximate": true,
+      "confidence": 0.9278,
+      "address": "Ankara Caddesi No 1/B"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Petrol Ofisi",
+      "kind": "fuel",
+      "x": 438.14,
+      "z": 612.1,
+      "source": "overture:75acce7b-ed74-4573-8bab-c593c25b2af0",
+      "approximate": true,
+      "confidence": 0.9906,
+      "address": "Ankara Caddesi No 13"
+    },
+    [
+      "Microsoft",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Tiryaki Erkek Kuaförü",
+      "kind": "hairdresser",
+      "x": 208.14,
+      "z": 901.28,
+      "source": "overture:3513620a-bf45-41a0-b8e6-761c462b0408",
+      "approximate": true,
+      "confidence": 0.9106,
+      "address": "Plaj Caddesi No 74A"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Genç Reklam",
+      "kind": "office",
+      "x": 17.25,
+      "z": 858.27,
+      "source": "overture:fc54e222-1952-4abf-9dfb-b799a219020e",
+      "approximate": true,
+      "confidence": 0.9593,
+      "address": "Vatan Caddesi"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Rindane",
+      "kind": "restaurant",
+      "x": 193.05,
+      "z": 1082.35,
+      "source": "overture:b475edca-357f-458c-9198-de99e43e60c0",
+      "approximate": true,
+      "confidence": 0.8289,
+      "address": "Plaj Caddesi"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Filizfidanoğlu Pasta Cafe Ekmek Fırını",
+      "kind": "bakery",
+      "x": 182.19,
+      "z": 1110.07,
+      "source": "overture:3259cae1-7e51-4b7d-a462-bcf4b89068ee",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Vatan Caddesi No 24"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Sesa Holiday",
+      "kind": "travel_agency",
+      "x": 220.89,
+      "z": 1119.15,
+      "source": "overture:a7283261-ed83-482e-b477-96a85ce822c2",
+      "approximate": true,
+      "confidence": 0.873,
+      "address": "Plaj Caddesi No 54"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Yakupbey Fırını",
+      "kind": "bakery",
+      "x": 885.3,
+      "z": 845.89,
+      "source": "overture:3d652df3-5529-48ef-9f33-72184d884d87",
+      "approximate": true,
+      "confidence": 0.7501,
+      "address": "İstanbul Caddesi No 20"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Spotbu İkinci El",
+      "kind": "shop",
+      "x": 1319.38,
+      "z": 1108.45,
+      "source": "overture:29042582-3e67-4639-8377-74b1710537bb",
+      "approximate": true,
+      "confidence": 0.8091,
+      "address": "Ankara Caddesi No 103"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şok",
+      "kind": "supermarket",
+      "x": 1255.47,
+      "z": 1022.56,
+      "source": "overture:b3b6952d-0ac9-4c19-94bf-d559e17a2712",
+      "approximate": true,
+      "confidence": 0.8,
+      "address": "193/1. Sokak No 1"
+    },
+    [
+      "AllThePlaces",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Cemre Market",
+      "kind": "convenience",
+      "x": 1277.73,
+      "z": 983.68,
+      "source": "overture:f40d4d50-21db-400f-87a0-84c009697685",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "193. Sokak"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Ceylan Group",
+      "kind": "office",
+      "x": 1323.76,
+      "z": 921.27,
+      "source": "overture:376a43d9-acfe-48d4-b698-772e87a27724",
+      "approximate": true,
+      "confidence": 0.8713,
+      "address": "Lozan Caddesi No 64"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Burger King Karasu",
+      "kind": "fast_food",
+      "x": 1814.68,
+      "z": 760.26,
+      "source": "overture:554d64e9-f0bf-4108-90cc-1eb4f6d78355",
+      "approximate": true,
+      "confidence": 0.8033,
+      "address": "Doğu Karadeniz Caddesi No 112 A2 Blok 8"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Tavuk Dünyası Karasu Cadde",
+      "kind": "restaurant",
+      "x": 1743.78,
+      "z": 726.11,
+      "source": "overture:5360d2e3-0f62-4d00-bc53-34460cb75d33",
+      "approximate": true,
+      "confidence": 0.9889,
+      "address": "Doğu Karadeniz Caddesi No 112A"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Royal Gayrimenkul",
+      "kind": "estate_agent",
+      "x": 1534.59,
+      "z": 643.05,
+      "source": "overture:c52b759d-f605-4af5-a2c6-c47ab5dc23f8",
+      "approximate": true,
+      "confidence": 0.8209,
+      "address": "Doğu Karadeniz Caddesi No 102/1"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Çarşı Tekel Shop 2",
+      "kind": "convenience",
+      "x": 1306.29,
+      "z": 490.68,
+      "source": "overture:b2b5770e-36af-4c25-9559-ef2d648d0976",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Doğu Karadeniz Caddesi No 92"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Aygüneş İnşaat",
+      "kind": "office",
+      "x": 1111.25,
+      "z": 744.12,
+      "source": "overture:ed6743b6-166e-4109-abb3-4d26fc390510",
+      "approximate": true,
+      "confidence": 0.8354,
+      "address": "Barbaros Caddesi No 2"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şentürk Sitesi",
+      "kind": "residential",
+      "x": 682.85,
+      "z": 369.93,
+      "source": "overture:e584c071-3dc8-4360-bab0-9ea648f7c745",
+      "approximate": true,
+      "confidence": 0.7713,
+      "address": "173. Sokak"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Selim Engin İnşaat",
+      "kind": "office",
+      "x": 881.21,
+      "z": 298.27,
+      "source": "overture:77ddcbfc-58de-43cf-96d4-70a473eeae30",
+      "approximate": true,
+      "confidence": 0.7744,
+      "address": "Doğu Karadeniz Caddesi No 58"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Mini Çarşı",
+      "kind": "shopping_mall",
+      "x": 157.9,
+      "z": 32.8,
+      "source": "overture:6f64bd42-0244-48fd-a7c0-8e5c29850903",
+      "approximate": true,
+      "confidence": 0.8224
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Boost Coffee Karasu",
+      "kind": "cafe",
+      "x": 341.09,
+      "z": 50.13,
+      "source": "overture:6bcc5732-ef5c-4669-b4ab-c6f856a35773",
+      "approximate": true,
+      "confidence": 0.7888,
+      "address": "Doğu Karadeniz Caddesi No 6B"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Delfino Cafe Restaurant",
+      "kind": "restaurant",
+      "x": 347.34,
+      "z": 40.29,
+      "source": "overture:1eb9ed1e-cde8-474f-8004-9138f8703743",
+      "approximate": true,
+      "confidence": 0.844
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Just4Pizza Karasu",
+      "kind": "restaurant",
+      "x": 459.45,
+      "z": 87.74,
+      "source": "overture:00bb19a0-f873-434b-8180-25d84a8ef688",
+      "approximate": true,
+      "confidence": 0.8201,
+      "address": "Doğu Karadeniz Caddesi No 18"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Küçük Ev Cafe Restaurant",
+      "kind": "cafe",
+      "x": 549.41,
+      "z": 128.17,
+      "source": "overture:70c6f8c5-513f-427f-94a2-c8031ff495c0",
+      "approximate": true,
+      "confidence": 0.8224,
+      "address": "Doğu Karadeniz Caddesi No 24"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Salon Didem",
+      "kind": "hairdresser",
+      "x": 547.11,
+      "z": 136.59,
+      "source": "overture:f54002d9-f7c0-4a95-a961-9f9270fecd18",
+      "approximate": true,
+      "confidence": 0.8971,
+      "address": "Doğu Karadeniz Caddesi No 14"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Johnjon Pansiyon",
+      "kind": "guest_house",
+      "x": 395.15,
+      "z": 162.99,
+      "source": "overture:da16c207-9595-4ed0-bde4-2cd97445330e",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "178. Sokak"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Kuaför Sarı",
+      "kind": "hairdresser",
+      "x": 272.57,
+      "z": 330.89,
+      "source": "overture:53c929e8-219e-46b6-a8ff-8ef452451081",
+      "approximate": true,
+      "confidence": 0.7759,
+      "address": "Barbaros Caddesi No 94"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Kanatçım",
+      "kind": "restaurant",
+      "x": 208.81,
+      "z": 392.94,
+      "source": "overture:3b4fe28b-e530-4742-92b4-8e85dcecd65d",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Plaj Caddesi No 101D"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şahin Mobilya",
+      "kind": "furniture",
+      "x": 240.45,
+      "z": 436.8,
+      "source": "overture:c55f2452-e380-442e-85e8-6d54384d6102",
+      "approximate": true,
+      "confidence": 0.7523,
+      "address": "Plaj Caddesi No 142I"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "EMT Petshop",
+      "kind": "pet",
+      "x": 231.24,
+      "z": 475.68,
+      "source": "overture:a8be8819-b62d-473f-b4d9-fed43d7a0650",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Plaj Caddesi No 108"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Ziraat Bankası ATM",
+      "kind": "atm",
+      "x": 180.59,
+      "z": 487.57,
+      "source": "overture:7b5e9006-e504-49dc-8e5c-4b6df8951b68",
+      "approximate": true,
+      "confidence": 0.85,
+      "address": "İstanbul Caddesi"
+    },
+    [
+      "Microsoft",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Karasu Oto Ekspertiz",
+      "kind": "car_repair",
+      "x": 87.12,
+      "z": 445.85,
+      "source": "overture:f26297d1-25fc-4705-aae4-fd6c14fca714",
+      "approximate": true,
+      "confidence": 0.848,
+      "address": "İstanbul Caddesi No 8/1"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şok",
+      "kind": "supermarket",
+      "x": 234.68,
+      "z": 299.76,
+      "source": "overture:67e150b0-386a-4c69-8c89-247e23950ed3",
+      "approximate": true,
+      "confidence": 0.8,
+      "address": "Plaj Caddesi No 112"
+    },
+    [
+      "AllThePlaces",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "İklim Güzellik Merkezi",
+      "kind": "beauty",
+      "x": 282.86,
+      "z": 312.03,
+      "source": "overture:2b0f897c-a6c0-4ceb-9d5d-3a1a45440ebb",
+      "approximate": true,
+      "confidence": 0.936
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Kuzey Bilgisayar",
+      "kind": "computer",
+      "x": 230.49,
+      "z": 268.94,
+      "source": "overture:3b4228d6-3dbb-4fba-82a6-914d96bc76c5",
+      "approximate": true,
+      "confidence": 0.7724,
+      "address": "Plaj Caddesi No 126B"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Palamut",
+      "kind": "restaurant",
+      "x": 221.49,
+      "z": 246.23,
+      "source": "overture:7531af5d-7ea5-4018-8725-ebdcffedce44",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Plaj Caddesi No 113"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Umut Tobacco",
+      "kind": "convenience",
+      "x": 213.58,
+      "z": 265.3,
+      "source": "overture:8307fdcd-ec05-4eb4-b774-6ffab7d05d87",
+      "approximate": true,
+      "confidence": 0.8423,
+      "address": "Plaj Caddesi No 113B"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şehit Ferhat Sözer Ortaokulu",
+      "kind": "school",
+      "x": -125.26,
+      "z": 207.95,
+      "source": "overture:3a62ecc3-b34d-4682-9517-1fa7850fb140",
+      "approximate": true,
+      "confidence": 0.9644,
+      "address": "Sahil Caddesi No 25"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Şok",
+      "kind": "supermarket",
+      "x": -390.32,
+      "z": 127.28,
+      "source": "overture:269d1952-e958-4655-a9d3-22fc2b0419b1",
+      "approximate": true,
+      "confidence": 0.8,
+      "address": "Sahil Caddesi No 49"
+    },
+    [
+      "AllThePlaces",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Paradise Pansiyon",
+      "kind": "guest_house",
+      "x": -62.01,
+      "z": 82.2,
+      "source": "overture:558cf9c6-2c99-4e09-9119-5bf7cc0268e8",
+      "approximate": true,
+      "confidence": 0.8357,
+      "address": "102. Sokak No 15"
+    },
+    [
+      "meta",
+      "Overture"
+    ]
+  ],
+  [
+    {
+      "name": "Migros Jet",
+      "kind": "supermarket",
+      "x": -449.67,
+      "z": -275.23,
+      "source": "overture:004ce920-18ec-4017-8b45-3014bdb37b99",
+      "approximate": true,
+      "confidence": 0.77,
+      "address": "Batı Karadeniz Caddesi No 51"
+    },
+    [
+      "Foursquare",
+      "Overture"
+    ]
+  ]
+]

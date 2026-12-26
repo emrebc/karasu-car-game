@@ -16,6 +16,9 @@ const inline = async (rx, tag) => {
   const text = await readFile(dir + '/' + path, 'utf8')
   html = html.replace(element, () => tag(text))
 }
+// Parse the loading screen before the large offline payload.
+const entry = html.match(/<script type="module"[^>]* src="[^"]+"[^>]*><\/script>/)[0]
+html = html.replace(entry, '').replace('</body>', () => entry + '</body>')
 const packed = {}
 const materials = (await readdir('public/materials'))
   .filter((n) => n.endsWith('.jpg'))
@@ -24,10 +27,18 @@ const materials = (await readdir('public/materials'))
 const cars = (await readdir('public/garage')).filter((n) => n.endsWith('.webp')).map((n) => 'garage/' + n)
 for (const name of [
   ...cars,
+  ...[0, 1, 2, 3].map((i) => 'menu/sky' + i + '.jpg'),
   ...materials,
   'sky.hdr',
   'sail.glb',
-  'w205.glb',
+  'driver.glb',
+  'traffic/fleet.glb',
+  'c63.glb',
+  'f80.glb',
+  'scirocco.glb',
+  'ferrari.glb',
+  'aventador.glb',
+  'porsche.glb',
   'world/surfaces.json',
   'world/yali.json',
 ]) {
@@ -50,8 +61,10 @@ html = html.replaceAll(/(?:\.\/)?mark\.svg/g, svg)
 const licenses = []
 for (const name of [
   'NOTICE.txt',
+  'traffic/NOTICE.txt',
   'world/ATTRIBUTION.txt',
   'world/ODbL-1.0.txt',
+  'world/Apache-2.0.txt',
   'world/CDLA-Permissive-2.0.txt',
 ])
   licenses.push(await readFile('public/' + name, 'utf8'))

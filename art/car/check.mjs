@@ -17,9 +17,25 @@ try {
   for (const id of ['mercedes', 'bmw', 'scirocco', 'porsche', 'ferrari', 'aventador']) {
     await page.goto(server.resolvedUrls.local[0] + 'art/car/preview.html?car=' + id)
     await page.waitForFunction(() => typeof window.shot === 'function', null, { timeout: 15000 })
-    const { spec, width, height, length, axles } = await page.evaluate(() => window.dimensions())
+    const { mirrors, plates, spec, width, height, length, axles } = await page.evaluate(() => window.dimensions())
     console.log(id, { width, height, length, axles })
+    const poses = await page.evaluate(() => [0.4, -0.4, 0].map(window.driverPose))
+    assert.ok(poses[0].angle * poses[1].angle < 0, id + ' steering')
+    for (const pose of poses) {
+      assert.ok(pose.pieces > 0 && pose.hands.length === 2)
+      for (const [x, y, z] of pose.hands)
+        assert.ok(
+          Math.abs(x) > 0.09 && Math.abs(x) < 0.22 && Math.abs(y) < 0.06 && Math.abs(z) < 0.06,
+          id + ' grip',
+        )
+    }
     assert.equal(spec.id, id)
+    assert.ok(mirrors.length === 3 && mirrors.every((n) => n > 0), id + ' mirror lenses')
+    assert.deepEqual(
+      plates,
+      ['porsche', 'aventador', 'ferrari'].includes(id) ? ['rear'] : ['front', 'rear'],
+      id + ' plates',
+    )
     assert.ok(spec.sources.length > 0)
     for (const [name, code, hex] of spec.colors) {
       assert.ok(name && code && /^#[0-9a-f]{6}$/i.test(hex))
@@ -33,11 +49,11 @@ try {
     assert.ok(Math.abs(Math.abs(axles[1] - axles[0]) - spec.wheelbase) < 0.005, id + ' wheelbase')
     if (id === 'mercedes') {
       assert.ok(
-        Math.abs(width - 2.02) < 0.003 &&
-          Math.abs(height - 1.442) < 0.003 &&
-          Math.abs(length - 4.686) < 0.003,
+        Math.abs(width - 1.998) < 0.003 &&
+          Math.abs(height - 1.392) < 0.003 &&
+          Math.abs(length - 4.676) < 0.003,
       )
-      assert.deepEqual(axles.sort(), [-1.42, 1.42])
+      assert.deepEqual(axles.sort(), [-1.42735, 1.42735])
     }
     const views = {
       threeQuarter: [-3.55, 1.3, -4.9],
@@ -81,6 +97,17 @@ try {
             const center = Math.round(copy.width / 2 + (axle - origin) * 250)
             for (let y = row; y < row + 83; y++)
               for (let x = center - 67; x <= center + 67; x++) {
+                // The LaFerrari nose slopes below 750 mm ahead of the front axle.
+                // Exclude only sky connected to the top of the frame, never an
+                // enclosed gap between body and tire.
+                if (spec.id === 'ferrari' && axle < 0 && y < row + 6 && x < center) {
+                  let sky = true
+                  for (let above = 0; above < y && sky; above++) {
+                    const j = (above * copy.width + x) * 4
+                    sky = [0, 1, 2].every((k) => Math.abs(data[j + k] - data[k]) < 3)
+                  }
+                  if (sky) continue
+                }
                 const i = (y * copy.width + x) * 4
                 if (
                   Math.abs(data[i] - data[0]) < 3 &&

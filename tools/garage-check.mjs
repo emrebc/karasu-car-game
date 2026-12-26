@@ -21,6 +21,10 @@ try {
   const ready = async () => {
     await page.waitForSelector('[data-ready]')
     await page.waitForSelector('#loading', { state: 'hidden' })
+    await page.waitForSelector('#menu.setup[open]')
+    assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 5)
+    await page.click('#settingsDone')
+    await page.waitForSelector('#garage[open]')
   }
   await page.goto(pathToFileURL('play/Karasu.html').href + '?test')
   await ready()
@@ -95,15 +99,20 @@ try {
     await shot(id + '-drive')
     await press('r')
   }
+  await press('g')
+  for (const [id, paint] of paints) {
+    await page.click('[data-car="' + id + '"]')
+    assert.equal(await page.getAttribute('#swatches [aria-pressed=true]', 'data-code'), paint)
+  }
   await page.reload()
   await ready()
   assert.equal((await inspect()).vehicle, ids.at(-1))
   await page.click('#applyCar')
   await page.setViewportSize({ width: 390, height: 844 })
   await press('g')
-  for (const [id, paint] of paints) {
+  for (const id of ids) {
     await page.click('[data-car="' + id + '"]')
-    assert.equal(await page.getAttribute('#swatches [aria-pressed=true]', 'data-code'), paint)
+    assert.equal(await page.locator('#swatches button').first().getAttribute('aria-pressed'), 'true')
   }
   await page.click('[data-car=mercedes]')
   await shot('mobile')

@@ -9,16 +9,35 @@
     <meta name="theme-color" content="#101619" />
     <title>Karasu • Yalı Mahallesi</title>
     <link rel="icon" href="./mark.svg" />
+    <style>
+      body {
+        margin: 0;
+        background: #0b1017;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        background: #0b1017;
+        color: white;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        font-family: sans-serif;
+      }
+      #loading img {
+        width: 50px;
+      }
+    </style>
   </head>
   <body>
     <canvas id="view" aria-label="Karasu sürüşü"></canvas>
     <div id="hud">
-      <header>
-        <div class="mark"><img src="./mark.svg" alt="" /></div>
-        <div>
-          <div class="eyebrow">KARASU <b>/</b> YALI MAHALLESİ</div>
-          <h1 id="road">Sahil yolu</h1>
-        </div>
+      <header class="streetLabel">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z" />
+          <circle cx="12" cy="9" r="2.6" />
+        </svg>
+        <h1 id="road">Sahil yolu</h1>
       </header>
       <nav>
         <button id="sound" title="Motor sesi (M)" aria-label="Motor sesi" aria-pressed="false">
@@ -38,6 +57,20 @@
           <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16" /></svg>
         </button>
       </nav>
+      <div id="lamps" role="group" aria-label="Araç ışıkları">
+        <button id="left" title="Sol sinyal (Q)" aria-label="Sol sinyal">
+          <svg viewBox="0 0 24 24"><path d="M3 12l9-8v5h9v6h-9v5Z" /></svg>
+        </button>
+        <button id="hazard" title="Dörtlü (X)" aria-label="Dörtlü">
+          <svg viewBox="0 0 24 24"><path d="M12 3 2 20h20ZM12 10v4m0 3v.1" /></svg>
+        </button>
+        <button id="right" title="Sağ sinyal (E)" aria-label="Sağ sinyal">
+          <svg viewBox="0 0 24 24"><path d="M21 12l-9-8v5H3v6h9v5Z" /></svg>
+        </button>
+        <button id="headlights" title="Kısa farlar (L)" aria-label="Kısa farlar">
+          <svg viewBox="0 0 24 24"><path d="M12 5q-3 7 0 14c13 0 13-14 0-14ZM7 6 2 9m5 2-5 3m5 2-5 3" /></svg>
+        </button>
+      </div>
       <button id="mapOpen" aria-label="Harita ve konum seçimi" title="Harita (Tab)">
         <canvas id="mini" width="464" height="464"></canvas>
       </button>
@@ -47,6 +80,7 @@
         <div id="speed">0</div>
         <div class="unit">KM/H</div>
       </div>
+      <button id="ignition" title="Kontak (K)">Motoru çalıştır</button>
       <div id="guide">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Sürüş</span
         ><span><kbd>SPACE</kbd> El freni</span><span><kbd>R</kbd> Yola dön</span>
@@ -86,30 +120,45 @@
               <circle cx="10.5" cy="7" r="2.5" />
               <circle cx="14.5" cy="17" r="2.5" />
             </svg>
-            <span>Ayarlar</span><small>Görüntü, ses ve kontroller</small>
+            <span>Ayarlar</span><small id="activeSettings">Görüntü, ses ve kontroller</small>
           </button>
         </div>
         <div class="resumeBar">
-          <button id="resume">
+          <button id="pauseKeys">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8" /></svg
+            >Kontroller
+          </button>
+          <button id="resume" class="go">
             <svg viewBox="0 0 18 18"><path fill="currentColor" d="M4 2 16 9 4 16Z" /></svg>Sürüşe dön
             <kbd>ESC</kbd>
           </button>
         </div>
       </div>
       <div id="settings" hidden>
-        <div class="settingsHead">
+        <div id="conditions" data-sky="0" aria-hidden="true"></div>
+        <div class="sessionTop">
+          <div class="brand">
+            <img src="./mark.svg" alt="" /><b>KARASU</b><i></i><span>Serbest sürüş</span>
+          </div>
+          <div class="steps setupOnly"><strong>01 &nbsp; Sürüş</strong><i></i>02 &nbsp; Araç</div>
           <button id="settingsBack" class="back"><span>‹</span> Menü</button>
-          <h2>Ayarlar</h2>
         </div>
-        <div class="settingsGrid">
+        <section class="setupPane">
+          <h2 id="settingsTitle">Ayarlar</h2>
           <div class="controls">
             <div>
-              Hava durumu
-              <div id="weather" role="group" aria-label="Hava durumu"></div>
+              Atmosfer
+              <div id="weather" role="group" aria-label="Atmosfer"></div>
             </div>
             <div>
               Görüntü kalitesi
               <div id="quality" role="group" aria-label="Görüntü kalitesi"></div>
+            </div>
+            <div>
+              Trafik yoğunluğu
+              <div id="traffic" role="group" aria-label="Trafik yoğunluğu"></div>
             </div>
             <div>
               Kamera
@@ -120,31 +169,29 @@
               <div id="soundSetting" role="group" aria-label="Oyun sesi"></div>
             </div>
           </div>
-          <div class="keyList">
-            <b>Kontroller</b>
-            <div>
-              Gaz ve fren <span><kbd>W</kbd><kbd>S</kbd></span>
-            </div>
-            <div>
-              Direksiyon <span><kbd>A</kbd><kbd>D</kbd></span>
-            </div>
-            <div>El freni <kbd>BOŞLUK</kbd></div>
-            <div>
-              Kamera / arkaya bak <span><kbd>C</kbd><kbd>B</kbd></span>
-            </div>
-            <div>
-              Harita / garaj <span><kbd>TAB</kbd><kbd>G</kbd></span>
-            </div>
-            <div>
-              Ses / göstergeler <span><kbd>M</kbd><kbd>H</kbd></span>
-            </div>
-            <div>Etrafa bak <span>Fareyle sürükle</span></div>
+
+          <div class="recovery">
+            <button id="recover">Yola dön <kbd>R</kbd></button>
+            <button id="restart">Başlangıç noktasına git</button>
           </div>
-        </div>
-        <div class="driveActions">
-          <button id="recover">Yola dön <kbd>R</kbd></button>
-          <button id="restart">Başlangıç noktasına git</button>
-          <button id="settingsDone">Sürüşe dön <span>→</span></button>
+          <div class="driveActions">
+            <button id="settingsDone" class="go">
+              <b id="nextStep">Sürüşe dön</b><svg viewBox="0 0 26 24"><path d="M2 12h20m-8-8 8 8-8 8" /></svg>
+            </button>
+            <button id="bindings">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8" /></svg
+              >Kontroller
+            </button>
+          </div>
+        </section>
+        <div class="placeMark">
+          <svg viewBox="0 0 28 32">
+            <path d="M14 30C12 27 3 18 3 13a11 11 0 0 1 22 0c0 6-9 14-11 17Z" />
+            <circle cx="14" cy="13" r="4" />
+          </svg>
+          <div><strong>Yalı Mahallesi</strong><small>Karasu &nbsp; / &nbsp; Sakarya</small></div>
         </div>
       </div>
       <aside id="atlas" hidden>
@@ -165,7 +212,7 @@
           <input
             id="mapSearch"
             type="search"
-            placeholder="Sokak, site veya işletme ara"
+            placeholder="Sokak veya yer ara"
             aria-label="Yalı Mahallesi’nde ara"
             aria-controls="mapResults"
             aria-expanded="false"
@@ -175,8 +222,9 @@
           <div id="mapResults" hidden></div>
         </div>
 
-        <section id="mapDock">
-          <div id="destination" aria-live="polite">
+        <div id="mapFrame">
+          <canvas tabindex="0" id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
+          <div id="destination" hidden aria-live="polite">
             <div class="mapKicker"><span id="location"></span><span id="distance"></span></div>
             <strong id="street"></strong>
             <span id="mapDetails"></span>
@@ -192,19 +240,6 @@
               <a id="streetView" target="_blank" rel="noopener noreferrer">Street View ↗</a>
             </div>
           </div>
-          <div id="explore">
-            <div class="mapKicker">Yakınındaki yerler</div>
-            <div id="categories" aria-label="Yakındaki yerleri filtrele">
-              <button aria-pressed="true" data-kind="all">Tümü</button>
-              <button aria-pressed="false" data-kind="shop">Market</button>
-              <button aria-pressed="false" data-kind="food">Yeme içme</button>
-              <button aria-pressed="false" data-kind="site">Site</button>
-            </div>
-            <div id="nearby"></div>
-          </div>
-        </section>
-        <div id="mapFrame">
-          <canvas tabindex="0" id="full" aria-label="Yalı Mahallesi yol haritası"></canvas>
           <div id="north" aria-hidden="true">
             K<svg viewBox="0 0 28 28">
               <path d="M14 1 6 24l8-5z" fill="currentColor" />
@@ -241,17 +276,56 @@
         </footer>
       </aside>
     </dialog>
+    <dialog id="keyPanel" aria-labelledby="keyTitle">
+      <div class="sessionTop">
+        <h2 id="keyTitle">Kontroller</h2>
+        <button id="closeKeys" aria-label="Kapat">×</button>
+      </div>
+      <div class="keyList">
+        <div>
+          Gaz ve fren <span><kbd>W</kbd><kbd>S</kbd></span>
+        </div>
+        <div>
+          Direksiyon <span><kbd>A</kbd><kbd>D</kbd></span>
+        </div>
+        <div>Sanal dikiz aynası <kbd>V</kbd></div>
+        <div>Kontak <kbd>K</kbd></div>
+        <div>El freni <kbd>BOŞLUK</kbd></div>
+        <div>
+          Kamera / arkaya bak <span><kbd>C</kbd><kbd>B</kbd></span>
+        </div>
+        <div>
+          Harita / garaj <span><kbd>TAB</kbd><kbd>G</kbd></span>
+        </div>
+        <div>
+          Ses / göstergeler <span><kbd>M</kbd><kbd>H</kbd></span>
+        </div>
+
+        <div>
+          Sinyaller <span><kbd>Q</kbd><kbd>E</kbd></span>
+        </div>
+        <div>
+          Dörtlü / kısa farlar <span><kbd>X</kbd><kbd>L</kbd></span>
+        </div>
+        <div>Etrafa bak <span>Fareyle sürükle</span></div>
+        <div>Yola dön <kbd>R</kbd></div>
+        <div>Menü <kbd>Esc</kbd></div>
+      </div>
+    </dialog>
     <dialog id="garage" aria-labelledby="garageTitle">
       <div class="gStage">
+        <div class="bay" lang="en" aria-hidden="true"></div>
         <div class="gBar">
           <div class="brand">
             <img src="./mark.svg" alt="" /><b>KARASU</b><i></i><span id="garageTitle">GARAJ</span>
           </div>
-          <button id="garageClose" class="back" aria-label="Garajdan geri dön"><span>‹</span> Menü</button>
+          <div class="steps"><span>01 &nbsp; Sürüş</span><i></i><strong>02 &nbsp; Araç</strong></div>
+          <button id="setupBack" class="back" hidden><span>‹</span> Ayarlar</button
+          ><button id="garageClose" class="back" aria-label="Garajdan geri dön"><span>‹</span> Menü</button>
         </div>
         <div class="gInfo">
           <div id="generation"></div>
-          <h2 id="carTitle"></h2>
+          <h2 id="carTitle" lang="en"></h2>
         </div>
         <canvas
           id="studio"
@@ -281,19 +355,26 @@
             </div>
             <div id="swatches" role="group" aria-label="Gövde rengi"></div>
           </div>
-          <button id="applyCar">
+          <button id="applyCar" class="go">
             <span id="applyCaption">Sürüşe başla</span
             ><svg viewBox="0 0 26 24"><path d="M2 12h20m-8-8 8 8-8 8" /></svg>
           </button>
         </div>
       </div>
     </dialog>
-    <div id="loading">
-      <img src="./mark.svg" alt="" />
-      <h2>KARASU</h2>
-      <div class="eyebrow" id="status">YALI MAHALLESİ YÜKLENİYOR</div>
-      <progress></progress>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="loadBrand">
+        <img src="./mark.svg" alt="" />
+        <h2>KARASU</h2>
+      </div>
+      <div class="loadFoot">
+        <span class="loadIndex" id="loadIndex"></span>
+        <div class="eyebrow">SAKARYA &nbsp; / &nbsp; YALI MAHALLESİ</div>
+        <progress id="loadBar" max="6" value="0" aria-label="Yükleme aşaması"></progress>
+        <div id="status">Oyun yükleniyor…</div>
+        <button hidden id="retry" onclick="location.reload()">Yeniden dene</button>
+      </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

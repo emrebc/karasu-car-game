@@ -17,7 +17,10 @@ triangulated surfaces and synthetic markings are modifications for a driving gam
 
 Place data from Overture Maps Foundation, Places 2026-12-16.0.
 Contributors in this subset include Meta, Microsoft, Uberall, AllThePlaces
-and Overture. CDLA-Permissive-2.0 and CC0-1.0 as applicable.
+Overture and Foursquare Open Source Places (Apache License 2.0,
+see Apache-2.0.txt). CDLA-Permissive-2.0 and CC0-1.0 as applicable.
+Modified by selecting records, projecting coordinates and normalizing
+names, categories and addresses for the in-game directory.
 https://docs.overturemaps.org/attribution/
 https://creativecommons.org/publicdomain/zero/1.0/
 See CDLA-Permissive-2.0.txt

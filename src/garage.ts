@@ -1,3 +1,5 @@
+import { film } from './film'
+import { applySurfaceDetail } from './surface-detail'
 import { asset } from './asset'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
@@ -7,14 +9,15 @@ import { el } from './hud'
 import './garage.css'
 
 // One on-demand studio. A preview never mutates the active car or its probe.
-function studio(canvas: HTMLCanvasElement) {
+function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.91
+  const pipeline = film(renderer, true)
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(22, 1, 0.05, 70)
-  showroom(renderer, scene)
+  showroom(renderer, scene, sky)
   // The floor is visible only through the blurred reflection of the actual
   // tyres and body. Render only on interaction, never in the driving loop.
   const floor = new Reflector(new T.PlaneGeometry(24, 24), {
@@ -55,6 +58,8 @@ function studio(canvas: HTMLCanvasElement) {
     const { height, length, front } = model.spec
     const offset = length / 2 - front
     const size = new T.Vector2()
+    const ratio = Math.min(2, Math.max(1.35, devicePixelRatio), Math.sqrt(2600000 / (w * h)))
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     renderer.getSize(size)
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false)
     cam.aspect = w / h
@@ -72,7 +77,7 @@ function studio(canvas: HTMLCanvasElement) {
     // Leave space above the vehicle for the model name.
     cam.setViewOffset(w, h, 0, -h * 0.058, w, h)
     cam.updateProjectionMatrix()
-    renderer.render(scene, cam)
+    pipeline.render(scene, cam)
   }
   function queue() {
     if (!queued) {
@@ -115,6 +120,8 @@ function studio(canvas: HTMLCanvasElement) {
         if (preview) retire(preview)
         model = next
         preview = next.createCar(scene)
+        preview.root.getObjectByName('Sürücü')!.visible = false
+        applySurfaceDetail(preview.root)
         studioGlass(preview.root, scene.environment)
       }
       paintCar(preview, chosen(model.spec, draft.paints))
@@ -131,7 +138,7 @@ function studio(canvas: HTMLCanvasElement) {
         target.height / renderer.getPixelRatio(),
         false,
       )
-      renderer.render(scene, shot)
+      pipeline.render(scene, shot)
       const ctx = target.getContext('2d')!
       ctx.clearRect(0, 0, target.width, target.height)
       ctx.drawImage(canvas, 0, 0, target.width, target.height)
@@ -140,12 +147,13 @@ function studio(canvas: HTMLCanvasElement) {
     clear() {
       if (preview) retire(preview)
       preview = undefined
+      pipeline.release()
       renderer.renderLists.dispose()
     },
   }
 }
 
-export function createGarage(saved: Selection, apply: (value: Selection) => void) {
+export function createGarage(sky: T.Texture, saved: Selection, apply: (value: Selection) => void) {
   const panel = el<HTMLDialogElement>('garage')
   const list = el('choices'),
     swatches = el('swatches')
@@ -167,6 +175,7 @@ export function createGarage(saved: Selection, apply: (value: Selection) => void
     el('carIndex').textContent = String(models.findIndex((m) => m.spec === spec) + 1).padStart(2, '0')
     el('carTitle').textContent = spec.name
     el('generation').textContent = spec.generation
+    panel.querySelector('.bay')!.textContent = spec.name.split(' ')[0].split('-')[0]
     for (const b of list.children) b.setAttribute('aria-pressed', String(b.getAttribute('data-car') === id))
     swatches.replaceChildren()
     for (const color of spec.colors) {
@@ -187,6 +196,7 @@ export function createGarage(saved: Selection, apply: (value: Selection) => void
   for (const { spec } of models) {
     const b = document.createElement('button')
     b.dataset.car = spec.id
+    b.dataset.index = String(list.childElementCount + 1).padStart(2, '0')
     const name = document.createElement('span'),
       img = document.createElement('img')
     img.src = asset('garage/' + spec.id + '.webp')
@@ -252,7 +262,7 @@ export function createGarage(saved: Selection, apply: (value: Selection) => void
       el('garageClose').hidden = launch
       draft = { id: saved.id, paints: new Map(saved.paints) }
       panel.showModal()
-      viewer ??= studio(canvas)
+      viewer ??= studio(canvas, sky)
       select(draft.id)
       list.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
     },

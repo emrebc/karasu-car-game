@@ -55,3 +55,25 @@ export const facades = new Map<number, FacadeProfile>([
   // https://www.karasuhaberleri.com/ulu-camiine-makyaj
   [279611645, { finish: 'mosque', shell: 0xe9eadc, trim: 0x849171 }],
 ])
+
+// Illustrative combinations for unrecorded residential finishes. A stable
+// choice per property keeps the same palette through every LOD transition.
+const finishes = [
+  [0xe8d5ba, 0x865741, 0xf5eee1, 'shutters'],
+  [0xf1ede6, 0x534944, 0x343a3b, 'screen'],
+  [0xd5ded5, 0x49675d, 0xf1f1ec, 'canopy'],
+  [0xe7b9a2, 0x9b5846, 0xf6ecde, 'terrace'],
+  [0xd9dfdf, 0x3c5b70, 0xe9ece8, 'shutters'],
+  [0xefe0bd, 0x826744, 0x4e483f, 'loggia'],
+  [0xe5e2db, 0x716256, 0x424545, 'canopy'],
+  [0xe4cec0, 0x795c4a, 0xebe1cc, 'screen'],
+  [0xe2e4de, 0x555956, 0x343c40, 'loggia'],
+  [0xd7cbbc, 0x6c5351, 0xf6efe4, 'terrace'],
+  [0xf0dfcf, 0x995746, 0x62392c, 'canopy'],
+  [0xebe9de, 0x526552, 0xf1f0e5, 'terrace'],
+] as const
+
+export function estimatedFinish(seed: number) {
+  const [shell, trim, frame, style] = finishes[seed % finishes.length]
+  return { shell, trim, frame, style }
+}

@@ -220,3 +220,69 @@ Bark Platanus — Dimitrios Savva
 https://polyhaven.com/a/bark_platanus
 Jacaranda Tree leaf colour and alpha — Rico Cilliers, guidance Rob Tuytel
 https://polyhaven.com/a/jacaranda_tree
+
+Mercedes C63 Coupe (1) by tdh082, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://sketchfab.com/3d-models/mercedes-c63-coupe-1-0f8fa48d3d4b4387a81c86240d271b16
+Source via Allen Institute for AI, Objaverse, glbs/000-065/0f8fa48d3d4b4387a81c86240d271b16.glb
+Modified for real-time use: scaled, grouped, simplified, compressed, materials and lighting adapted.
+MIT License
+
+Copyright (c) 2016-2026 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+BMW M3 Sedan topaz blue car by stefrolland, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://sketchfab.com/3d-models/bmw-m3-sedan-topaz-blue-car-981462d1149b48628fc3d8d993a3f959
+Source via Allen Institute for AI, Objaverse, glbs/000-122/981462d1149b48628fc3d8d993a3f959.glb
+Modified for real-time use: scale, wheel separation, mesh simplification, lighting, paint, plates and compression.
+
+scirocco.glb — VW Scirocco by marioSF
+https://sketchfab.com/3d-models/9e7ea3e076e844c88c16092440413765
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-072/9e7ea3e076e844c88c16092440413765.glb
+Original and adapted model: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for the game: scale, wheel and brake groups, materials, lighting, mesh optimization and compression.
+
+aventador.glb — Lamborghini Aventador LP700 by David_Holiday
+https://sketchfab.com/3d-models/67796ac0bfa54c5cbe34dffc9847264d
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-134/67796ac0bfa54c5cbe34dffc9847264d.glb
+Original and adapted model: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for the game: scale, wheel and brake groups, materials, lighting, mesh optimization and compression.
+
+porsche.glb — Porsche 911 C4S 2020 Aerokit by JK3Dstudios
+https://sketchfab.com/3d-models/ee69c474a1cc4085944cde4cb7ae87db
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-019/ee69c474a1cc4085944cde4cb7ae87db.glb
+Original and adapted model: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for the game: scale, wheel and brake groups, materials, bumper trim, lighting, mesh optimization and compression.
+Replaced the fixed Aerokit wing with a moving panel derived from the original rear deck and adapted the original supports and centre brake light.
+Normal-mode deployment thresholds (90/150 km/h): Porsche 911 press kit, p. 24. Panel travel, timing and retraction thresholds are estimates.
+https://newsroom.porsche.com/dam/jcr:3e6d394d-ba34-4103-838c-de0d94344410/PAG_Valencia_PM_EN.pdf#page=24
+
+ferrari.glb — Ferrari LaFerrari by IZZ08
+https://sketchfab.com/3d-models/57aade4768164a45a58ee955e1d3ba52
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-039/57aade4768164a45a58ee955e1d3ba52.glb
+Original and adapted model: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for the game: scale, wheel and brake groups, materials, lighting, mesh optimization and compression.
+The hood, fender and wheel emblems reuse a projection of this model’s rear Prancing Horse. Ferrari marks belong to Ferrari S.p.A.
+Reference: https://cdn.ferrari.com/cms/network/media/pdf/2019-Annual-Report.pdf#page=80
+
+driver.glb — Casual Male - Architectural and Mobile Games by manoeldarochadeoliveira
+https://sketchfab.com/3d-models/caac59c9b30c4c428a3116d3f7ec8748
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-137/caac59c9b30c4c428a3116d3f7ec8748.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adapted for the game: reduced textures, removed animations, seated pose and procedural steering.

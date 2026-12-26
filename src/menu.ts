@@ -110,6 +110,13 @@ export function optionGroup(id: string, options: string[], change: (n: number) =
       change(i)
       sync(i)
     }
+    b.onkeydown = (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+      event.preventDefault()
+      const next = buttons[(i + (event.key === 'ArrowLeft' ? options.length - 1 : 1)) % options.length]
+      next.focus()
+      next.click()
+    }
     container.append(b)
     return b
   })

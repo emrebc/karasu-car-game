@@ -49,9 +49,36 @@ export function createMap(
       full()
     }
   }
+  const info = get('destination')
+  let anchor: { x: number; z: number } | undefined
+  function placePopup(target: { x: number; z: number }) {
+    const [x, y] = view.project(target.x, target.z)
+    // Short landscape screens leave more room beside the pin than above it.
+    const leftSpace = x - 29,
+      rightSpace = view.width - x - 75
+    const room = Math.max(leftSpace, rightSpace)
+    const beside = Math.max(y, view.height - y) < info.offsetHeight + 29 && room >= 224
+    info.style.maxWidth = beside ? room + 'px' : ''
+    const w = info.offsetWidth,
+      h = info.offsetHeight
+    const above = y > view.height / 2
+    const desiredX = beside ? (leftSpace > rightSpace ? x - w - 21 : x + 21) : x - w / 2
+    const desiredY = beside ? y - h / 2 : above ? y - h - 21 : y + 21
+    const left = Math.max(8, Math.min(desiredX, view.width - w - 54))
+    const top = Math.max(8, Math.min(desiredY, view.height - h - 8))
+    info.style.left = left + 'px'
+    info.style.top = top + 'px'
+    info.style.setProperty('--arrow', Math.max(18, Math.min(w - 18, x - left)) + 'px')
+    info.classList.toggle('above', above)
+    info.classList.toggle(
+      'detached',
+      Math.abs(x - left - w / 2) > w / 2 || (above ? y - top - h : top - y) < 12,
+    )
+  }
   function full() {
     if (!menu.open || !menu.classList.contains('atlas')) return
     renderer.draw(car, pending, spot)
+    if (anchor) placePopup(anchor)
     get<HTMLButtonElement>('zoomIn').disabled = view.zoom >= 64
     get<HTMLButtonElement>('zoomOut').disabled = view.zoom <= 1
   }
@@ -71,23 +98,22 @@ export function createMap(
     results.hidden = true
     query.setAttribute('aria-expanded', 'false')
   }
-  function choose(p?: Target, s?: Spot, invalid = false) {
+  function choose(p?: Target, s?: Spot, unavailable?: { x: number; z: number }) {
     pending = p
     spot = s
     closeResults()
+    anchor = p ?? unavailable
+    info.hidden = !anchor
     get('actions').hidden = !p
-    get('mapDock').scrollTop = 0
-    for (const item of get('nearby').querySelectorAll('button'))
-      item.setAttribute('aria-current', String(item.dataset.name === s?.name))
-
-    get('location').textContent = p ? 'SEÇİLEN KONUM' : invalid ? 'KONUM SEÇİMİ' : 'KARASU  /  SAKARYA'
+    if (!anchor) {
+      full()
+      return
+    }
+    info.scrollTop = 0
+    get('location').textContent = p ? 'SEÇİLEN KONUM' : 'KONUM SEÇİMİ'
     get('distance').textContent = p ? metres(distance(s ?? p)) + ' · kuş uçuşu' : ''
-    get('external').hidden = invalid && !s
-    get('street').textContent = p
-      ? s?.name || roadName(p)
-      : invalid
-        ? 'Burada uygun bir yol yok'
-        : 'Yalı Mahallesi'
+    get('external').hidden = !p && !s
+    get('street').textContent = s?.name || (p ? roadName(p) : 'Burada uygun bir yol yok')
     const notes: string[] = []
     if (s && !s.road) {
       const b = s.building
@@ -128,12 +154,12 @@ export function createMap(
     }
     get('mapDetails').textContent = notes.join('\n')
     get('hint').textContent = p
-      ? 'Bu noktaya ışınlanmak istiyor musun?'
-      : invalid
-        ? 'Mahalle sınırları içindeki bir yola dokun.'
-        : 'Işınlanmak için haritadan bir yol seç veya bir yer ara.'
-    mapLink.href = googleSearch(coordinate(s ?? p ?? car))
-    panoLink.href = panorama(p ?? car, s)
+      ? ''
+      : s
+        ? 'Yakınında uygun bir yol bulunamadı.'
+        : 'Mahalle sınırları içindeki bir yola dokun.'
+    mapLink.href = googleSearch(coordinate(s ?? anchor))
+    panoLink.href = p ? panorama(p, s) : panorama(anchor)
     full()
   }
   function locate(s: Spot) {
@@ -142,12 +168,7 @@ export function createMap(
       s = { ...s, x: p.x, z: p.z, road: world.roads.find((r) => r.id === p.roadId) ?? s.road }
       view.focus(s, view.zoom)
     }
-    choose(p, s, !p)
-    if (!p) {
-      get('street').textContent = s.name
-      get('hint').textContent = 'Yakınında uygun bir yol bulunamadı.'
-      panoLink.href = panorama(s)
-    }
+    choose(p, s, s)
   }
   function pick(a: number, b: number) {
     query.value = ''
@@ -158,7 +179,7 @@ export function createMap(
       return
     }
     if (!valid(pos.x, pos.z)) {
-      choose(undefined, undefined, true)
+      choose(undefined, undefined, pos)
       return
     }
     const building =
@@ -178,7 +199,7 @@ export function createMap(
     }
     const p = near(pos.x, pos.z, car.yaw)
     if (!valid(p.x, p.z) || p.distance > Math.min(85, Math.max(9, 16 / view.scale)))
-      choose(undefined, undefined, true)
+      choose(undefined, undefined, pos)
     else choose(p)
   }
   const clearPointers = gestures(canvas, view, schedule, pick)
@@ -187,56 +208,12 @@ export function createMap(
     locate(s)
     canvas.focus({ preventScroll: true })
   }
-  const filters: Record<string, RegExp> = {
-    shop: /supermarket|market|convenience|grocery|bakkal|migros|a101|şok|bim/i,
-    food: /bakery|fast_food|restaurant|cafe|pastry|lokanta|kafe|fırın|pastane/i,
-    site: /site(si|leri)|konutları/i,
-  }
-  let category = 'all'
-  function nearby() {
-    const list = get('nearby')
-    list.replaceChildren()
-    const names = new Set<string>()
-    const local = index.pois
-      .filter(
-        (p) =>
-          !filters[category] || filters[category].test(p.place!.kind + ' ' + p.name.toLocaleLowerCase('tr')),
-      )
-      .sort((a, b) => distance(a) - distance(b))
-    for (const point of local) {
-      if (names.has(point.name)) continue
-      names.add(point.name)
-      const item = document.createElement('button')
-      item.innerHTML =
-        '<svg viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1114 0Z"/><circle cx="12" cy="10" r="2.4"/></svg><span></span><small></small>'
-      item.querySelector('span')!.textContent = (point.place?.approximate ? '≈ ' : '') + point.name
-      item.dataset.name = point.name
-      item.title = point.name + (point.place?.approximate ? ' · Yaklaşık konum' : '')
-      item.querySelector('small')!.textContent = metres(distance(point))
-      item.onclick = () => {
-        query.value = point.name
-        show(point)
-      }
-      list.append(item)
-      if (names.size === 12) break
-    }
-    if (!names.size) list.textContent = 'Kayıtlı yer bulunamadı.'
-  }
-  const filtersUI = get('categories').querySelectorAll('button')
-  filtersUI.forEach(
-    (button) =>
-      (button.onclick = () => {
-        category = button.dataset.kind!
-        filtersUI.forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
-        nearby()
-      }),
-  )
   function cancel() {
     if (!results.hidden) {
       closeResults()
       return true
     }
-    if (!pending && !spot) return false
+    if (!anchor) return false
     query.value = ''
     choose()
     return true
@@ -276,7 +253,7 @@ export function createMap(
     query.setAttribute('aria-expanded', 'true')
   }
   query.oninput = () => {
-    if (pending || spot) choose()
+    if (anchor) choose()
     search()
   }
   query.onfocus = search
@@ -328,7 +305,6 @@ export function createMap(
   new ResizeObserver(full).observe(canvas)
   function openMap() {
     clearPointers()
-    nearby()
     view.fit()
     query.value = ''
     choose()

@@ -1,14 +1,15 @@
 import type * as T from 'three'
-import { createEuropean } from './euro-base.ts'
+import { createImportedCar, loadModel } from './imported-car.ts'
+const template = await loadModel('f80.glb')
 export const spec = {
   id: 'bmw',
-  name: 'BMW 320i',
-  generation: 'F30 · 2016',
-  length: 4.633,
-  width: 1.811,
-  height: 1.429,
-  wheelbase: 2.81,
-  front: 2.184,
+  name: 'BMW M3 Sedan',
+  generation: 'F80',
+  length: 4.682,
+  width: 1.877,
+  height: 1.424,
+  wheelbase: 2.812,
+  front: 2.217,
   colors: [
     ['Estoril Blue Metallic', 'B45', '#2462ab'],
     ['Alpine White', '300', '#e9eae7'],
@@ -30,11 +31,11 @@ export const spec = {
     ['Champagne Quartz Metallic', 'X08', '#988876'],
   ],
   sources: [
-    'https://www.bmw.co.nz/content/dam/bmw/marketNZ/bmw_co_nz/ebrochures/F30_eBrochure.pdf#page=26',
-    'https://www.press.bmwgroup.com/deutschland/article/attachment/T0234765DE/329372#page=3',
-    'https://www.press.bmwgroup.com/switzerland/article/attachment/T0216523DE/309080#page=60',
+    'https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-122/981462d1149b48628fc3d8d993a3f959.glb',
+    'https://www.press.bmwgroup.com/united-kingdom/article/attachment/T0184062EN_GB/270490',
   ],
 }
+
 export function createCar(scene: T.Scene) {
-  return createEuropean(scene, spec)
+  return createImportedCar(scene, template, spec, 0.797, 0.328)
 }

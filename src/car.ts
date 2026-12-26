@@ -54,8 +54,10 @@ export function paintCar(car: Vehicle, color: readonly string[]) {
         'I7F',
         'P3G',
       ].includes(code)
-        ? 0.23
-        : m.userData.baseMetal
+        ? 0.025
+        : matte
+          ? 0.06
+          : m.userData.baseMetal
       m.roughness = matte ? 0.47 : m.userData.baseRough
       if (m.isMeshPhysicalMaterial) {
         if (m.userData.baseGloss === undefined) m.userData.baseGloss = m.clearcoatRoughness
@@ -72,7 +74,9 @@ export function retire(car: Vehicle) {
   car.root.removeFromParent()
   const resources = new Set<T.BufferGeometry | T.Material | T.Texture>()
   car.root.traverse((o) => {
+    if (o.userData.lampMap) resources.add(o.userData.lampMap)
     if (!(o instanceof T.Mesh)) return
+    if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
     resources.add(o.geometry)
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       resources.add(m)
@@ -93,7 +97,7 @@ export function loadSelection() {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
     id = findModel(saved?.id).spec.id
     for (const { spec } of models) {
-      const choice = spec.colors.find((c) => paintKey(c) === saved?.paints?.[spec.id]) ?? spec.colors[0]
+      const choice = spec.colors[0]
       paints.set(spec.id, paintKey(choice))
     }
   } catch {
@@ -104,10 +108,7 @@ export function loadSelection() {
 export type Selection = ReturnType<typeof loadSelection>
 export function remember(selection: Selection) {
   try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({ id: selection.id, paints: Object.fromEntries(selection.paints) }),
-    )
+    localStorage.setItem(key, JSON.stringify({ id: selection.id }))
     return true
   } catch {
     return false

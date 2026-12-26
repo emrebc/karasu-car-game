@@ -45,6 +45,9 @@ function specimen(shrub: boolean, lod: number, form: number) {
       .crossVectors(tangent, Math.abs(tangent.y) > 0.96 ? new T.Vector3(1, 0, 0) : axis)
       .normalize()
     const up = tangent.clone().cross(across)
+    // Intersect the open rings across bends and changes in side count.
+    a = a.clone().addScaledVector(tangent, -r * 0.38)
+    b = b.clone().addScaledVector(tangent, s * 0.38)
     const start = wood.position.length / 3
     for (let i = 0; i <= sides; i++) {
       const angle = (tau * i) / sides
@@ -75,6 +78,7 @@ function specimen(shrub: boolean, lod: number, form: number) {
     limb(knuckle, fork, 0.129, 0.102, lod === 2 ? 8 : 4)
     limb(fork, top, 0.106, 0.025, lod === 2 ? 6 : 4)
   }
+  const ranges: number[] = []
   const crown = shrub ? new T.Vector3(0, 0.62, 0) : new T.Vector3(0, 5.76, 0)
   const clusters = shrub ? 11 : [19, 17, 21][form]
   for (let i = 0; i < clusters; i++) {
@@ -121,7 +125,11 @@ function specimen(shrub: boolean, lod: number, form: number) {
     const count = shrub ? [2, 5, 9][lod] : [3, 7, 15][lod]
     for (let j = 0; j < count; j++) {
       const phase = theta + j * 2.39996
-      const size = (shrub ? 0.69 : 1.69) * [1.36, 1.18, 0.94][lod] * (0.81 + 0.38 * rnd())
+      // Coarse cards keep the same span and tip at every LOD. Extra cards
+      // thin out individually before a whole tile switches to its proxy.
+      const tier = j < (shrub ? 2 : 3) ? 0 : j < (shrub ? 5 : 7) ? 1 : 2
+      const size = (shrub ? 0.69 : 1.69) * [1.22, 1.04, 0.88][tier] * (0.81 + 0.38 * rnd())
+      const reach = (tier === 2 ? 73 : tier === 1 ? 203 : 438) - ((i * 19 + j * 7) % 16)
       const tilt = -0.71 + 1.83 * rnd()
       const dir = point(phase, Math.cos(tilt), Math.sin(tilt))
       const origin = tip.clone().addScaledVector(dir, -size * 0.23)
@@ -130,7 +138,7 @@ function specimen(shrub: boolean, lod: number, form: number) {
       if (!shrub && lod === 2 && j % 5 === 0)
         limb(tip, tip.clone().addScaledVector(dir, size * 0.44), 0.018, 0.005, 3)
       const index = foliage.position.length / 3,
-        segments = lod === 2 ? 2 : 1
+        segments = tier === 0 || lod === 2 ? 2 : 1
       for (let section = 0; section <= segments; section++) {
         const t = section / segments
         const p = origin.clone().addScaledVector(dir, t * size)
@@ -139,6 +147,7 @@ function specimen(shrub: boolean, lod: number, form: number) {
           const q = p.clone().addScaledVector(side, sign * size * 0.245)
           const n = q.clone().sub(crown).normalize()
           n.y += 0.39
+          ranges.push(reach)
           foliage.push(q, n.normalize(), 0.149 + 0.847 * t, 0.738 + sign * 0.253, tint * (0.52 + 0.81 * t))
         }
         if (section) {
@@ -156,12 +165,69 @@ function specimen(shrub: boolean, lod: number, form: number) {
       rnd()
     }
   }
-  return [shrub ? null : wood.finish(), foliage.finish()] as const
+  const leaves = foliage.finish()
+  leaves.setAttribute('leafRange', new T.Float32BufferAttribute(ranges, 1))
+  return [shrub ? null : wood.finish(), leaves] as const
+}
+
+// Small fans of beach grass share the shrub's ground-light contact shadow.
+// Root darkness is baked into the blade colours, so no extra shadow pass.
+function duneGrass() {
+  const fan = new Surface()
+  let seed = 34129
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < 19; i++) {
+    const a = i * 2.39996 + rand() * 0.58
+    const dx = Math.cos(a),
+      dz = Math.sin(a)
+    const radius = rand() * 0.085
+    const h = 0.19 + 0.24 * rand() - radius
+    const bend = 0.035 + 0.11 * rand()
+    const width = 0.009 + 0.011 * rand()
+    const tint = 0.63 + rand() * 0.65
+    const base = fan.position.length / 3
+    const n = new T.Vector3(dx, 1.4, dz).normalize()
+    for (const t of [0, 0.56, 1]) {
+      const r = radius + bend * t * t
+      const half = width * (1 - t * t)
+      for (const side of t === 1 ? [0] : [-1, 1]) {
+        const point = new T.Vector3(dx * r - dz * half * side, h * t, dz * r + dx * half * side)
+        fan.push(point, n, 0, t, tint * (0.14 + 1.14 * t))
+      }
+    }
+    fan.connect(base, base + 1, base + 2, base + 3)
+    fan.idx.push(base + 2, base + 3, base + 4)
+  }
+  return fan.finish()
 }
 
 export function vegetation(clock: { value: number }) {
   const forms = [0, 1, 2].map((form) => [0, 1, 2].map((lod) => specimen(false, lod, form)))
   const bushes = [0, 1, 2].map((lod) => specimen(true, lod, 0))
+  const grass = duneGrass(),
+    straw = new T.Color(0xc2a45b)
+  const blades = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  blades.onBeforeCompile = (shader) => {
+    shader.uniforms.breeze = clock
+    shader.vertexShader =
+      'uniform float breeze;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vec2 anchor=instanceMatrix[3].xz;
+      float wind=sin(dot(anchor,vec2(.16,.31))+breeze*1.33);
+      float flutter=sin(breeze*3.55+anchor.x*1.3+position.z*11.);
+      float bend=uv.y*uv.y*(.039*wind+.014*flutter);
+      transformed += transpose(mat3(instanceMatrix))*vec3(bend,0.,bend*.31);
+      transformed*=1.-smoothstep(34.,66.,distance(anchor,cameraPosition.xz));
+    `,
+      )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\nnormal *= faceDirection;',
+    )
+  }
   const trunk = new T.MeshStandardMaterial({ map: bark, vertexColors: true, roughness: 0.94 })
   const canopy = new T.MeshLambertMaterial({
     map: leaf,
@@ -175,28 +241,36 @@ export function vegetation(clock: { value: number }) {
   canopy.onBeforeCompile = (s) => {
     s.uniforms.breeze = clock
     s.vertexShader =
-      'uniform float breeze;\n' +
+      'uniform float breeze; attribute float leafRange; varying float leafWeight;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec3 root=instanceMatrix[3].xyz;
+      leafWeight=1.-smoothstep(leafRange*.71,leafRange,distance(cameraPosition.xz,root.xz));
       float bend=clamp(uv.x-.155,0.,1.)*smoothstep(0.,3.,position.y);
       float gust=sin(dot(root.xz,vec2(.16,.31))+breeze*1.33);
       float flutter=sin(breeze*3.14+position.z*2.7+position.x+root.x);
-      transformed.x+=bend*(.065*gust+.026*flutter);
-      transformed.y+=.027*bend*flutter;
+      transformed.x+=bend*(.075*gust+.017*flutter);
+      transformed.y+=.019*bend*flutter;
+      transformed.z+=.045*bend*sin(breeze*.91+root.x*.17+root.z*.09);
     `,
       )
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\nnormal *= faceDirection;',
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        'outgoingLight += diffuseColor.rgb * .23;\n#include <opaque_fragment>',
-      )
+    s.fragmentShader =
+      'varying float leafWeight;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <alphatest_fragment>',
+          'diffuseColor.a*=leafWeight;\n#include <alphatest_fragment>',
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          '#include <normal_fragment_begin>\nnormal *= faceDirection;',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          'outgoingLight += diffuseColor.rgb * .23;\n#include <opaque_fragment>',
+        )
   }
   const m = new T.Matrix4(),
     q = new T.Quaternion(),
@@ -210,6 +284,30 @@ export function vegetation(clock: { value: number }) {
         ({ kind, x, z }) => variant === (kind === 'bush' ? -1 : Math.floor(Math.abs(x * 17 + z * 73)) % 3),
       )
       if (!plants.length) continue
+      if (shrub && lod === 2) {
+        const fans = new T.InstancedMesh(grass, blades, plants.length * 11)
+        fans.name = 'Kıyı otları'
+        fans.receiveShadow = true
+        let count = 0
+        for (const { x, z } of plants) {
+          let seed = Math.floor(x * 15731 + z * 789221)
+          const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+          const n = 6 + Math.floor(6 * rand())
+          const azimuth = tau * rand()
+          for (let j = 0; j < n; j++) {
+            const angle = azimuth + j * 2.39996 + rand() * 0.62
+            // Keep even wind-bent tips inside the 1.35 m shrub clearance.
+            const r = 0.67 + 0.36 * rand()
+            pos.set(x + Math.cos(angle) * r, -0.046, z + Math.sin(angle) * r)
+            q.setFromAxisAngle(axis, tau * rand())
+            scale.set(0.9, 0.64 + 0.53 * rand(), 0.9)
+            fans.setMatrixAt(count, m.compose(pos, q, scale))
+            fans.setColorAt(count++, tint.setHex(0x71813e).lerp(straw, rand() ** 2))
+          }
+        }
+        fans.count = count
+        parent.add(fans)
+      }
       const form = shrub ? bushes[lod] : forms[variant][lod]
       form.forEach((geometry, index) => {
         if (!geometry) return

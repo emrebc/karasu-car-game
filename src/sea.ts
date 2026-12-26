@@ -1,4 +1,5 @@
 import { shoreline, windField, seaFragment, tidalSand, dunes } from './surf'
+import { updateNight } from './night'
 import { atmosphere } from './atmosphere'
 import { asset } from './asset'
 import * as T from 'three'
@@ -11,7 +12,7 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
   ])
   hdr.mapping = T.EquirectangularReflectionMapping
   scene.environment = hdr
-  scene.environmentRotation.y = 1.4
+  hdr.wrapS = T.RepeatWrapping
   const sky = atmosphere(scene, hdr)
   const shape = new T.Shape(coast.map(([x, z]) => new T.Vector2(x, -z)))
   shape.lineTo(4400, 4400)
@@ -20,9 +21,9 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
   const material = new T.ShaderMaterial({
     uniforms: {
       clockSea: { value: 0 },
-      sunDir: { value: sky.axis },
+      ...sky.skyUniforms,
+      nightSurf: sky.skyUniforms.nightSky,
       storm: { value: 0 },
-      panorama: { value: hdr },
       shoreline: { value: shoreline(coast) },
       wind: { value: windField() },
     },
@@ -47,38 +48,65 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
     scene.add(b)
     boats.push(b)
   }
-  const drops = new Float32Array(1300 * 6)
+  // Seed pairs stay resident on the GPU. Both endpoints wrap together in a
+  // camera-centred volume, so advancing along the road never tears a streak.
+  const drops = new Float32Array(2400 * 6)
+  let seed = 19721
+  const sample = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (let i = 0; i < drops.length; i += 6) {
+    drops[i] = drops[i + 3] = sample()
+    drops[i + 1] = drops[i + 4] = sample()
+    drops[i + 2] = drops[i + 5] = sample()
+  }
   const rainGeometry = new T.BufferGeometry()
-  const lines = new T.BufferAttribute(drops, 3).setUsage(T.DynamicDrawUsage)
-  rainGeometry.setAttribute('position', lines)
+  rainGeometry.setAttribute('position', new T.BufferAttribute(drops, 3))
   const rain = new T.LineSegments(
     rainGeometry,
-    new T.LineBasicMaterial({ color: 0xc5d9e9, transparent: true, opacity: 0.23, depthWrite: false }),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { elapsed: material.uniforms.clockSea, horizonTint: sky.skyUniforms.horizonTint },
+      vertexShader: `
+        uniform float elapsed;
+        varying float opacity;
+        void main() {
+          float tip=float(gl_VertexID%2);
+          float size=fract(dot(position,vec3(13.87,37.29,29.07)));
+          float speed=mix(6.3,11.7,size);
+          float y=14.*fract(position.y-elapsed*speed/14.);
+          float dy=min(y,tip*speed*.028);
+          vec2 gust=vec2(-1.65,.42)+vec2(.74,.65)*sin(elapsed*.72);
+          vec2 base=position.xz*42.+vec2(-1.65,.42)*elapsed;
+          vec2 offset=mod(base-cameraPosition.xz+21.,42.)-21.;
+          vec3 point=vec3(offset.x,y-dy,offset.y);
+          point.xz+=cameraPosition.xz+gust*(dy-.14*(y-7.))/speed;
+          vec4 mv=viewMatrix*vec4(point,1.);
+          float fade=smoothstep(.55,2.2,-mv.z)*(1.-smoothstep(13.,20.4,length(offset)));
+          opacity=fade*mix(.11,.30,size)*mix(.18,1.,tip);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader: `
+        varying float opacity;
+        uniform vec3 horizonTint;
+        void main(){
+          gl_FragColor=vec4(horizonTint*1.75,opacity);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }),
   )
+  rain.name = 'Karasu • yağmur'
   rain.frustumCulled = false
   scene.add(rain)
 
-  return (x: number, z: number, t: number, weather: number) => {
+  return (x: number, z: number, t: number, weather: number, car: T.Group, headlights = weather === 3) => {
+    updateNight(scene, x, z, weather === 3, car, headlights)
     rain.visible = weather === 2
     sky.update(x, z, weather)
     material.uniforms.storm.value = rain.visible ? 1 : 0
-    if (rain.visible) {
-      // Keep falling streaks in world space. Only wrap particles leaving
-      // the 36 m window; crossing a grid boundary must not move the rain.
-      const wrap = (p: number) => p - 36 * Math.floor(p / 36 + 0.5)
-      for (let i = 0; i < drops.length; i += 6) {
-        const h = 14 - ((i * 5.148 + t * (11 + (i % 7))) % 14)
-        const u = x + wrap(i * 3.9031 - x + h * 0.14),
-          v = z + wrap(i * 3.12931 - z)
-        drops[i] = u
-        drops[i + 1] = h
-        drops[i + 2] = v
-        drops[i + 3] = u - 0.05
-        drops[i + 4] = h - 0.36
-        drops[i + 5] = v
-      }
-      lines.needsUpdate = true
-    }
     material.uniforms.clockSea.value = t
     boats.forEach((b, i) => {
       b.rotation.z = 0.06 * Math.sin(t + i)

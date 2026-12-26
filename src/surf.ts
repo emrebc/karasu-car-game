@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skyRadiance } from './atmosphere'
 
 // The public beach east of the harbour is a single-valued polyline in X.
 // Pack metres into RG to get linear interpolation without float extensions.
@@ -43,7 +44,7 @@ export function windField() {
 }
 
 const shoreGLSL = `
- uniform float clockSea,storm;
+ uniform float clockSea,storm,nightSurf;
  uniform sampler2D shoreline,wind;
  vec4 turbulence(vec2 p){
     return texture2D(wind,(p+.5)/256.);
@@ -79,15 +80,15 @@ const shoreGLSL = `
    float f=smoothstep(.4,.72,wake.g*.41+fine.x*.28+spray.w*.31);
    float lace=clamp(.36*vein+.72*f+.69*(1.-smoothstep(.0,.36,distanceToTip)),0.,1.);
    vec3 waterTint=mix(vec3(.124,.222,.226),vec3(.77,.88,.91),lace);
-   return mix(colour,waterTint*(1.-.47*storm),film);
+   return mix(colour,waterTint*(1.-.47*storm)*mix(vec3(1.),vec3(.035,.063,.1),nightSurf),film);
  }
 `
 export const seaFragment =
   shoreGLSL +
+  skyRadiance +
   `
  varying vec3 p;
- uniform vec3 sunDir;
- uniform sampler2D panorama;
+
  void main(){
    float t=clockSea;
    float d=length(cameraPosition-p);
@@ -105,15 +106,15 @@ export const seaFragment =
    tilt*=1.+storm*.32;
    vec3 n=normalize(vec3(tilt.x+.42*tilt.y,1.,tilt.y-.42*tilt.x));
    vec3 r=reflect(-eye,n);
-   float fresnel=.035+.74*pow(1.-clamp(dot(eye,n),0.,1.),4.);
-   vec2 coord=vec2(fract(.50+atan(r.z,r.x)*.15915494+.22282), .54+.33*asin(clamp(abs(r.y),0.,1.)));
-   vec3 hdr=min(vec3(1.4),texture2D(panorama,coord).rgb);
-   vec3 sky=mix(vec3(.145,.268,.33),hdr,.33);
+   // Unpolarized water/air reflectance at normal incidence, n=1.333.
+   float fresnel=.02037+.97963*pow(1.-clamp(dot(eye,n),0.,1.),5.);
+   vec3 sky=skyColour(vec3(r.x,abs(r.y),r.z));
    vec3 water=mix(vec3(.048,.195,.20),vec3(.009,.076,.13),smoothstep(4.,65.,depth));
    water*=.81+.32*swell.r;
+   water*=mix(vec3(1.),vec3(.027,.053,.091),nightSurf);
    vec3 c=mix(water,sky,fresnel);
    float align=max(0.,dot(r,sunDir));
-   c+=vec3(1.,.87,.65)*(pow(align,160.)*.45+pow(align,630.)*4.)*(1.-storm*.97);
+   c+=mix(vec3(1.,.87,.65),vec3(.051,.081,.14),nightSurf)*(pow(align,160.)*.45+pow(align,630.)*4.)*(1.-storm*.97);
    vec4 bubbles=turbulence(a*vec2(6.4,10.)+2.4*fine.xy+vec2(.4*t,1.52*t));
    vec4 spray=turbulence(a*vec2(35.,43.)+bubbles.rg*1.4+vec2(t*.64,t*4.3));
    float foam=wash(a,depth,mix(chop,fine,.57));
@@ -122,9 +123,10 @@ export const seaFragment =
    lace+=.47*(1.-smoothstep(.012,.102,web));
    foam*=.28+lace*.81;
    foam+=.36*lace*(1.-smoothstep(.0,1.7,depth));
-   c=mix(c,vec3(.82,.91,.91),min(1.,foam));
-   c=mix(c,vec3(.16,.272,.32),smoothstep(90.,1350.,d)*.86);
-   c=mix(c,c*.36+vec3(.061,.066,.067),storm*.83);
+   c=mix(c,mix(vec3(.82,.91,.91),vec3(.03,.054,.089),nightSurf),min(1.,foam));
+   c=mix(c,c*.62+vec3(.027,.034,.046),storm*.74);
+   float path=d*mix(.00112,.0049,storm);
+   c=mix(c,horizonTint*mix(vec3(.78,.88,.94),vec3(1.),storm),1.-exp(-path*path));
    gl_FragColor=vec4(runup(c,q,depth),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -136,8 +138,8 @@ export function tidalSand(scene: T.Scene, water: T.ShaderMaterial) {
   const original = mat.onBeforeCompile.bind(mat)
   mat.onBeforeCompile = (s, r) => {
     original(s, r)
-    const { shoreline, clockSea, wind, storm } = water.uniforms
-    Object.assign(s.uniforms, { shoreline, clockSea, wind, storm })
+    const { shoreline, clockSea, wind, storm, nightSurf } = water.uniforms
+    Object.assign(s.uniforms, { shoreline, clockSea, wind, storm, nightSurf })
     s.vertexShader =
       'varying vec2 shoreCoord;\n' +
       s.vertexShader.replace(
@@ -175,8 +177,15 @@ export function dunes(scene: T.Scene, water: T.ShaderMaterial) {
   const original = mat.onBeforeCompile.bind(mat)
   mat.onBeforeCompile = (s, r) => {
     original(s, r)
-    const { shoreline, wind, storm, clockSea } = water.uniforms
-    Object.assign(s.uniforms, { shoreline, wind, storm, clockSea, sandTex: { value: sand.material.map } })
+    const { shoreline, wind, storm, clockSea, nightSurf } = water.uniforms
+    Object.assign(s.uniforms, {
+      shoreline,
+      wind,
+      storm,
+      clockSea,
+      nightSurf,
+      sandTex: { value: sand.material.map },
+    })
     s.fragmentShader =
       'uniform sampler2D sandTex;\n' +
       shoreGLSL +

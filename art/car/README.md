@@ -1,23 +1,25 @@
 # Garaj ve boya seçenekleri
 
-Oyun araç seçimiyle açılır. İlk seçimi **Sürüşe başla** ile kaydet. Sürüşte **G** ile garajı aç. Bir modelin üzerinde çalışırken seçtiğin boya o modelde kalır. Başka bir araca geçip geri döndüğünde seçtiğin rengi görürsün. Değişiklikleri **Seç ve sür** kaydeder. **Esc** veya çarpı işareti son kayda döner. Her tarayıcı kendi yerel kaydını tutar.
+Açılışta sürüş ayarlarını onayladıktan sonra araç seçim ekranına geçersin. Her yeni oturumda renk paletinin ilk rengi seçilir. İlk seçimi **Sürüşe başla** ile kaydet. Sürüşte **G** ile garajı aç. Bir modelin üzerinde çalışırken seçtiğin boya o modelde kalır. Başka bir araca geçip geri döndüğünde seçtiğin rengi görürsün. Değişiklikleri **Seç ve sür** kaydeder. **Esc** veya çarpı işareti son kayda döner. Her tarayıcı kendi yerel kaydını tutar.
 
 | Araç | Boya seçeneği | Kaynak |
 |---|---:|---|
-| Mercedes-Benz C 200 W205 | 10 | [2016 C-Serisi, s. 9](https://xr793.com/wp-content/uploads/2023/10/2016-Mercedes-Benz-C-Class-Sedan-Estate-AUS.pdf#page=9) |
-| BMW 320i F30 | 18 | [BMW 3 Serisi, s. 26](https://www.bmw.co.nz/content/dam/bmw/marketNZ/bmw_co_nz/ebrochures/F30_eBrochure.pdf#page=26) |
+| Mercedes-AMG C 63 Coupé C205 | 10 | [2016 C-Serisi, s. 9](https://xr793.com/wp-content/uploads/2023/10/2016-Mercedes-Benz-C-Class-Sedan-Estate-AUS.pdf#page=9) |
+| BMW M3 F80 | 18 | [BMW 3 Serisi, s. 26](https://www.bmw.co.nz/content/dam/bmw/marketNZ/bmw_co_nz/ebrochures/F30_eBrochure.pdf#page=26) |
 | Volkswagen Scirocco III | 14 | [2015 Scirocco](https://www.volkswagen.co.uk/idhub/content/dam/onehub_pkw/importers/gb/downloads/brochures/used-cars/scirocco-gp/scirocco-gp-brochure-dec-2015.pdf#page=20) ve [renk kombinasyonları](https://oemwolf.com/wiki/volkswagen/local_market/scirocco/2015/color_combinations.html) |
-| Ferrari SF90 Stradale | 19 | [2020 SF90 boya kodları](https://www.automotivetouchup.com/touch-up-paint/ferrari/2020/sf90/) |
+| Ferrari LaFerrari | 19 | [2020 SF90 boya kodları](https://www.automotivetouchup.com/touch-up-paint/ferrari/2020/sf90/) |
 | Lamborghini Aventador LP 700-4 | 13 | [LP 700-4 sipariş kılavuzu, s. 7](https://www.ausmotive.com/downloads/Lamborghini/LP700-4-ordering-guide.pdf#page=7) |
-| Porsche 911 Carrera 992.2 | 17 | [2026 dış renkler](https://www.carsdirect.com/porsche/911/2026/colors) ve [boya kodları](https://autopaintusa.com/paint/2026/porsche/911) |
+| Porsche 911 Carrera 4S 992 | 17 | [2026 dış renkler](https://www.carsdirect.com/porsche/911/2026/colors) ve [boya kodları](https://autopaintusa.com/paint/2026/porsche/911) |
 
 Bu seçki farklı pazar ve donanımlardan derlenmiştir. Her rengin Türkiye'deki her paketle satışa çıktığı doğrulanmadı. Adların yanındaki değerler kaynağa göre boya veya sipariş kodudur. İki BMW Individual rengi 490 sipariş kodunu paylaşır. Garaj ikisini ayrı kaydeder. Renklerin RGB karşılıkları ve vernik özellikleri ışık altında görsel olarak tahmin edilmiştir.
 
-W205 Blender'dan GLB olarak aktarılır. Diğer beş model Three.js içinde üretilir. Kabin, amblem ve sac eğrileri yaklaşık, kapılar sabittir. Dingil mesafesi ve çarpışma sınırları modele göre değişir. Tork eğrisi, vitesler, ses ve temel lastik modeli ortaktır. Porsche'nin hareketli spoylerinin hız eşiği tahminidir. Ek kaynaklar her modelin `src/cars` içindeki `spec.sources` alanında tutulur.
+Altı otomobil ve direksiyon hareketini takip eden sürücü GLB dosyalarından yüklenir. [Model kaynakları ve lisansları](../../public/NOTICE.txt). Renk tablosu farklı model yıllarından örnekleri içerir. Motor sesi her araçta devir ve yüke göre ayrı üretilir.
 
-`npm run verify:garage` çevrimdışı pakette bütün renkleri seçer, her araçla sürüşü dener, yeniden yükleme ve mobil ekranda vazgeçme davranışını doğrular. Görüntüler `test-results/garage/` altında tutulur.
+Porsche’de sabit Aerokit kanadının yerini alan spoyler oyun için özel ayarlandı. 72 km/sa hızda tek kademede açılır ve 64 km/sa hızda kapanır. Her hareket 0,7 saniye sürer. Spoyler yol tutuşunu değiştirmez.
 
-## Mercedes-Benz C 200 W205 sedan
+## Arşiv · Mercedes-Benz C 200 W205 sedan
+
+Bu önceki modelin yerini C 63 Coupé aldı.
 
 [Blender kaynağı](../w205/W205.blend) düzenlenebilir gövde yüzeylerini, farları, kabini, tekerlekleri ve Cycles stüdyosunu içerir. [Aktarım ve kesit kontrolü](../w205/README.md) sonrasında oyun `public/w205.glb` dosyasını kullanır. `src/cars/mercedes.ts` boya, cam, ışık, tekerlek ve kaliper hareketini yönetir.
 

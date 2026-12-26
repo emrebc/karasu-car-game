@@ -18,6 +18,10 @@ try {
   await page.goto(pathToFileURL('play/Karasu.html').href)
   await page.waitForSelector('[data-ready]')
   await page.waitForSelector('#loading', { state: 'hidden' })
+  await page.waitForSelector('#menu.setup[open]')
+  assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 5)
+  await page.click('#settingsDone')
+  await page.waitForSelector('#garage[open]')
   const sources = await page.evaluate(() => Array.from(window.sources))
   assert.ok(sources.length > 12)
   for (const [src, type] of sources) {

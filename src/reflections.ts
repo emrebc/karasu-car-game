@@ -9,15 +9,23 @@ export function reflections(
   car: T.Group,
 ) {
   const mirror = new T.PerspectiveCamera()
-  const target = new T.WebGLRenderTarget(768, 420, { type: T.HalfFloatType })
+  const target = new T.WebGLRenderTarget(768, 432, {
+    type: T.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
+  target.texture.name = 'Yalı • ıslak asfalt yansıması'
   const matrix = new T.Matrix4()
   const wet = { value: 0 }
   const rain = { value: 0 }
   const time = { value: 0 }
   const sun = scene.getObjectByName('Karasu • güneş') as T.DirectionalLight
-  const sunDir = { value: new T.Vector3() }
+  const rainLines = scene.getObjectByName('Karasu • yağmur')
+  const hidden: T.Object3D[] = []
   const asphalt = scene.getObjectByName('Yalı • asfalt') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
-  const floor = scene.children.filter((x) => x instanceof T.Mesh && x.name !== 'Karasu • gök')
+  const floor = scene.children.filter(
+    (x) => (x instanceof T.Mesh && x.name !== 'Karasu • gök') || x === rainLines,
+  )
   const mat = asphalt.material
   const contactShadow = mat.onBeforeCompile.bind(mat)
   mat.onBeforeCompile = (shader, r) => {
@@ -28,7 +36,6 @@ export function reflections(
       wet,
       time,
       rain,
-      sunDir,
     })
     shader.vertexShader =
       'varying vec3 streetP;\n' +
@@ -40,7 +47,7 @@ export function reflections(
    uniform float wet;
    uniform float time;
    uniform float rain;
-   uniform vec3 sunDir;
+
    varying vec3 streetP;
    float hash2(vec2 q){
      vec3 r=fract(q.xyx*vec3(.1031,.103,.0973));
@@ -68,29 +75,112 @@ export function reflections(
     float ground=.063*grit+.038*(tint-.5)+.086*contact.g-.083*contact.b;
     float water=smoothstep(.51,.57,n-ground+.04*rain);
     float film=smoothstep(.23,.62,n+rain*.15);
-    float normalRipple=sin(p.x*6.2+p.y*2.2)*.0019;
-    if(rain>.01) normalRipple+=.005*sin(length(fract(p*2.)-.5)*48.-time*22.);
+    // Project the view-space normal into the mirror. Texture gradients of
+    // the wet asphalt break up the image, while puddles level the surface.
     vec4 clip=mirrorPV*vec4(streetP,1.);
-    vec2 uv=clip.xy/clip.w*.5+.5;
-    vec2 dist=vec2(grit*.006,grit*.062+normalRipple)*mix(1.,.095,water);
-    vec2 blur=vec2(.0009,.009)*mix(1.,.089,water);
-    vec3 reflection=texture2D(below,uv+dist).rgb*.5+
-      .25*(texture2D(below,uv+dist+blur).rgb+texture2D(below,uv+dist-blur).rgb);
-    float grazing=pow(clamp(1.-view.y,0.,1.),3.);
-    float strength=(.074+.14*film+.48*water)*(.12+.88*grazing);
-    vec3 dry=outgoingLight*(.83-.225*film-.21*water);
-    // Sun glint follows the reflected view vector, attenuated by occlusion
-    // from the same low-resolution mirror used for the scenery.
-    vec3 reflected=vec3(-view.x,view.y,-view.z);
-    float sunAngle=max(0.,dot(reflected,sunDir));
-    float glare=pow(sunAngle,mix(100.,560.,water));
-    float visibility=smoothstep(.29,.80,reflection.r)*(1.-.98*rain);
-    vec3 glint=vec3(1.,.71,.4)*glare*visibility*(.23+water*1.35);
-    outgoingLight=mix(dry,min(reflection,vec3(3.8)),strength)+glint;
+    vec2 uv=clip.xy/max(clip.w,.001)*.5+.5;
+    vec3 worldN=normalize(normal*mat3(viewMatrix));
+    vec2 slope=worldN.xz*mix(.34,.018,water);
+    if(rain>.01 && water>.01){
+      // World-anchored impacts with different centres and phases.
+      vec2 cell=floor(p*2.4);
+      float seed=hash2(cell);
+      vec2 ring=fract(p*2.4)-.5-(vec2(seed,hash2(cell+13.))-.5)*.33;
+      float age=fract(seed*73.+time*1.86);
+      float delta=length(ring)-age*.32;
+      slope+=ring*.13*cos(delta*106.)*(1.-smoothstep(.015,.104,abs(delta)))
+             *water*(1.-age)*smoothstep(.12,.47,view.y);
+    }
+    vec3 N=normalize(vec3(slope.x,1.,slope.y));
+    vec2 perturb=(mirrorPV*vec4(reflect(-view,N)-vec3(-view.x,view.y,-view.z),0.)).xy;
+    uv+=perturb*vec2(.16,.29);
+    // A stale capture can project outside the mirror just after a camera
+    // cut. Fall back to the underlying PBR lobe instead of stretching edges.
+    vec2 margin=min(uv,1.-uv);
+    float valid=step(.01,clip.w)*smoothstep(.002,.042,min(margin.x,margin.y));
+    float rough=mix(clamp(roughnessFactor,.28,.89),.068+.036*rain,water);
+    float mip=clamp(rough*6.2+1.15*(1.-view.y)-.87,0.,5.);
+    vec3 reflection=textureLod(below,uv,mip).rgb;
+    // Schlick air-water Fresnel (IOR 1.333). The HDR mirror already
+    // contains the occluded sun, so no second painted highlight is added.
+    float cosV=clamp(dot(N,view),0.,1.);
+    float F=.02037+.97963*pow(1.-cosV,5.);
+    float strength=F*mix(.11+.33*film,.96,water)*(1.-rough*.4);
+    vec3 base=outgoingLight*(.90-.25*film-.23*water);
+    outgoingLight=mix(base,reflection,strength*valid);
    }
+   float glare=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+   float knee=max(0.,glare-.66);
+   outgoingLight*=1.-knee/max(.001,glare)*(1.-1./(1.+.45*knee));
    #include <opaque_fragment>
   `,
       )
+  }
+  // The raised paving is porous. Reproject the existing road mirror
+  // with a rough, broken response. No extra render or depth pass.
+  for (const object of floor) {
+    if (
+      !(object instanceof T.Mesh) ||
+      !/^Yalı • (kaldırımlar|patikalar|bordür|sahil yürüyüş yolu|yürüyüş yolu kenarı|sahil meydanı)$/.test(
+        object.name,
+      )
+    )
+      continue
+    const paving = object.material as T.MeshStandardMaterial
+    const before = paving.onBeforeCompile.bind(paving),
+      key = paving.customProgramCacheKey()
+    paving.customProgramCacheKey = () => key + '-damp-paving'
+    paving.onBeforeCompile = (s, r) => {
+      before(s, r)
+      Object.assign(s.uniforms, {
+        pavingImage: { value: target.texture },
+        pavingPV: { value: matrix },
+        pavingReflection: wet,
+        pavingRain: rain,
+      })
+      s.vertexShader =
+        'varying vec3 pavingPoint;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npavingPoint=position;')
+      s.fragmentShader =
+        `
+        varying vec3 pavingPoint;
+        uniform float pavingReflection,pavingRain;
+        uniform sampler2D pavingImage;
+        uniform mat4 pavingPV;
+      ` +
+        s.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+        #include <roughnessmap_fragment>
+        // Water collects in low spots between the stone joints.
+        float joints=1.-smoothstep(.11,.34,dot(diffuseColor.rgb,vec3(.23,.64,.13)));
+        float patchWet=smoothstep(.32,.61,grains.g*.33+deposits*.33+wearMask.g*.34);
+        float moisture=surfaceConditions.x*clamp(.46+.62*patchWet+.18*joints,0.,1.);
+        diffuseColor.rgb*=1.-moisture*.23;
+        roughnessFactor=mix(roughnessFactor,.39,moisture*.76);
+      `,
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
+        if(pavingReflection>.0&&moisture>.01){
+          vec3 eye=normalize(cameraPosition-pavingPoint);
+          vec3 n=normalize(normal*mat3(viewMatrix));
+          vec4 clip=pavingPV*vec4(pavingPoint,1.);
+          vec2 uv=clip.xy/max(clip.w,.001)*.5+.5;
+          uv+=n.xz*.021+vec2(grains.g-.5,wearMask.b-.5)*.008;
+          vec2 margin=min(uv,1.-uv);
+          float valid=step(.01,clip.w)*smoothstep(.003,.055,min(margin.x,margin.y));
+          float fresnel=.065+.935*pow(1.-clamp(dot(eye,n),0.,1.),4.);
+          float weight=valid*moisture*fresnel*(.53+.10*pavingRain);
+          vec3 blurred=textureLod(pavingImage,uv,3.25-1.82*moisture).rgb;
+          outgoingLight=mix(outgoingLight,blurred,weight);
+        }
+        #include <opaque_fragment>
+      `,
+          )
+    }
   }
   const direction = new T.Vector3()
   const probeTarget = new T.WebGLCubeRenderTarget(256, {
@@ -114,15 +204,22 @@ export function reflections(
   function refresh(t: number, cut: boolean) {
     const shadow = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
+    const wasVisible = car.visible
+    const wasRaining = rainLines?.visible
+    if (rainLines) rainLines.visible = false
     car.visible = false
     probe.position.copy(car.position)
-    probe.position.y = 1.55
+    probe.position.y = 1.23
     const film = wet.value
     wet.value = 0
-    probe.update(renderer, scene)
-    wet.value = film
-    car.visible = true
-    renderer.shadowMap.autoUpdate = shadow
+    try {
+      probe.update(renderer, scene)
+    } finally {
+      wet.value = film
+      car.visible = wasVisible
+      if (rainLines) rainLines.visible = !!wasRaining
+      renderer.shadowMap.autoUpdate = shadow
+    }
     const old = pm
     pm = env.fromCubemap(probeTarget.texture, spare)
     spare = old
@@ -133,15 +230,18 @@ export function reflections(
         if (o.material.envMap === pm!.texture) return
         o.material.envMap = pm!.texture
         o.material.envMapIntensity = o.material.transparent
-          ? 1.26
+          ? o.material.name === 'cabinGlass'
+            ? 1.08
+            : 1.26
           : o.material.name === 'bodyPaint'
-            ? 1.32
+            ? 1.02
             : 1.12
         if (!o.material.userData.probeBlend) {
           const m = o.material
           const compile = m.onBeforeCompile.bind(m)
           const key = m.customProgramCacheKey()
-          m.customProgramCacheKey = () => key + '-probe-blend'
+          m.customProgramCacheKey = () =>
+            key + '-probe-blend' + (m.name === 'cabinGlass' || m.name === 'bodyPaint' ? '-polished' : '')
           m.onBeforeCompile = (shader, renderer) => {
             compile(shader, renderer)
             shader.uniforms.prevProbe = previous
@@ -157,6 +257,7 @@ export function reflections(
                 uniform samplerCube prevProbe;
                 uniform float probeMix;
                 vec4 probeLod(vec3 d,float mip){
+                  ${m.name === 'cabinGlass' || m.name === 'bodyPaint' ? 'mip*=mix(.67,1.,smoothstep(1.,3.,mip));' : ''}
                   vec4 next=textureLod(envMap,d,mip);
                   if(probeMix>=1.)return next;
                   return mix(textureLod(prevProbe,d,mip),next,probeMix);
@@ -184,6 +285,9 @@ export function reflections(
               #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
                 vec3 biasAxis=vec3(directionalShadowMatrix[0][0].z,directionalShadowMatrix[0][1].z,directionalShadowMatrix[0][2].z);
                 if(dot(shadowWorldNormal,biasAxis)>0.)shadowWorldNormal*=-1.;
+                // Compensate for the shadow filter footprint on sloping paint.
+                float facing=dot(shadowWorldNormal,normalize(biasAxis));
+                shadowWorldNormal*=1.+2.5*sqrt(max(0.,1.-facing*facing));
               #endif
               vec4 shadowWorldPosition;`,
               ),
@@ -195,29 +299,58 @@ export function reflections(
       }
     })
   }
-  return (t: number, quality: number, slow: boolean, active: T.Group) => {
+  let lastQuality = -1
+  return (
+    t: number,
+    quality: number,
+    slow: boolean,
+    active: T.Group,
+    wetWeather = quality !== 2,
+    rear?: () => void,
+  ) => {
     if (active !== car) {
       car = active
       lastWeather = -1
     }
     time.value = t
-    rain.value = sun.intensity < 1 ? 1 : 0
+    rain.value = rainLines?.visible ? 1 : 0
     const changed = sun.intensity !== lastWeather
+    const mirrored = wetWeather && quality !== 2
+    const levelChange = lastQuality !== quality
+    lastQuality = quality
     lastWeather = sun.intensity
-    if (
-      changed ||
-      probe.position.distanceToSquared(car.position) >
-        (quality === 1 ? 6 : quality === 2 || slow ? 28 : 12) ** 2
-    ) {
-      sunDir.value.copy(sun.position).sub(sun.target.position).normalize()
-      refresh(t, changed || probe.position.distanceToSquared(car.position) > 35 ** 2)
+    const dx = probe.position.x - car.position.x,
+      dz = probe.position.z - car.position.z
+    const distance2 = dx * dx + dz * dz
+    if (changed || distance2 > (quality === 2 || slow ? 24 : quality === 1 ? 5 : 10) ** 2) {
+      refresh(t, changed || distance2 > 35 ** 2)
     }
     amount.value = T.MathUtils.smoothstep(t - sampleTime, 0, quality === 1 ? 0.125 : 0.19)
-    wet.value = quality === 2 ? 0 : 1
+    // The wet-road projector is calibrated to the main camera only.
+    wet.value = 0
+    rear?.()
+    wet.value = mirrored ? 1 : 0
     const parked =
       camera.position.distanceToSquared(mirrorOrigin) < 0.00016 &&
       orientation.angleTo(camera.quaternion) < 0.001
-    if (!wet.value || (!changed && t - last < (parked ? 0.24 : slow ? 0.048 : 0.021))) return
+    if (!mirrored) return
+    const cut =
+      orientation.angleTo(camera.quaternion) > 0.075 ||
+      mirrorOrigin.distanceToSquared(camera.position) > 4 ||
+      Math.abs(mirror.aspect - camera.aspect) > 0.001 ||
+      Math.abs(mirror.fov - camera.fov - 4) > 1
+    if (
+      !cut &&
+      !changed &&
+      !levelChange &&
+      t - last < (parked ? 0.24 : slow ? 0.05 : quality === 1 ? 0 : 0.021)
+    )
+      return
+    if (cut || levelChange) {
+      const longEdge = quality === 1 ? 1024 : 704
+      const width = Math.round(longEdge * Math.min(1, camera.aspect))
+      target.setSize(Math.max(1, width), Math.max(1, Math.round(width / camera.aspect)))
+    }
     last = t
     mirrorOrigin.copy(camera.position)
     orientation.copy(camera.quaternion)
@@ -225,21 +358,32 @@ export function reflections(
     direction.y *= -1
     mirror.position.copy(camera.position)
     mirror.position.y *= -1
-    mirror.up.set(0, 1, 0)
+    mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+    mirror.up.x *= -1
+    mirror.up.z *= -1
     mirror.lookAt(direction.add(mirror.position))
-    mirror.rotateZ(-camera.rotation.z)
     mirror.aspect = camera.aspect
     mirror.fov = camera.fov + 4
     mirror.far = 160
     mirror.updateProjectionMatrix()
     mirror.updateMatrixWorld()
     matrix.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
-    for (const obj of floor) obj.visible = false
+    const previousTarget = renderer.getRenderTarget()
+    const shadowUpdate = renderer.shadowMap.autoUpdate
+    for (const obj of floor)
+      if (obj.visible) {
+        hidden.push(obj)
+        obj.visible = false
+      }
     renderer.shadowMap.autoUpdate = false
-    renderer.setRenderTarget(target)
-    renderer.render(scene, mirror)
-    renderer.setRenderTarget(null)
-    renderer.shadowMap.autoUpdate = true
-    for (const obj of floor) obj.visible = true
+    try {
+      renderer.setRenderTarget(target)
+      renderer.render(scene, mirror)
+    } finally {
+      renderer.setRenderTarget(previousTarget)
+      renderer.shadowMap.autoUpdate = shadowUpdate
+      for (const obj of hidden) obj.visible = true
+      hidden.length = 0
+    }
   }
 }

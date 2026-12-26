@@ -1,3 +1,8 @@
+import { roadDetail } from './road-detail'
+import { apronHeight } from './crosswalks'
+import promenade from './promenade.json'
+import { labelRoad } from './road-labels'
+import { curbHeight, curbRide } from './curbs'
 import { asphalt, normal, grass, pavers } from './materials'
 import { groundLight } from './ground-light'
 import { asset } from './asset'
@@ -247,7 +252,18 @@ class Batch {
   uv: number[] = []
   indices: number[] = []
   // Local longitudinal span [s,t] and lateral span [l,r] in the street frame.
-  strip(x: number, z: number, c: number, d: number, s: number, t: number, l: number, r: number, y = 0) {
+  strip(
+    x: number,
+    z: number,
+    c: number,
+    d: number,
+    s: number,
+    t: number,
+    l: number,
+    r: number,
+    y = 0,
+    endY = y,
+  ) {
     const j = this.positions.length / 3
     for (const [a, b] of [
       [s, l],
@@ -257,7 +273,7 @@ class Batch {
     ]) {
       const xx = x + c * a - d * b,
         zz = z + d * a + c * b
-      this.positions.push(xx, y, zz)
+      this.positions.push(xx, a === s ? y : endY, zz)
       this.uv.push(xx / 4, zz / 4)
     }
     this.indices.push(j, j + 1, j + 2, j, j + 2, j + 3)
@@ -310,6 +326,12 @@ function beachEdge([vertices, indices]: Surface) {
   return data
 }
 export function createWorld(scene: T.Scene) {
+  // The raw survey remains available to the GIS tools. Apply the recreational
+  // shoreline consistently to map footprints, contact shadows and collisions.
+  const removed = new Set(promenade.removed)
+  const buildings = district.buildings.filter((b) => !removed.has(b.id ?? 0))
+  const walk = promenade.walk as Surface,
+    border = promenade.border as Surface
   const standard = (map: T.Texture, roughness: number, depth = 0) =>
     new T.MeshStandardMaterial({
       map,
@@ -325,10 +347,17 @@ export function createWorld(scene: T.Scene) {
   plane(scene, baked.ground, -0.035, 4.6, soil, 'Yalı • toprak')
   const park = standard(ground, 0.91)
   park.color.setRGB(0.76, 1.37, 0.83)
-  plane(scene, baked.median, 0.115, 2.7, park, 'Yalı • sahil refüjü')
+  plane(scene, baked.median, curbHeight, 2.7, park, 'Yalı • sahil refüjü')
   plane(scene, baked.grass, -0.025, 3.4, park, 'Yalı • yeşil alan')
   const goldenSand = surface('sand', 0xd4bc94, 23, 43)
-  plane(scene, baked.sand, -0.015, 9, standard(goldenSand, 0.97), 'Karasu • kumsal')
+  // Join the new strand to the existing sand in a single draw so the surf,
+  // grain and edge shaders keep their original continuous world coordinates.
+  const [oldXY, oldIdx] = baked.sand
+  const sand: Surface = [
+    oldXY.concat(promenade.sand[0]),
+    oldIdx.concat(promenade.sand[1].map((i) => i + oldXY.length / 2)),
+  ]
+  plane(scene, sand, -0.015, 9, standard(goldenSand, 0.97), 'Karasu • kumsal')
   // The importer clips these land-use polygons around the road network.
   // Keep their skins below paths, foundations and raised paving.
   const mapped = (
@@ -357,12 +386,109 @@ export function createWorld(scene: T.Scene) {
   joints.fillRect(0, 0, 16, 512)
   joints.fillRect(0, 0, 512, 16)
   mapped(baked.plaza, 0.016, 8.4, 'sahil meydanı', granite, 0.77, 0xfffefa)
+  plane(scene, promenade.lawns as Surface, 0.021, 3.4, standard(ground, 0.94), 'Yalı • yeşil alan')
+  const beachDeck = new Batch(),
+    playDeck = new Batch()
+  for (const paths of [promenade.paths, promenade.playPaths]) {
+    const access = paths === promenade.playPaths
+    const width = access ? 1.12 : 0.88
+    const decking = access ? playDeck : beachDeck
+    for (const [x, z, u, v] of paths) {
+      const span = Math.hypot(u - x, v - z)
+      const section = (start: number, end: number, y: number, endY: number) => {
+        decking.strip(x, z, (u - x) / span, (v - z) / span, start, end, -width, width, y, endY)
+        decking.uv.splice(-8, 8, 0, start / 3.2, 1, start / 3.2, 1, end / 3.2, 0, end / 3.2)
+      }
+      if (access) {
+        section(0, 1, curbHeight + 0.006, curbHeight + 0.006)
+        section(1, 2.4, curbHeight + 0.006, 0.003)
+        section(2.4, span - 1, 0.003, 0.003)
+        section(span - 1, span, 0.003, 0.033)
+      } else section(0, span, 0.003, 0.003)
+    }
+  }
+  const planks = surface('sand', 0xba966d, 27, 58)
+  const timber = (planks.image as HTMLCanvasElement).getContext('2d')!
+  for (let i = 0; i < 16; i++) {
+    const y = i * 32
+    timber.fillStyle = 'rgba(83,45,23,' + (0.09 + 0.08 * Math.sin(i * 9)) + ')'
+    timber.fillRect(0, y, 512, 32)
+    timber.fillStyle = '#452f21'
+    timber.fillRect(0, y, 512, 1.8)
+    for (const x of [16, 496]) timber.fillRect(x, y + 15, 3, 3)
+  }
+  const plankMaterial = standard(planks, 0.79)
+  plankMaterial.bumpMap = planks
+  plankMaterial.bumpScale = 0.015
+  beachDeck.add(scene, plankMaterial, 'Yalı • plaj geçişleri')
+  // Contrasting edge boards guide the eye from the sidewalk to the play pad.
+  const cedar = surface('sand', 0x9d643e, 32, 109)
+  const boards = (cedar.image as HTMLCanvasElement).getContext('2d')!
+  for (let i = 0; i < 16; i++) {
+    boards.fillStyle = i % 2 ? '#532c1030' : '#ecb76b1c'
+    boards.fillRect(0, i * 32, 512, 32)
+    boards.fillStyle = '#452c20'
+    boards.fillRect(0, i * 32, 512, 2.5)
+  }
+  for (const x of [0, 484]) {
+    boards.fillStyle = '#37322e'
+    boards.fillRect(x, 0, 28, 512)
+    boards.fillStyle = '#e0b578'
+    boards.fillRect(x + 4, 0, 20, 512)
+    for (const y of [12, 500]) {
+      boards.fillStyle = '#382d23'
+      boards.fillRect(x + 11, y, 6, 6)
+    }
+  }
+  const cedarMat = standard(cedar, 0.8)
+  cedarMat.bumpMap = cedar
+  cedarMat.bumpScale = 0.014
+  playDeck.add(scene, cedarMat, 'Yalı • oyun alanı yolları')
+  const paving = standard(granite, 0.82)
+  paving.bumpMap = granite
+  paving.bumpScale = 0.015
+  plane(scene, walk, curbHeight, 9.6, paving, 'Yalı • sahil yürüyüş yolu')
+  const trim = standard(granite, 0.86)
+  trim.color.setHex(0x987c66)
+  plane(scene, border, curbHeight, 4.8, trim, 'Yalı • yürüyüş yolu kenarı')
+  const skirt = new Batch()
+  const outer = new Map<string, [number, number]>()
+  const [xy, indices] = border
+  for (let i = 0; i < indices.length; i++) {
+    const a = indices[i],
+      b = indices[i % 3 === 2 ? i - 2 : i + 1],
+      key = Math.min(a, b) + ',' + Math.max(a, b)
+    if (outer.has(key)) outer.delete(key)
+    else outer.set(key, [a, b])
+  }
+  for (const [a, b] of outer.values()) {
+    const j = skirt.positions.length / 3
+    for (const i of [a, b])
+      skirt.positions.push(xy[i * 2], -0.05, xy[i * 2 + 1], xy[i * 2], curbHeight, xy[i * 2 + 1])
+    skirt.uv.push(0, 0, 0, 0.16, 1, 0, 1, 0.16)
+    skirt.indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+  }
+  skirt.add(
+    scene,
+    new T.MeshStandardMaterial({ color: 0x8f8170, side: T.DoubleSide }),
+    'Yalı • yürüyüş yolu kaplaması',
+  )
   mapped(baked.yard, -0.021, 3.7, 'avlular', pavers, 0.88, 0xe4dbca)
   mapped(baked.pitch, -0.018, 2.74, 'spor sahası', grass, 0.88, 0x8fe6ac)
+  mapped(
+    promenade.apron as Surface,
+    -0.017,
+    5.3,
+    'liman zemini',
+    surface('sand', 0xaaa196, 52, 63),
+    0.94,
+    0xcec9bd,
+  )
   mapped(baked.parking, -0.011, 3.27, 'otopark', asphalt, 0.81, 0xe8e7ea)
   mapped(baked.paths, -0.005, 2.15, 'patikalar', pavers, 0.87, 0xe4d6c2)
   mapped(baked.channel, -0.008, 5.64, 'kanal', surface('sand', 0x486a66, 12, 17), 0.34, 0xffffff)
   mapped(baked.pool, 0.018, 2.58, 'havuz', surface('sand', 0x35969b, 16, 21), 0.19, 0xffffff)
+  roadDetail(scene, district.roads)
   const pavement = standard(asphalt, 0.65)
   pavement.normalMap = normal
   pavement.normalScale.set(0.29, 0.29)
@@ -375,9 +501,9 @@ export function createWorld(scene: T.Scene) {
   stones.color.setRGB(1.06, 1.24, 1.42)
   stones.bumpMap = pavers
   stones.bumpScale = 0.023
-  plane(scene, baked.walk, 0.115, 2.5, stones, 'Yalı • kaldırımlar')
+  plane(scene, baked.walk, curbHeight, 2.5, stones, 'Yalı • kaldırımlar')
   const concrete = surface('sand', 0xb0a690, 30, 44)
-  plane(scene, baked.curb, 0.115, 1.1, standard(concrete, 0.85, 1), 'Yalı • bordür')
+  plane(scene, baked.curb, curbHeight, 1.1, standard(concrete, 0.85, 1), 'Yalı • bordür')
   const rims = new Batch(),
     edge = new Batch(),
     drains = new Batch(),
@@ -388,7 +514,7 @@ export function createWorld(scene: T.Scene) {
       const [x, z] = path[i - 1],
         [u, v] = path[i],
         j = rims.positions.length / 3
-      rims.positions.push(x, -0.046, z, x, 0.115, z, u, 0.115, v, u, -0.046, v)
+      rims.positions.push(x, -0.046, z, x, curbHeight, z, u, curbHeight, v, u, -0.046, v)
       const length = Math.hypot(u - x, v - z)
       const a = distance / 6.4,
         b = (distance += length) / 6.4
@@ -481,11 +607,26 @@ export function createWorld(scene: T.Scene) {
   )
   return {
     ...district,
-    buildings: [...district.buildings],
+    roads: district.roads.map(labelRoad),
+    buildings,
+    places: district.places.filter((p) => !removed.has(p.buildingId ?? 0)),
+    harbourBuildings: district.buildings.filter((b) => b.zone === 'harbour' && removed.has(b.id ?? 0)),
     skyline: baked.skyline,
+    ride: curbRide(
+      [
+        [baked.curb, curbHeight],
+        [baked.walk, curbHeight],
+        [walk, curbHeight],
+        [border, curbHeight],
+        [baked.median, curbHeight],
+        [baked.plaza, 0.016],
+        [baked.gravel, 0.004],
+      ],
+      apronHeight,
+    ),
     update: groundLight(
       scene,
-      [...district.buildings, ...baked.skyline],
+      [...buildings, ...baked.skyline],
       baked.track,
       baked.rims,
       beachEdge(baked.sand),

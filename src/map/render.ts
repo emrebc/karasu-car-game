@@ -127,26 +127,13 @@ export function mapRenderer(canvas: HTMLCanvasElement, world: World, v: MapView,
           ctx.stroke(b.path)
         }
       }
-    const selectedName = spot?.road?.name ?? target?.name
     const routes = roads.filter(visible).reverse()
-    if (selectedName)
-      routes.sort((a, b) => Number(a.r.name === selectedName) - Number(b.r.name === selectedName))
     for (const casing of [true, false])
       for (const { r, path } of routes) {
-        const main = /^(primary|secondary|trunk)$/.test(r.kind) || r.width >= 9,
-          active = !!r.name && (spot?.road?.name ?? target?.name) === r.name
-        ctx.strokeStyle = casing
-          ? '#132029'
-          : active
-            ? gold
-            : main
-              ? '#f2bc68'
-              : r.name
-                ? '#bccbd2'
-                : '#71838e'
+        const main = /^(primary|secondary|trunk)$/.test(r.kind) || r.width >= 9
+        ctx.strokeStyle = casing ? '#132029' : main ? '#f2bc68' : r.name ? '#bccbd2' : '#71838e'
         ctx.lineWidth =
-          Math.max((active ? 5 : main ? 2.75 : r.name ? 1.35 : 0.82) / k, r.width * 0.9) +
-          (casing ? 1.25 / k : 0)
+          Math.max((main ? 2.75 : r.name ? 1.35 : 0.82) / k, r.width * 0.9) + (casing ? 1.25 / k : 0)
         ctx.stroke(path)
       }
     routes.reverse()

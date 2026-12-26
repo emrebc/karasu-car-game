@@ -1,7 +1,26 @@
+import { followOrbit } from './orbit'
+import { harbour } from './harbour'
+import { streetLife } from './street-life'
+import { beachServices } from './beach-services'
+import { beachCourts } from './beach-courts'
+import promenade from './promenade.json'
+import { createCoastalPark, createPlayground } from './coastal-park'
+import { createGardens } from './gardens'
+import { rearView } from './rear-view'
+import { asset } from './asset'
+import { instruments } from './instruments'
+import { updateFinish, resetFinish } from './cars/finish'
+import { createTraffic } from './traffic'
+import { createExhaust } from './exhaust'
+import { createBarriers } from './barriers'
+import { Signals } from './signals'
+import { tireSpray } from './spray'
+import { film } from './film'
+import { applySurfaceDetail, setSurfaceConditions } from './surface-detail'
 import { powerLine } from './seafront'
 import { readPad } from './gamepad'
 import { reflections } from './reflections'
-import './style.css'
+import { cockpit } from './cockpit'
 import './menu.css'
 import './map/atlas.css'
 import { menuArt, optionGroup } from './menu'
@@ -14,7 +33,8 @@ import { cameraClearance, streets, inside, followDistance } from './navigation'
 import { hud, el } from './hud'
 import { skyAndSea } from './sea'
 import { Motor } from './audio'
-async function init() {
+export async function init(stage: (n: number, text: string) => void) {
+  stage(2, 'Yalı Mahallesi haritası hazırlanıyor…')
   const { createWorld } = await import('./world')
   const view = el<HTMLCanvasElement>('view'),
     renderer = new T.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
@@ -29,38 +49,160 @@ async function init() {
   const clearance = cameraClearance(world.buildings)
   const { vegetation } = await import('./plants')
   const breeze = { value: 0 }
-  const city = createCity(scene, world, vegetation(breeze))
+  stage(3, 'Sokaklar ve binalar hazırlanıyor…')
+  const park = createCoastalPark(scene, world)
+  const city = createCity(scene, world, vegetation(breeze), park.planting)
   const roadside = city.obstacles.concat(powerLine(scene))
-  const s = new Drive(world.spawn, world.buildings.concat(roadside)),
+  const recreation = [
+    harbour(scene,world),
+    beachServices(scene),
+    park,
+    ...promenade.playgrounds.map(([x, z, angle]) => createPlayground(scene, x, z, -angle, -0.015)),
+  ]
+  for (const site of recreation) roadside.push(...site.obstacles)
+  roadside.push(...beachCourts(scene, promenade.courts))
+  const gardens = createGardens(scene, world, roadside, city.plantRoots, park.planting)
+  roadside.push(...gardens.obstacles)
+  const fixtures = streetLife(scene, roadside, city.plantRoots)
+  roadside.push(...fixtures.obstacles)
+  const barriers = createBarriers(scene, world)
+  // Reject map targets and recovery points within a vehicle length of a closure,
+  // including the centre of long spans, even when both ends are far away.
+  const runs = barriers.map(({ points: [[x, z], [u, v]] }) => ({
+    x,
+    z,
+    dx: u - x,
+    dz: v - z,
+    inv: 1 / ((u - x) ** 2 + (v - z) ** 2),
+  }))
+  const nearBarrier = (x: number, z: number) => {
+    for (const r of runs) {
+      const a = x - r.x,
+        b = z - r.z,
+        t = Math.max(0, Math.min(1, (a * r.dx + b * r.dz) * r.inv))
+      if ((a - t * r.dx) ** 2 + (b - t * r.dz) ** 2 < 16) return true
+    }
+    return false
+  }
+  // Place the right tyres just inside the seaward curb on the one-way lane.
+  const parked = {
+    ...world.spawn,
+    x: world.spawn.x + 0.65 * Math.cos(world.spawn.yaw),
+    z: world.spawn.z - 0.65 * Math.sin(world.spawn.yaw),
+  }
+  const s = new Drive(parked, world.buildings.concat(roadside, barriers)),
     selection = loadSelection(),
     near = streets(world.roads)
   let model = findModel(selection.id),
     car = model.createCar(scene)
   paintCar(car, chosen(model.spec, selection.paints))
   s.setDimensions(model.spec)
+  stage(4, 'Aydınlatma ve trafik yükleniyor…')
   const light = await sky
+  const rear = rearView(renderer, scene)
+  let virtualMirror: boolean | undefined
+  // Two models put their centre glass outside the cockpit field of view.
+  const mirrorVisible = () =>
+    virtualMirror ?? (mode === 2 || (mode === 1 && ['mercedes', 'porsche'].includes(model.spec.id)))
   const reflect = reflections(renderer, scene, camera, car.root)
+  const traffic = await createTraffic(scene, world)
+  let density = 1
+  const syncTraffic = optionGroup('traffic', ['Seyrek', 'Normal', 'Yoğun'], (n) => {
+    density = n
+  })
+  syncTraffic(density)
+  applySurfaceDetail(scene)
+  renderer.info.autoReset = false
+  const pipeline = film(renderer)
+  const exhaust = createExhaust(scene)
+  const spray = tireSpray(scene)
+  camera.layers.enable(7)
   const audio = new Motor(),
     menu = el<HTMLDialogElement>('menu')
   const seaBoundary: [number, number][] = [...world.coast, [4500, -4500], [-4500, -4500]]
+  const signals = new Signals()
+  let running = false,
+    crank = 0
+  const ignition = el<HTMLButtonElement>('ignition')
+  function motor(on: boolean) {
+    running = on
+    crank = on ? 0.62 : 0
+    if (!on) s.rpm = 0
+    ignition.textContent = on ? 'Motoru kapat' : 'Motoru çalıştır'
+    ignition.setAttribute('aria-pressed', String(on))
+    ignition.hidden = on && Math.abs(s.speed) > 0.3
+  }
+  motor(false)
+  function toggleMotor() {
+    if (menu.open || garage.visible()) return
+    if (Math.hypot(s.speed, s.lateralSpeed) > 0.3) {
+      notice('Önce aracı durdur')
+      return
+    }
+    audio.start()
+    motor(!running)
+    ignition.blur()
+  }
+  ignition.onclick = toggleMotor
   let weather = 0
+  const keyPanel = el<HTMLDialogElement>('keyPanel')
+  el('bindings').onclick = el('pauseKeys').onclick = () => keyPanel.showModal()
+  el('closeKeys').onclick = () => keyPanel.close()
+  const photos = Array.from({ length: 4 }, (_, i) => {
+    const img = new Image()
+    img.alt = ''
+    img.src = asset('menu/sky' + i + '.jpg')
+    el('conditions').append(img)
+    return img.decode().catch(() => {})
+  })
   const drawCovers = menuArt(world, s)
-  optionGroup('weather', ['Yağmur sonrası', 'Açık hava', 'Yağmurlu'], (n) => {
+  optionGroup('weather', ['Yağmur sonrası', 'Açık hava', 'Yağmurlu', 'Gece'], (n) => {
+    if (weather === 3 || n === 3) signals.headlights = n === 3
     weather = n
-    view.style.filter = weather === 2 ? 'saturate(.60) brightness(.87) contrast(.98)' : 'none'
+    el('conditions').dataset.sky = String(n)
+    pipeline.reset()
   })
   const ui = hud(
     world,
     s,
     world.boundary,
     near,
-    (x, z) => inside(x, z, world.boundary) && !inside(x, z, seaBoundary),
+    (x, z) => inside(x, z, world.boundary) && !inside(x, z, seaBoundary) && !nearBarrier(x, z),
     (p) => {
       if (!p.oneway && clearance(p.x, p.z, p.yaw, 7) < 5 && clearance(p.x, p.z, p.yaw + Math.PI, 7) > 6)
         p = { ...p, yaw: p.yaw + Math.PI }
       reset(p)
     },
   )
+  const switches = { KeyQ: 'left', KeyE: 'right', KeyX: 'hazard', KeyL: 'headlights' } as const
+  const buttons = Object.values(switches).map((action) => {
+    const button = el(action)
+    button.onclick = () => {
+      signals.toggle(action, s.yaw)
+      button.blur()
+    }
+    return button
+  })
+  let shown = ''
+  function updatePanel() {
+    const next = signals.mode + signals.headlights + (signals.leftLamp || signals.rightLamp)
+    if (next === shown) return
+    shown = next
+    for (const button of buttons) {
+      const selected = button.id === 'headlights' ? signals.headlights : signals.mode === button.id
+      button.setAttribute('aria-pressed', String(selected))
+      button.classList.toggle(
+        'lit',
+        button.id === 'left'
+          ? signals.leftLamp
+          : button.id === 'right'
+            ? signals.rightLamp
+            : button.id === 'hazard'
+              ? selected && signals.leftLamp
+              : selected,
+      )
+    }
+  }
   const keys = new Set<string>()
   let t = 0,
     last = 0,
@@ -74,6 +216,7 @@ async function init() {
     avg = 16,
     report = 0,
     timer = 0
+  let slow = false
   let boom = 0,
     previousMode = -1
   let safe = { ...world.spawn },
@@ -84,8 +227,11 @@ async function init() {
     timer = window.setTimeout(() => (el('notice').textContent = ''), 1800)
   }
   function reset(p = near(s.x, s.z, s.yaw)) {
-    if (!inside(p.x, p.z, world.boundary) || inside(p.x, p.z, seaBoundary))
+    if (!inside(p.x, p.z, world.boundary) || inside(p.x, p.z, seaBoundary) || nearBarrier(p.x, p.z))
       p = { ...near(safe.x, safe.z, safe.yaw), ...safe }
+    pipeline.reset()
+    signals.cancel()
+    traffic.reset()
     s.reset(p)
     boom = 0
     yaw = p.yaw
@@ -97,6 +243,14 @@ async function init() {
     notice(road.name === 'Yalı Mahallesi' ? 'Yol adı kayıtlı değil' : road.name)
   }
   type Page = 'pauseHome' | 'atlas' | 'settings'
+  let setup = true
+  function configure(initial: boolean) {
+    setup = initial
+    menu.classList.toggle('setup', initial)
+    el('settingsTitle').textContent = initial ? 'Sürüş ayarları' : 'Ayarlar'
+    el('nextStep').textContent = initial ? 'Araç seç' : 'Sürüşe dön'
+    el('setupBack').hidden = !initial
+  }
   let current: Page = 'pauseHome',
     fromHome = false
   function show(page: Page, direct = false) {
@@ -112,8 +266,11 @@ async function init() {
     menu.classList.toggle('settings', page === 'settings')
     if (!menu.open) menu.showModal()
     if (page === 'atlas') ui.openMap()
-    else if (page === 'settings') el('settingsBack').focus({ preventScroll: true })
+    else if (page === 'settings') el(setup ? 'settingsDone' : 'settingsBack').focus({ preventScroll: true })
     else {
+      el('activeSettings').textContent = ['weather', 'traffic', 'cameraSetting']
+        .map((id) => el(id).querySelector('[aria-pressed="true"]')?.textContent)
+        .join(' · ')
       drawCovers(model.spec, el('road').textContent ?? 'Yalı Mahallesi')
       el('openAtlas').focus({ preventScroll: true })
     }
@@ -139,6 +296,7 @@ async function init() {
     drag = false
     turn = 0
     last = 0
+    pipeline.reset()
     resize()
   })
   resize()
@@ -160,7 +318,7 @@ async function init() {
     syncSound(audio.enabled ? 0 : 1)
     notice(audio.enabled ? 'Ses açık' : 'Ses kapalı')
   }
-  const cameras = ['Takip', 'Geniş takip', 'Kaput']
+  const cameras = ['Takip', 'Araç içi', 'Kaput']
   const syncCamera = optionGroup('cameraSetting', cameras, (n) => {
     mode = n
   })
@@ -169,18 +327,24 @@ async function init() {
     syncCamera(mode)
     notice(cameras[mode])
   }
-  const garage = createGarage(selection, (draft) => {
+  const garage = createGarage(scene.environment!, selection, (draft) => {
+    configure(false)
     const next = findModel(draft.id)
     if (next !== model) {
       const replacement = next.createCar(scene)
+      applySurfaceDetail(replacement.root)
       retire(car)
+      signals.cancel()
+      resetFinish()
       car = replacement
       model = next
       s.setDimensions(model.spec)
+      traffic.reset()
       s.reset({ x: s.x, z: s.z, yaw: s.yaw })
       yaw = s.yaw
       turn = 0
     }
+    pipeline.reset()
     Object.assign(selection, draft)
     const color = chosen(model.spec, selection.paints)
     paintCar(car, color)
@@ -198,16 +362,27 @@ async function init() {
     show('pauseHome')
   }
   el('pause').onclick = () => show('pauseHome')
-  el('mapClose').onclick = el('settingsDone').onclick = el('resume').onclick = () => menu.close()
-  el('restart').onclick = () => reset({ ...near(world.spawn.x, world.spawn.z), ...world.spawn })
+  el('setupBack').onclick = () => {
+    el<HTMLDialogElement>('garage').close()
+    show('settings', true)
+  }
+  el('settingsDone').onclick = () => {
+    menu.close()
+    if (setup) garage.open(true)
+  }
+  el('mapClose').onclick = el('resume').onclick = () => menu.close()
+  el('restart').onclick = () => {
+    motor(false)
+    reset({ ...near(parked.x, parked.z), ...parked })
+  }
   el('recover').onclick = () => reset()
   menu.oncancel = (e) => {
     e.preventDefault()
-    back()
+    if (!setup) back()
   }
   window.addEventListener('keydown', (e) => {
     if (!ready || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return
-    if (garage.visible()) return
+    if (keyPanel.open || garage.visible() || setup) return
     if (e.code === 'Escape') {
       e.preventDefault()
       if (menu.open) back()
@@ -237,8 +412,14 @@ async function init() {
       return
     }
     if (menu.open) return
+    if (e.code === 'KeyK') {
+      toggleMotor()
+      return
+    }
+    if (Object.hasOwn(switches, e.code)) signals.toggle(switches[e.code as keyof typeof switches], s.yaw)
     if (e.code === 'KeyC') el('camera').click()
     if (e.code === 'KeyM') el('sound').click()
+    if (e.code === 'KeyV') virtualMirror = !mirrorVisible()
     if (e.code === 'KeyH') el('hud').hidden = !el('hud').hidden
     if (e.code === 'Space') e.preventDefault()
     keys.add(e.code)
@@ -256,7 +437,7 @@ async function init() {
     drag = true
   }
   view.onpointermove = (e) => {
-    if (drag) turn += e.movementX * 0.007
+    if (drag) {turn += e.movementX * 0.007; if(mode===1)turn=T.MathUtils.clamp(turn,-1.35,1.35)}
   }
   view.onlostpointercapture = () => (drag = false)
   document.querySelectorAll<HTMLElement>('[data-key]').forEach((b) => {
@@ -281,64 +462,120 @@ async function init() {
       steer: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') || pad?.steer || 0,
       handbrake: keys.has('Space') || !!pad?.handbrake,
     }
+    if (!running && (input.throttle || input.brake)) motor(true)
+    crank = Math.max(0, crank - dt)
+    ignition.hidden = Math.hypot(s.speed, s.lateralSpeed) > 0.3
     if (input.throttle || input.brake) el('guide').hidden = true
     t += dt
     breeze.value = t
     accum += dt
     while (accum >= 1 / 120) {
-      s.step(input, 1 / 120, road.onRoad)
+      if (!running || crank > 0) {
+        s.step({ ...input, throttle: 0, brake: 0, handbrake: true }, 1 / 120, road.onRoad)
+        s.rpm = running ? 220 + 630 * (1 - crank / 0.62) : 0
+      } else s.step(input, 1 / 120, road.onRoad)
+      traffic.step(s, model.spec, 1 / 120, density)
       accum -= 1 / 120
     }
     road = near(s.x, s.z, s.yaw)
     if (!inside(s.x, s.z, world.boundary) || road.distance > 70 || inside(s.x, s.z, seaBoundary)) {
       reset({ ...road, ...safe })
       notice('Mahalle sınırı · Yola dönüldü')
-    } else if (road.onRoad && inside(road.x, road.z, world.boundary) && !inside(road.x, road.z, seaBoundary))
+    } else if (
+      road.onRoad &&
+      inside(road.x, road.z, world.boundary) &&
+      !inside(road.x, road.z, seaBoundary) &&
+      !nearBarrier(road.x, road.z)
+    )
       safe = { x: road.x, z: road.z, yaw: road.yaw }
     const speed = Math.abs(s.speed)
-    if (!drag) turn *= Math.exp(-6 * dt)
+    if (!drag) turn = followOrbit(turn,speed,input.throttle,dt)
     yaw += Math.atan2(Math.sin(s.yaw - yaw), Math.cos(s.yaw - yaw)) * (1 - Math.exp(-dt * 7))
+    const insideCar = mode === 1 && !keys.has('KeyB')
     const front = mode === 2 && !keys.has('KeyB'),
       dir = (front ? s.yaw : yaw) + turn + (keys.has('KeyB') ? Math.PI : 0)
     const desired =
-      mode === 1
-        ? 9.4
-        : 6.12 + (model.spec.length - model.spec.front - 2.476) * 0.75 + (model.spec.width - 1.81) * 1.1
-    const available = front ? -1.08 : clearance(s.x, s.z, dir, desired)
+      6.12 + (model.spec.length - model.spec.front - 2.476) * 0.75 + (model.spec.width - 1.81) * 1.1
+    const available = front
+      ? model.spec.id === 'ferrari'
+        ? -1.34
+        : -1.08
+      : clearance(s.x, s.z, dir, desired)
     const d = followDistance(previousMode === mode ? boom : 0, available, dt)
+    if (previousMode !== mode) pipeline.reset()
     previousMode = mode
     boom = d
     const lift = front ? 0 : Math.min(2.8, (desired - d) * 0.54)
     camera.position.set(
       s.x + Math.sin(dir) * d,
       front
-        ? model.spec.height * 0.76
-        : lift + (mode === 1 ? 4.16 : 2.16 + (model.spec.height - 1.442) * 0.59),
+        ? model.spec.height * (model.spec.id === 'ferrari' ? 0.84 : 0.76)
+        : lift + (2.16 + (model.spec.height - 1.442) * 0.59),
       s.z + Math.cos(dir) * d,
     )
-    dest.set(
-      s.x - Math.sin(dir) * 10,
-      front ? 0.28 : (mode === 1 ? -0.62 : -0.3) - lift * 2,
-      s.z - Math.cos(dir) * 10,
-    )
+    dest.set(s.x - Math.sin(dir) * 10, front ? 0.28 : -0.3 - lift * 2, s.z - Math.cos(dir) * 10)
     camera.lookAt(dest)
     camera.rotateZ(T.MathUtils.clamp(s.lateralG, -1, 1) * 0.013)
-    camera.fov =
-      (front ? 65 : mode === 1 ? 51 : 48) +
-      Math.min(11, speed * 0.24) +
-      Math.max(0, 1.45 - camera.aspect) * 28
+    camera.fov = (front ? 65 : 48) + Math.min(11, speed * 0.24) + Math.max(0, 1.45 - camera.aspect) * 28
+    camera.near = 0.13
+    signals.step(dt, s.yaw, s.steering)
+    audio.indicator(signals.leftLamp || signals.rightLamp)
+    updatePanel()
+    car.update(
+      s,
+      { ...input, leftLamp: signals.leftLamp, rightLamp: signals.rightLamp, headlights: signals.headlights },
+      dt,
+    )
+    world.ride(car.root, dt)
+    cockpit(camera, car.root, model.spec.id, insideCar, turn, speed, weather, t)
     camera.updateProjectionMatrix()
-    car.update(s, input, dt)
+    instruments(car.root, model.spec.id, insideCar, s)
+    traffic.render(weather)
+    audio.tick(
+      s,
+      input.throttle,
+      false,
+      weather === 2,
+      model.spec.id,
+      road.onRoad,
+      running,
+      insideCar,
+      traffic.horn,
+      Math.cos(dir - s.yaw),input.brake,
+    )
+    exhaust(car.root, model.spec.id, dt, s.speed, input.throttle, weather, quality, running, audio.pop)
+    spray(car.root, dt, road.onRoad ? s.speed : 0, weather, quality, s.slip)
     world.update(s.x, s.z, city.plantRoots)
     city.update(s.x, s.z)
-    light(s.x, s.z, t, weather)
-    audio.tick(s, input.throttle, false, weather === 2)
+    gardens.update(s.x, s.z)
+    fixtures.update(s.x, s.z, weather)
+    for (const site of recreation) site.update(s.x, s.z, weather)
+    light(s.x, s.z, t, weather, car.root, signals.headlights)
     ui.update(road.name, t)
-    reflect(t, weather === 1 ? 2 : quality, avg > 21, car.root)
-    renderer.render(scene, camera)
+    slow = avg > (slow ? 18 : 22)
+    updateFinish(dt, speed, s.lateralG, road.onRoad, weather)
+    setSurfaceConditions(weather, quality, slow, t)
+    renderer.info.reset()
+    const overlay = mirrorVisible() && !keys.has('KeyB') && !el('hud').hidden
+    reflect(t, quality, slow, car.root, weather !== 1, () =>
+      rear.capture(car.root, t, overlay || insideCar, slow || quality === 2),
+    )
+    pipeline.render(scene, camera, {
+      root: car.root,
+      spec: model.spec,
+      speed,
+      dt,
+      mode,
+      weather,
+      quality,
+      slow,
+    })
+    if (overlay) rear.show()
     if (!ready) {
       ready = true
-      garage.open(true)
+      stage(6, 'Sürüş hazır')
+      configure(true)
+      show('settings', true)
       el('loading').style.opacity = '0'
       setTimeout(() => (el('loading').hidden = true), 450)
       view.dataset.ready = '1'
@@ -359,7 +596,10 @@ async function init() {
     Object.assign(window, {
       inspectRoadside: () => roadside.map((o) => o.points),
       inspectDrive: () => ({
+        running,
+        elapsed: t, orbit: turn,
         vehicle: model.spec.id,
+        virtualMirror: mirrorVisible(),
         paint: paintKey(chosen(model.spec, selection.paints)),
         x: s.x,
         z: s.z,
@@ -369,21 +609,25 @@ async function init() {
         aspect: camera.aspect,
         mode,
         weather,
+        barriers: barriers.length,
+        traffic: traffic.stats,
         quality,
         gear: s.gear,
+        signal: signals.mode,
+        leftLamp: signals.leftLamp,
+        rightLamp: signals.rightLamp,
+        headlights: signals.headlights,
         rpm: s.rpm,
         road: road.name,
         onRoad: road.onRoad,
         avg,
         ratio,
-        calls: renderer.info.render.calls,
-        triangles: renderer.info.render.triangles,
+        ...pipeline.stats,
         buildings: world.buildings.length,
       }),
     })
+  await Promise.all(photos)
+  stage(5, 'Görüntü hazırlanıyor…')
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   renderer.setAnimationLoop(frame)
 }
-init().catch((e) => {
-  el('status').textContent = 'Yüklenemedi · ' + e.message
-  console.error(e)
-})
