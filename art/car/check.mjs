@@ -14,12 +14,14 @@ try {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  for (const id of ['mercedes', 'bmw', 'scirocco', 'porsche', 'ferrari', 'aventador']) {
+  for (const id of ['mercedes', 'bmw', 'scirocco', 'porsche', 'ferrari', 'aventador', 'juniper']) {
     await page.goto(server.resolvedUrls.local[0] + 'art/car/preview.html?car=' + id)
     await page.waitForFunction(() => typeof window.shot === 'function', null, { timeout: 15000 })
-    const { mirrors, plates, spec, width, height, length, axles } = await page.evaluate(() => window.dimensions())
+    const { mirrors, plates, spec, width, height, length, axles } = await page.evaluate(() =>
+      window.dimensions(),
+    )
     console.log(id, { width, height, length, axles })
-    const poses = await page.evaluate(() => [0.4, -0.4, 0].map(window.driverPose))
+    const poses = await page.evaluate(() => [0.4, -0.4, 0].map((angle) => window.driverPose(angle)))
     assert.ok(poses[0].angle * poses[1].angle < 0, id + ' steering')
     for (const pose of poses) {
       assert.ok(pose.pieces > 0 && pose.hands.length === 2)
@@ -28,6 +30,20 @@ try {
           Math.abs(x) > 0.09 && Math.abs(x) < 0.22 && Math.abs(y) < 0.06 && Math.abs(z) < 0.06,
           id + ' grip',
         )
+    }
+    if (id === 'juniper') {
+      const inside = await page.evaluate(() => {
+        const views = [0, -0.4, 0.4].map((angle) => window.driverPose(angle, true))
+        window.driverPose(0)
+        return views
+      })
+      // Compare in wheel space. A rotating wrist must keep the same purchase on the rim.
+      for (const pose of [...poses, ...inside])
+        for (const [i, hand] of pose.hands.entries())
+          assert.ok(
+            Math.hypot(...hand.map((v, axis) => v - inside[0].hands[i][axis])) < 0.005,
+            'Juniper hand slipped off rim',
+          )
     }
     assert.equal(spec.id, id)
     assert.ok(mirrors.length === 3 && mirrors.every((n) => n > 0), id + ' mirror lenses')

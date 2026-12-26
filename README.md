@@ -1,12 +1,12 @@
 # Karasu • Yalı Mahallesi
 
-Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. Garajdaki altı otomobilden biriyle sahil yolundan ayrılabilir, haritadan bir ara sokak seçebilir ve yağmurdan sonra asfaltın nasıl değiştiğini görebilirsin.
+Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. Garajdaki yedi otomobilden biriyle sahil yolundan ayrılabilir, haritadan bir ara sokak seçebilir ve yağmurdan sonra asfaltın nasıl değiştiğini görebilirsin.
 
 ![Doğu Karadeniz Caddesi](docs/karasu.jpg)
 
 ## Oyna
 
-Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yerel çalışır. Araç yol kenarında motor kapalı başlar. Her araç değişiminde yeni aracın motoru kapalıdır. İlk gaz veya geri hareket komutunda marş otomatik çalışır. Marş bitince pedal hâlâ basılıysa araç hareket eder. Yağmurda silecekler otomatik devreye girer. İlk tuş veya dokunuş sesi etkinleştirir. Donanım hızlandırma ve WebGL 2 gerekir.
+Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yerel çalışır. Araç yol kenarında motor kapalı başlar. Her araç değişiminde yeni aracın motoru kapalıdır. Elektrikli Model Y ilk gaz veya geri hareket komutunda devreye girer. Diğer araçlarda aynı komut otomatik marşı çalıştırır. Marş bitince pedal hâlâ basılıysa araç hareket eder. Yağmurda silecekler otomatik devreye girer. İlk tuş veya dokunuş sesi etkinleştirir. Donanım hızlandırma ve WebGL 2 gerekir.
 
 | Kontrol | Eylem |
 |---|---|
@@ -27,7 +27,7 @@ Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yere
 
 Haritada tekerlek, iki parmak veya +/− ile yakınlaştır, sürükleyerek gezin. Harita tam genişlikte açılır. Üstteki arama alanından sokak ve yer seçebilirsin. Alttaki düğmeler binaları, yer işaretlerini ve yol adlarını ayrı ayrı açıp kapatır. Sokak, bina, site ve işletme araması Türkçe karakter olmadan da çalışır. Haritada bir yol veya yer seçince hedefin yanında açılan kartta yol adını ve uzaklığı görürsün. **Işınlan** ile onayla. Takip kamerasında Koç Otel, Filizfidanoğlu İnşaat Merkez Ofis veya Little Caesars seçildiğinde kamera cepheye döner. Gaza veya frene dokununca sürüş açısına geri gelir. SATSO bağlantıları adresi gösterir ve tarayıcıda oda sayfasını açar. **Vazgeç** veya **Esc** seçimi temizler. Seçim yokken **Esc** haritayı açtığın ekrana döner. Çarpı her zaman sürüşe döner. “≈” işareti yaklaşık konum anlamına gelir. Google Haritalar ve Street View bağlantıları tarayıcıda ayrı açılır ve internet gerektirir.
 
-Yükleme bitince atmosferi, trafik yoğunluğunu, grafik kalitesini, kamerayı ve sesi seç. **Araç seç** ile galeriye geç. Son kullandığın araç seçili gelir. Her yeni açılışta altı araç da ilk boya seçeneğiyle gösterilir. Araç ve boya seçip **Sürüşe başla** düğmesine bas. **Esc** menüsündeki **Ayarlar** kartında hava durumunu, trafik yoğunluğunu, görüntü kalitesini, kamerayı ve sesi değiştirebilir, yola veya başlangıç noktasına dönebilirsin.
+Yükleme bitince atmosferi, trafik yoğunluğunu, grafik kalitesini, kamerayı ve sesi seç. **Araç seç** ile galeriye geç. Son kullandığın araç seçili gelir. Her yeni açılışta yedi araç da ilk boya seçeneğiyle gösterilir. Araç ve boya seçip **Sürüşe başla** düğmesine bas. **Esc** menüsündeki **Ayarlar** kartında hava durumunu, trafik yoğunluğunu, görüntü kalitesini, kamerayı ve sesi değiştirebilir, yola veya başlangıç noktasına dönebilirsin.
 
 Hareket halindeyken yön tuşuyla birlikte Boşluk tuşuna basmak kayma sırasında dönüş yardımını devreye sokar. Virajda el frenini kısa süre çekip bırakınca arka lastikler tutuşu kademeli olarak geri kazanır. Kaymayı toplamak için ters yöne direksiyon verebilirsin.
 
@@ -56,6 +56,8 @@ npm run dev
 - Tam denetim için Chrome, Playwright WebKit (`npx playwright install webkit`) ve glslangValidator gerekir. `npm run verify` üretim derlemesi, çevrimdışı sürüş, WebKit, shader ve araç stüdyosu dahil tüm kontrolleri çalıştırır. Ekran görüntüleri `test-results/` altındadır. Bu klasör Git'e girmez.
 
 ## Veri, modeller ve doğruluk
+
+Yedinci araç [Tesla Model Y Juniper](art/juniper/README.md). BloxBloger'ın dış modeli ve uyarlaması [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) kapsamında yalnızca ticari olmayan kullanım içindir. Bu aracı içeren sürümün ticari kullanımı için ayrıca izin gerekir. [Atıflar](public/NOTICE.txt) çevrimdışı HTML dosyasına da eklenir.
 
 Kaynak haritada 495 yol parçası ve 2.481 bina izi bulunur. Oyunda Batı ve Doğu Karadeniz caddelerinin deniz tarafındaki 76 bina kaldırıldı. Sahil Park içindeki yapılar korundu. Limanın 17 yapısı ayrıca çiziliyor. Haritada Karasu Limanı aramasıyla yakınına gidilebilir. Sahildeki yeni duraklar, oturma alanları, plaj donatıları, oyun grupları, amfi ve bahçeler oyun için tasarlandı. Yerel aramada [Karasu Belediyesi adres listesindeki](https://www.turkiye.gov.tr/karasu-belediyesi-arsa-rayic-degeri-sorgulama-v2) 250 adın 71'i yol çizgisiyle eşleşiyor. Eşleşmeyenler haritaya yerleştirilmedi. [Yalı araştırmasında](docs/YERLER.md) 287 yerin 214’ü yaklaşık konumla gösteriliyor. 45 kayıt 41 binaya bağlandı. [66 Evler ve 184. Sokak](docs/66-EVLER.md) için iki sıra, 11 giriş ve çevredeki yapı izleri işlendi. Beş ek yapı ile toplam 2.410 oyun binası var. Site girişine gitmek için haritaya “66 Evler” yazıp **Işınlan** seç. SATSO kaynaklı 64 firma ve şube kaydı ayrıca aranabilir. Bunlar konum oluşturmadan oda sayfasına bağlanır. Haritada “Koç Otel”, “Filizfidanoğlu İnşaat Merkez Ofis” veya “Little Caesars” arayarak güncellenen cephelerin yakınına gidebilirsin. Bir işletmenin listelenmesi güncel faaliyetini doğrulamaz.
 

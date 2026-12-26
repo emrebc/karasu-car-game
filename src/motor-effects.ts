@@ -135,7 +135,7 @@ export class Overrun {
     this.previous = t
     const shift = gear === this.gear + 1
     const floor = id === 'ferrari' || id === 'aventador' ? 5250 : id === 'porsche' ? 4800 : 4250
-    const allowed = running && id !== 'scirocco' && speed > 10 && gear > 0
+    const allowed = running && id !== 'juniper' && id !== 'scirocco' && speed > 10 && gear > 0
     const lift = gas < 0.14 && gear === this.gear
     const fire = allowed && this.loaded > 0.24 && this.rpm > floor && t >= this.next && (lift || shift)
     let strength = fire ? Math.min(1, (shift ? 0.52 : 0.63) + (this.rpm - floor) / 8000) : 0

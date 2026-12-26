@@ -73,6 +73,7 @@ test('overrun requires load and speed, fires once per lift or shift, respects co
   assert.equal(event('ferrari', 0, 7000), 0)
   assert.equal(event('porsche', 20, 3200), 0)
   assert.equal(event('scirocco', 25, 6500), 0)
+  assert.equal(event('juniper', 32, 7300), 0)
 })
 test('braking brings one short uneven series, retriggered only on a later downshift', () => {
   for (const hz of [30, 60, 120]) {

@@ -64,14 +64,15 @@
         const mirrors = car.root.getObjectByName('Dikiz aynaları').userData.lenses
         return { mirrors, plates: [...plates].sort(), spec, width, height, length, axles: [...new Set(wheels)] }
       }
-      window.driverPose = (steering) => {
+      window.driverPose = (steering, seated = false) => {
+        const wheel = car.root.getObjectByName('Steering')
+        wheel.parent.parent.userData.cockpit = seated
         car.update(
           { x: 0, z: 0, speed: 0, yaw: 0, longitudinalG: 0, lateralG: 0, travel: 0, steering, gear: 1 },
           { throttle: 0, brake: 0, handbrake: false, steer: 0 },
           1 / 60,
         )
         car.root.updateMatrixWorld(true)
-        const wheel = car.root.getObjectByName('Steering')
         const driver = car.root.getObjectByName('Sürücü')
         const hands = []
         driver.traverse((node) => {

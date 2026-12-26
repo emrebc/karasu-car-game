@@ -8,6 +8,7 @@ type End = 'plate' | 'frontPlate'
 // Unmarked bumpers: face centres fitted to the metre-scale body geometry.
 // Tilt is in the bumper's own frame (+Z points out of the vehicle).
 const seats: Record<string, Partial<Record<End, Seat>>> = {
+  juniper: { plate: [0.537, 2.375, 0], frontPlate: [0.542, -2.353, 0] },
   mercedes: { frontPlate: [0.425, -2.247, 0] },
   scirocco: { plate: [0.54, 2.01, -0.25], frontPlate: [0.483, -2.206, 0] },
   aventador: { plate: [0.63, 2.164, -0.23] },

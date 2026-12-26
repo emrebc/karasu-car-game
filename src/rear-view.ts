@@ -1,11 +1,12 @@
+import { mobileRender } from './mobile-render'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // One panorama shared by the three optical apertures and the optional HUD.
 // An independent rear pass keeps traffic visible outside the main frustum.
 export function rearView(renderer: T.WebGLRenderer, scene: T.Scene) {
-  const camera = new T.PerspectiveCamera(48, 2.5, 0.22, 310)
-  const target = new T.WebGLRenderTarget(640, 256, {
+  const camera = new T.PerspectiveCamera(48, 2.5, 0.22, mobileRender ? 145 : 310)
+  const target = new T.WebGLRenderTarget(mobileRender ? 400 : 640, mobileRender ? 160 : 256, {
     type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -39,11 +40,8 @@ export function rearView(renderer: T.WebGLRenderer, scene: T.Scene) {
   let last = -Infinity,
     active: T.Group | undefined
   function capture(root: T.Group, t: number, detailed: boolean, slow: boolean) {
-    if (
-      active === root &&
-      t - last < (slow ? 0.1 : detailed ? 1 / 30 : 1 / 12) &&
-      previous.distanceToSquared(root.position) < 25
-    )
+    const interval = mobileRender && !detailed ? 0.25 : slow ? 0.1 : detailed ? 1 / 30 : 1 / 12
+    if (active === root && t - last < interval && previous.distanceToSquared(root.position) < 25)
       return
     if (active !== root) {
       active = root

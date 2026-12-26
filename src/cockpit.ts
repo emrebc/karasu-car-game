@@ -1,9 +1,11 @@
 import { cabinDetail } from './cars/cabin.ts'
 import { wetWindows } from './cars/windshield.ts'
 import * as T from 'three'
+import type { Drive } from './drive.ts'
 
 // Local eye point and pitch in the sprung body. The F80 is right-hand drive.
 const eyes: Record<string, number[]> = {
+  juniper: [-0.385, 1.305, 0.125, 0.151],
   mercedes: [-0.36, 1.125, 0.132, 0.115],
   bmw: [0.37, 1.138, 0.085, 0.115],
   scirocco: [-0.36, 1.09, -0.045, 0.118],
@@ -61,12 +63,13 @@ export function cockpit(
   id: string,
   active: boolean,
   turn: number,
-  speed: number,
+  drive: Drive,
   weather = 0,
   t = 0,
   night = false,
   hoodHeight = 0,
 ) {
+  const speed = Math.abs(drive.speed)
   let seat = mounts.get(root)
   if (!seat) {
     if (!active && !hoodHeight && weather !== 2) return
@@ -74,7 +77,7 @@ export function cockpit(
     mounts.set(root, seat)
   }
   if (seat.detail) seat.detail.visible = active
-  seat.nav?.(active, t, night)
+  seat.nav?.(active, t, night, drive)
   seat.windows(active, weather === 2, t, speed)
   if (active !== seat.active) {
     seat.active = active
@@ -98,13 +101,15 @@ export function cockpit(
   seat.body.getWorldQuaternion(camera.quaternion)
   camera.rotateY(T.MathUtils.clamp(turn, -1.35, 1.35))
   camera.rotateX(-pitch)
-  camera.fov = 67 + Math.min(6, speed * 0.13) + Math.max(0, 1.42 - camera.aspect) * 22
+  camera.fov =
+    (id === 'juniper' ? 72 : 67) + Math.min(6, speed * 0.13) + Math.max(0, 1.42 - camera.aspect) * 22
   camera.near = 0.055
 }
 
 // Flush screens measured from the actual console planes. The game map
 // already contains the road network and the current direction of travel.
 const consoles: Record<string, number[]> = {
+  juniper: [0, 1.0645, -0.541, -0.14, 0, 0.345, 0.214],
   porsche: [0, 0.773, -0.536, 0, 0, 0.256, 0.095],
   mercedes: [0.002, 0.952, -0.428, -0.076, 0, 0.204, 0.112],
   bmw: [-0.008, 0.973, -0.551, -0.16, 0.055, 0.188, 0.067],
@@ -129,14 +134,75 @@ function navigation(body: T.Group, id: string) {
   mesh.position.set(x, y, z)
   mesh.rotation.set(pitch, yaw, 0, 'YXZ')
   body.add(mesh)
-  let last = -Infinity
-  return (active: boolean, t: number, night: boolean) => {
+  let last = -Infinity,
+    lastSpeed = -1,
+    lastGear = 0
+  return (active: boolean, t: number, night: boolean, drive: Drive) => {
     mesh.visible = active
-    if (!active || t - last < 0.08) return
+    if (!active) return
+    const kmh = Math.round(Math.abs(drive.speed) * 3.6)
+    const changed = id === 'juniper' && (kmh !== lastSpeed || drive.gear !== lastGear)
+    if (!changed && t - last < 0.08) return
+    lastSpeed = kmh
+    lastGear = drive.gear
     last = t
     glass.color.setScalar(night ? 0.68 : 1.24)
     const span = canvas.height
-    ctx.drawImage(mini, 40, 232 - span / 2, 384, span, 0, 0, 384, span)
+    if (id !== 'juniper') ctx.drawImage(mini, 40, 232 - span / 2, 384, span, 0, 0, 384, span)
+    if (id === 'juniper') {
+      // Use the live neighbourhood map beside the speed and drive selector.
+      ctx.drawImage(mini, 36, 68, 392, 328, 125, 0, 259, span - 21)
+      ctx.fillStyle = '#111a26'
+      ctx.beginPath()
+      ctx.roundRect(135, 9, 98, 26, 12)
+      ctx.fill()
+      ctx.fillStyle = '#f5f9ff'
+      ctx.font = 'bold 13px Arial'
+      ctx.textAlign = 'left'
+      ctx.fillText('Navigasyon', 147, 27)
+      ctx.fillStyle = night ? '#20232c' : '#f1f4f8'
+      ctx.fillRect(0, 0, 125, span)
+      ctx.fillStyle = night ? '#fbfcff' : '#161e2a'
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 54px Arial'
+      ctx.fillText(String(kmh), 62, 84)
+      ctx.font = 'bold 14px Arial'
+      ctx.fillText('km/sa', 62, 104)
+      ctx.font = 'bold 17px Arial'
+      for (const [i, label] of ['R', 'N', 'D'].entries()) {
+        const active = label === (drive.gear < 0 ? 'R' : 'D')
+        ctx.globalAlpha = active ? 1 : 0.32
+        ctx.fillText(label, 37 + i * 25, 25)
+      }
+      ctx.globalAlpha = 1
+      ctx.fillStyle = night ? '#465369' : '#dae0e8'
+      ctx.beginPath()
+      ctx.moveTo(49, 118)
+      ctx.lineTo(75, 118)
+      ctx.lineTo(115, 218)
+      ctx.lineTo(9, 218)
+      ctx.fill()
+      ctx.fillStyle = '#252f38'
+      for (const x of [41, 76]) for (const y of [154, 185]) ctx.fillRect(x, y, 7, 12)
+      ctx.fillStyle = '#8eb0c8'
+      ctx.beginPath()
+      ctx.roundRect(43, 144, 38, 59, 10)
+      ctx.fill()
+      ctx.fillStyle = '#25303a'
+      ctx.beginPath()
+      ctx.roundRect(47, 155, 30, 37, 7)
+      ctx.fill()
+      ctx.fillStyle = '#f5faff'
+      ctx.fillRect(48, 148, 28, 2)
+      ctx.fillStyle = '#ee3642'
+      ctx.fillRect(46, 197, 32, 3)
+      ctx.fillStyle = '#0c121a'
+      ctx.fillRect(0, span - 21, 384, 21)
+      ctx.fillStyle = '#eff7ff'
+      ctx.font = 'bold 12px Arial'
+      ctx.fillText('MODEL Y', 62, span - 6)
+      ctx.fillText('Karasu   •   Yalı Mahallesi', 254, span - 6)
+    }
     if (id === 'porsche') {
       ctx.fillStyle = '#0c1523'
       ctx.fillRect(0, 0, 32, span)

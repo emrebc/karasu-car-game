@@ -91,6 +91,11 @@ function engineGraph(c: AudioContext) {
   cabin.frequency.value = 17000
   master.connect(cabin).connect(hp).connect(limiter).connect(c.destination)
   const play = effects(c)
+  const traction = c.createOscillator()
+  const inverter = c.createGain()
+  inverter.gain.value = 0
+  traction.connect(inverter).connect(master)
+  traction.start()
   const engine = c.createGain()
   engine.gain.value = 0
   engine.connect(master)
@@ -198,11 +203,12 @@ function engineGraph(c: AudioContext) {
     const behind = saturate((rear + 1) * 0.5)
     cabin.frequency.setTargetAtTime(interior ? 1330 : 17000, t, 0.065)
     outlet.frequency.setTargetAtTime(1900 + behind * 11800, t, 0.07)
-    if (!running && starter) {
+    const electric = id === 'juniper'
+    if ((!running || electric) && starter) {
       starter.stop?.()
       starter = undefined
     }
-    if (startEngine) {
+    if (startEngine && !electric) {
       starter?.stop?.()
       pitch =
         id === 'mercedes'
@@ -224,7 +230,7 @@ function engineGraph(c: AudioContext) {
     }
     const ageStart = (t - ignition) * pitch
     engine.gain.setTargetAtTime(
-      running ? saturate((ageStart - 0.29) / 0.47) * (interior ? 0.61 : 1) : 0,
+      running && !electric ? saturate((ageStart - 0.29) / 0.47) * (interior ? 0.61 : 1) : 0,
       t,
       0.042,
     )
@@ -239,6 +245,27 @@ function engineGraph(c: AudioContext) {
       click.buffer = relay ? engage : release
       click.connect(master)
       click.start(t)
+    }
+    const speed = Math.abs(s.speed),
+      vel = saturate(speed / 66),
+      rpm = saturate(s.rpm / 7600)
+    const pedal = s.gear < 0 ? saturate(-s.longitudinalG * 2.2 + speed * 0.054) : saturate(gas)
+    const rolling = saturate(speed / 8)
+    const slide = saturate(s.slip) * rolling
+    air(380 + vel * 610, vel ** 1.68 * 0.34, t, 0.13)
+    tread(175 + vel * 470, rolling * (0.041 + 0.116 * vel) * (onRoad ? 1 : 0.7), t, 0.098)
+    spray(1740 + vel * 810, rain ? 0.026 + 0.082 * vel : 0, t, 0.17)
+    tyre(613 + vel * 366 + slide * 134, (rain ? 0.72 : 1) * slide ** 1.15 * (onRoad ? 0.48 : 0.09), t, 0.04)
+    loose(128 + speed * 2.9, onRoad ? 0 : rolling * (0.24 + slide * 0.24), t)
+    // The inverter is silent at rest. Road, weather, horn and relays remain shared.
+    inverter.gain.setTargetAtTime(
+      electric && running ? saturate(speed / 3) * (0.012 + pedal * 0.033) : 0,
+      t,
+      0.045,
+    )
+    if (electric) {
+      traction.frequency.setTargetAtTime(91 + speed * 16.4, t, 0.028)
+      return
     }
     const v = engines[id as keyof typeof engines] ?? engines.mercedes
     if (current !== v) {
@@ -261,10 +288,6 @@ function engineGraph(c: AudioContext) {
       down = s.gear < previousGear
     }
     previousGear = s.gear
-    const speed = Math.abs(s.speed),
-      vel = saturate(speed / 66),
-      rpm = saturate(s.rpm / 7600)
-    const pedal = s.gear < 0 ? saturate(-s.longitudinalG * 2.2 + speed * 0.054) : saturate(gas)
     if (previousGas > 0.4 && pedal < 0.18 && rpm > 0.36) lift = t
     previousGas = pedal
     const age = t - lastShift
@@ -297,13 +320,6 @@ function engineGraph(c: AudioContext) {
       t,
       0.016,
     )
-    const rolling = saturate(speed / 8)
-    const slide = saturate(s.slip) * rolling
-    air(380 + vel * 610, vel ** 1.68 * 0.34, t, 0.13)
-    tread(175 + vel * 470, rolling * (0.041 + 0.116 * vel) * (onRoad ? 1 : 0.7), t, 0.098)
-    spray(1740 + vel * 810, rain ? 0.026 + 0.082 * vel : 0, t, 0.17)
-    tyre(613 + vel * 366 + slide * 134, (rain ? 0.72 : 1) * slide ** 1.15 * (onRoad ? 0.48 : 0.09), t, 0.04)
-    loose(128 + speed * 2.9, onRoad ? 0 : rolling * (0.24 + slide * 0.24), t)
   }
 }
 

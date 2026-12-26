@@ -40,6 +40,7 @@ for (const name of [
   'ferrari.glb',
   'aventador.glb',
   'porsche.glb',
+  'juniper.glb',
   'world/koc.glb',
   'world/ofis.glb',
   'world/surfaces.json',

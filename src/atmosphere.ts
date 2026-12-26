@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import * as T from 'three'
 
 // sky.hdr contains the solar disc at ~65,504 radiance. The directional
@@ -107,11 +108,12 @@ export function atmosphere(scene: T.Scene, hdr: T.DataTexture) {
   const sun = new T.DirectionalLight()
   sun.name = 'Karasu • güneş'
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  const size = mobileRender ? 1024 : 2048
+  sun.shadow.mapSize.set(size, size)
   // A fixed basis anchored in light space. Translating by whole texels
   // prevents shimmering as lane markings and tree shadows pass the camera.
-  const extent = 44
-  const step = (extent * 2) / 2048
+  const extent = mobileRender ? 32 : 44
+  const step = (extent * 2) / size
   Object.assign(sun.shadow.camera, {
     left: -extent,
     right: extent,

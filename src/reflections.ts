@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import * as T from 'three'
 
 // A second, low-resolution view below the road. Keep opaque city tiles and sky,
@@ -186,12 +187,12 @@ export function reflections(
     }
   }
   const direction = new T.Vector3()
-  const probeTarget = new T.WebGLCubeRenderTarget(256, {
+  const probeTarget = new T.WebGLCubeRenderTarget(mobileRender ? 128 : 256, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
-  const probe = new T.CubeCamera(0.2, 165, probeTarget)
+  const probe = new T.CubeCamera(0.2, mobileRender ? 90 : 165, probeTarget)
   const env = new T.PMREMGenerator(renderer)
   const mirrorOrigin = new T.Vector3()
   const orientation = new T.Quaternion()
@@ -204,6 +205,26 @@ export function reflections(
     sampleTime = -1
   const previous = { value: null as T.CubeTexture | null },
     amount = { value: 1 }
+  // Fill one face per frame from a fixed point. The car keeps the previous
+  // filtered texture until the complete cube is ready, including mipmaps.
+  let face = 0
+  function captureFace() {
+    const old = renderer.getRenderTarget()
+    const oldFace = renderer.getActiveCubeFace()
+    const oldLevel = renderer.getActiveMipmapLevel()
+    const texture = probeTarget.texture
+    const auto = texture.mipmapsAutoUpdate
+    try {
+      probe.updateMatrixWorld()
+      texture.mipmapsAutoUpdate = face === 5
+      renderer.setRenderTarget(probeTarget, face)
+      renderer.render(scene, probe.children[face] as T.PerspectiveCamera)
+      face = (face + 1) % 6
+    } finally {
+      texture.mipmapsAutoUpdate = auto
+      renderer.setRenderTarget(old, oldFace, oldLevel)
+    }
+  }
   function refresh(t: number, cut: boolean) {
     const shadow = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
@@ -211,18 +232,24 @@ export function reflections(
     const wasRaining = rainLines?.visible
     if (rainLines) rainLines.visible = false
     car.visible = false
-    probe.position.copy(car.position)
-    probe.position.y = 1.23
+    if (cut) face = 0
+    if (!face) {
+      probe.position.copy(car.position)
+      probe.position.y = 1.23
+    }
     const film = wet.value
     wet.value = 0
     try {
-      probe.update(renderer, scene)
+      // The first full capture also configures Three's cube face orientations.
+      if (!mobileRender || cut || !pm) probe.update(renderer, scene)
+      else captureFace()
     } finally {
       wet.value = film
       car.visible = wasVisible
       if (rainLines) rainLines.visible = !!wasRaining
       renderer.shadowMap.autoUpdate = shadow
     }
+    if (face) return
     const old = pm
     pm = env.fromCubemap(probeTarget.texture, spare)
     // Reuse the last completed street capture. No extra views or network requests.
@@ -330,9 +357,10 @@ export function reflections(
     const dx = probe.position.x - car.position.x,
       dz = probe.position.z - car.position.z
     const distance2 = dx * dx + dz * dz
-    if (changed || distance2 > (quality === 2 || slow ? 24 : quality === 1 ? 5 : 10) ** 2) {
-      refresh(t, changed || distance2 > 35 ** 2)
-    }
+    const spacing = mobileRender ? (slow ? 32 : 21) : quality === 2 || slow ? 24 : quality === 1 ? 5 : 10
+    const cutProbe = changed || distance2 > (mobileRender ? 65 : 35) ** 2
+    const capturing = cutProbe || face !== 0 || distance2 > spacing ** 2
+    if (capturing) refresh(t, cutProbe)
     amount.value = T.MathUtils.smoothstep(t - sampleTime, 0, quality === 1 ? 0.125 : 0.19)
     // The wet-road projector is calibrated to the main camera only.
     wet.value = 0
@@ -347,15 +375,13 @@ export function reflections(
       mirrorOrigin.distanceToSquared(camera.position) > 4 ||
       Math.abs(mirror.aspect - camera.aspect) > 0.001 ||
       Math.abs(mirror.fov - camera.fov - 4) > 1
-    if (
-      !cut &&
-      !changed &&
-      !levelChange &&
-      t - last < (parked ? 0.24 : slow ? 0.05 : quality === 1 ? 0 : 0.021)
-    )
-      return
+    const interval = mobileRender ? (slow ? 0.12 : 0.075) : slow ? 0.05 : quality === 1 ? 0 : 0.021
+    if (!cut && !changed && !levelChange) {
+      if (t - last < (parked ? 0.24 : interval)) return
+      if (mobileRender && capturing && t - last < 0.16) return
+    }
     if (cut || levelChange) {
-      const longEdge = quality === 1 ? 1024 : 704
+      const longEdge = mobileRender ? 448 : quality === 1 ? 1024 : 704
       const width = Math.round(longEdge * Math.min(1, camera.aspect))
       target.setSize(Math.max(1, width), Math.max(1, Math.round(width / camera.aspect)))
     }
@@ -372,7 +398,7 @@ export function reflections(
     mirror.lookAt(direction.add(mirror.position))
     mirror.aspect = camera.aspect
     mirror.fov = camera.fov + 4
-    mirror.far = 160
+    mirror.far = mobileRender ? 100 : 160
     mirror.updateProjectionMatrix()
     mirror.updateMatrixWorld()
     matrix.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)

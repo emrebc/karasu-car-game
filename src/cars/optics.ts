@@ -140,6 +140,7 @@ function lensMap(id: string) {
 }
 
 export function vehicleOptics(body: T.Group, id: string) {
+  if (id === 'juniper') return juniperOptics(body)
   const map = lensMap(id)
   const circuits = new T.Vector4()
   // Centre brake lamps are integrated into the glass or the original spoiler.
@@ -222,6 +223,129 @@ export function vehicleOptics(body: T.Group, id: string) {
   body.userData.lampMap = map
   return (brake: boolean, reverse: boolean, left: boolean, right: boolean, lights: boolean) => {
     circuits.set(+left, +right, +brake, +reverse)
+    beam.value = +lights
+  }
+}
+
+// Juniper has independent light guides. Use their real surfaces for the
+// circuits, with a side mask only where the turn signals share a guide.
+function juniperOptics(body: T.Group) {
+  const signals = new T.Vector4()
+  const beam = { value: 0 }
+  // Metre-space profiles measured across the lens meshes. Anti-alias
+  // the diffuser ribs before they shrink below a pixel in chase view.
+  const lamps: Record<string, string> = {
+    daylight: `
+      float wing=smoothstep(.50,.528,x);
+      float sweep=max(x-.49,0.);
+      float centre=.754+.022*x*x+.395*sweep*sweep;
+      float h=(p.y-centre)/(.013+.009*wing);
+      float guide=1.-smoothstep(.47,1.1+edge,abs(h));
+      float edgeLine=1.-smoothstep(.06,.21+edge,abs(h+.56));
+      float joint=smoothstep(.002,.006+px,abs(x-.514));
+      float ribs=.91+.09*cos(760.*x+19.*h)*(1.-smoothstep(.001,.007,px));
+      float spread=exp(-2.4*h*h);
+      float core=guide*ribs*(.29+.49*wing)+.19*edgeLine+.19*spread;
+      float power=mix(core,guide*1.4,blink)*joint;
+      diffuseColor.rgb=vec3(.016,.022,.028)+vec3(.15)*guide*joint;
+      totalEmissiveRadiance=power*mix(vec3(.74,.88,1.),amber,blink);
+    `,
+    projector: `
+      vec2 q=vec2((x-.767)*.69,p.y-.642);
+      float lens=length(q);
+      float halo=exp(-pow(abs(lens-.020)*330.,2.));
+      float hot=exp(-dot(q,q)*3900.);
+      diffuseColor.rgb=vec3(.02,.03,.045)+vec3(.16)*halo;
+      totalEmissiveRadiance=vec3(.66,.84,1.)*(.12*halo+.07*hot+lowBeam*(hot*9.+.68*halo+.11));
+    `,
+    lampGlass: `
+      // Scattered light on the transparent cover forward of the projector.
+      vec2 delta=vec2((x-.768)*.7,p.y-.642);
+      float radius2=dot(delta,delta);
+      float scatter=12.*exp(-radius2*2300.)+.98*exp(-radius2*410.);
+      totalEmissiveRadiance=lowBeam*vec3(.73,.87,1.)*scatter;
+    `,
+    lightBar: `
+      float centre=.997-.01*x*x;
+      float d=p.y-centre;
+      float tip=smoothstep(.53,.75,x);
+      float bounce=exp(-abs(d-.003)*127.);
+      float brake=circuits.z*(.25+tip*2.8);
+      float running=(.12+.53*bounce+.29*tip)*(1.+.06*cos(x*540.)*(1.-smoothstep(.002,.01,px)));
+      float turn=blink*smoothstep(.009,.016,d);
+      diffuseColor.rgb=vec3(.047,.001,.003);
+      totalEmissiveRadiance=mix(vec3(1.,.002,.004)*(running+brake),amber*1.62,turn);
+    `,
+    backup: 'totalEmissiveRadiance=vec3(.017)+vec3(2.9,3.3,3.6)*circuits.w;',
+  }
+  body.updateMatrixWorld(true)
+  const v = new T.Vector3()
+  body.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const expression = lamps[o.userData.finishKey]
+    if (!expression) return
+    const attr = o.geometry.attributes.position
+    const panel = new T.BufferAttribute(new Float32Array(attr.count * 3), 3)
+    for (let i = 0; i < attr.count; i++) {
+      v.fromBufferAttribute(attr, i).applyMatrix4(o.matrixWorld)
+      panel.setXYZ(i, v.x, v.y, v.z)
+    }
+    o.geometry.setAttribute('lightPoint', panel)
+    const m = o.material as T.MeshStandardMaterial
+    m.customProgramCacheKey = () => 'juniper-' + m.name
+    m.onBeforeCompile = (s) => {
+      s.uniforms.circuits = { value: signals }
+      s.uniforms.lowBeam = beam
+      s.vertexShader =
+        'attribute vec3 lightPoint; varying vec3 guidePosition;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nguidePosition=lightPoint;',
+        )
+      s.fragmentShader =
+        'uniform vec4 circuits; uniform float lowBeam; varying vec3 guidePosition;\n' +
+        s.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `{
+        vec3 p=guidePosition;
+        float x=abs(p.x);
+        float px=fwidth(x);
+        float edge=min(.65,45.*fwidth(p.y));
+        vec3 amber=vec3(2.85,.38,.003);
+        float blink=(p.x<0.?circuits.x:circuits.y)*smoothstep(.52,.532,x);
+        ${expression}
+        }
+      `,
+        )
+    }
+  })
+  // The rear strip projects down onto the painted tailgate. Preserve
+  // panel reflections and the colour of the paint under the red falloff.
+  const paint = body.getObjectByProperty('name', 'Body')
+  paint?.traverse((o) => {
+    if (!(o instanceof T.Mesh) || o.userData.finishKey !== 'bodyPaint') return
+    const m = o.material as T.MeshPhysicalMaterial
+    m.customProgramCacheKey = () => 'juniper-reflected-tail'
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.circuits = { value: signals }
+      shader.fragmentShader =
+        'uniform vec4 circuits;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        if(panel.z>2.11 && abs(panel.x)<.79) {
+          float fall=.998-panel.y-.01*panel.x*panel.x;
+          float edge=1.-smoothstep(.62,.79,abs(panel.x));
+          float spill=edge*exp(-max(0.,fall)*42.)*smoothstep(-.008,.003,fall);
+          outgoingLight+=vec3(1.,.002,.006)*spill*(.56+.66*circuits.z)*(.49+diffuseColor.r);
+        }
+        #include <opaque_fragment>
+      `,
+        )
+    }
+  })
+  return (brake: boolean, reverse: boolean, left: boolean, right: boolean, lights: boolean) => {
+    signals.set(+left, +right, +brake, +reverse)
     beam.value = +lights
   }
 }

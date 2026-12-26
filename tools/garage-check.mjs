@@ -50,7 +50,7 @@ try {
   assert.ok(
     await page
       .locator('#choices img')
-      .evaluateAll((images) => images.length === 6 && images.every((img) => img.naturalWidth > 0)),
+      .evaluateAll((images) => images.length === 7 && images.every((img) => img.naturalWidth > 0)),
   )
   // A standard controller must be able to get past the initial selection.
   await page.evaluate(() => {
@@ -77,7 +77,7 @@ try {
   await page.click('#pause')
   await page.click('#garageOpen')
   const ids = await page.locator('[data-car]').evaluateAll((all) => all.map((x) => x.dataset.car))
-  assert.deepEqual(ids, ['mercedes', 'bmw', 'scirocco', 'ferrari', 'aventador', 'porsche'])
+  assert.deepEqual(ids, ['mercedes', 'bmw', 'scirocco', 'ferrari', 'aventador', 'porsche', 'juniper'])
   const paints = new Map()
   let count = 0
   for (const id of ids) {

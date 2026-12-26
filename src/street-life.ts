@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Building } from './world'
@@ -129,12 +130,30 @@ export function streetLife(scene: T.Scene, existing: Building[], roots: readonly
   const blocked = (x: number, z: number, r: number) =>
     roots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) ||
     existing.some((o) => o.points.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r))
+  const batches: T.InstancedMesh[] = []
   function put(geo: T.BufferGeometry, sites: Site[], y: number, rects: number[][]) {
     if (!sites.length) return
-    const m = new T.InstancedMesh(geo, material, sites.length)
-    m.castShadow = m.receiveShadow = true
-    sites.forEach(([x, z, a], i) => {
-      m.setMatrixAt(i, new T.Matrix4().makeRotationY(-a).setPosition(x, y, z))
+    // Keep obstacle order independent of the render batches. A single batch
+    // spanning the whole district intersects almost every camera and shadow.
+    const cells = new Map<string, Site[]>()
+    for (const site of sites) {
+      const key = mobileRender ? Math.floor(site[0] / 96) + '/' + Math.floor(site[1] / 96) : ''
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key)!.push(site)
+    }
+    for (const cell of cells.values()) {
+      const m = new T.InstancedMesh(geo, material, cell.length)
+      m.castShadow = m.receiveShadow = true
+      cell.forEach(([x, z, a], i) => {
+        m.setMatrixAt(i, new T.Matrix4().makeRotationY(-a).setPosition(x, y, z))
+      })
+      scene.add(m)
+      if (mobileRender) {
+        m.computeBoundingSphere()
+        batches.push(m)
+      }
+    }
+    sites.forEach(([x, z, a]) => {
       const c = Math.cos(a),
         d = Math.sin(a)
       for (const [u, v, w, h, height] of rects) {
@@ -147,7 +166,6 @@ export function streetLife(scene: T.Scene, existing: Building[], roots: readonly
         obstacles.push({ kind: 'prop', points, height })
       }
     })
-    scene.add(m)
   }
   put(tower(), data.guards, -0.015, [
     [0, 0, 1.1, 1, 4.4],
@@ -210,7 +228,11 @@ export function streetLife(scene: T.Scene, existing: Building[], roots: readonly
   scene.add(dots, pool)
   return {
     obstacles,
-    update(_x: number, _z: number, night: boolean) {
+    update(x: number, z: number, night: boolean) {
+      for (const batch of batches) {
+        const { center, radius } = batch.boundingSphere!
+        batch.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 155) ** 2
+      }
       pool.visible = night
       lens.emissiveIntensity = night ? 3 : 0
     },

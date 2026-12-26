@@ -85,6 +85,10 @@ function finishes(bmw: boolean) {
 // Mirror glass shares a primitive with the trim in the source GLBs.
 // Isolate both side lenses and the cabin mirror in body coordinates.
 const lenses: Record<string, number[][]> = {
+  juniper: [
+    [0.87, 1.07, 1.08, 1.24, -0.64, -0.55],
+    [0, 0.13, 1.353, 1.432, -0.321, -0.318],
+  ],
   mercedes: [
     [0.804, 1.005, 0.93, 1.09, -0.435, -0.33],
     [0, 0.13, 1.19, 1.255, -0.04, -0.031],
@@ -283,6 +287,7 @@ export function createImportedCar(
   // Meshopt stores a local offset on each compressed mesh. Preserve it inside the pivot.
   const body = new T.Group()
   body.add(part('Body'))
+  if (spec.id === 'juniper') body.add(part('Rim'))
   separateMirrors(body, spec.id)
   const steer = seatDriver(body, spec.id)
   const optics = vehicleOptics(body, spec.id)

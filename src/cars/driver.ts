@@ -7,8 +7,9 @@ const template =
   typeof window === 'undefined' ? undefined : (await new GLTFLoader().loadAsync(asset('driver.glb'))).scene
 
 // Steering hub xyz, rake, radius, hip height, seat fore/aft, stature.
-// Measured in metres on sagittal sections of the six interiors.
+// Measured in metres on sagittal sections of the interiors.
 const cabins: Record<string, number[]> = {
+  juniper: [-0.385, 1.065, -0.395, 0.31, 0.171, 0.647, 0.128, 0.455],
   mercedes: [-0.36, 0.865, -0.277, 0.305, 0.178, 0.532, 0.15, 0.427],
   bmw: [0.37, 0.883, -0.298, 0.38, 0.166, 0.538, 0.11, 0.44],
   scirocco: [-0.36, 0.868, -0.46, 0.46, 0.158, 0.538, -0.026, 0.436],
@@ -26,6 +27,13 @@ function column(body: T.Group, hub: T.Vector3, rake: number, radius: number) {
   mount.rotation.x = -rake
   mount.add(wheel)
   wheel.name = 'Steering'
+  // Newer Blender exports supply the complete rotating assembly separately.
+  const assembly = body.getObjectByName('Rim')
+  if (assembly) {
+    body.add(mount)
+    wheel.attach(assembly)
+    return wheel
+  }
   const up = new T.Vector3(1, 0, 0),
     p = new T.Vector3()
   body.updateMatrixWorld(true)
@@ -175,6 +183,31 @@ export function seatDriver(body: T.Group, id: string) {
     const arc = new T.Vector3()
     const handRest = handBone.position.clone()
     const curl = ['Index', 'Middle', 'Ring', 'Pinky'].map((f) => joint(f + '_' + s, f + '_1_' + s))
+    // Match the palm plane as well as the wrist direction. Otherwise the
+    // forearm roll moves the thumb through the spoke as the wheel rotates.
+    const juniper = id === 'juniper'
+    const basis = (forward: T.Vector3, across: T.Vector3) => {
+      forward.normalize()
+      const normal = forward.clone().cross(across).normalize()
+      return new T.Quaternion().setFromRotationMatrix(
+        new T.Matrix4().makeBasis(forward, normal.clone().cross(forward), normal),
+      )
+    }
+    const palmFrame = juniper
+      ? basis(
+          bones.get('Middle_' + s)!.position.clone(),
+          bones
+            .get('Index_' + s)!
+            .position.clone()
+            .sub(bones.get('Pinky_' + s)!.position),
+        ).invert()
+      : null
+    const fingers = juniper
+      ? ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].map((f) => joint(f + '_1_' + s, f + '_2_' + s))
+      : []
+    const thumb = juniper ? joint('Thumb_' + s, 'Thumb_1_' + s) : null
+    const rotation = new T.Quaternion()
+    const local = new T.Vector3()
     const t = new T.Vector3(),
       v = new T.Vector3(),
       pole = new T.Vector3(),
@@ -185,9 +218,25 @@ export function seatDriver(body: T.Group, id: string) {
         .set(Math.cos(angle) * u, Math.sin(angle) * u, 0)
         .applyAxisAngle(axis, -rake)
         .add(hub)
-      t.copy(grip)
-      t.z += 0.092
-      t.y -= 0.039
+      // Coordinates in the tilted steering plane. The palm rests outside
+      // the leather, the fingers curl behind, and the thumb stays in front.
+      const toBody = (out: T.Vector3, r: number, height: number, depth: number) =>
+        out
+          .set(
+            side * r * Math.cos(angle) - height * Math.sin(angle),
+            side * r * Math.sin(angle) + height * Math.cos(angle),
+            depth,
+          )
+          .applyAxisAngle(axis, -rake)
+          .add(hub)
+      if (juniper) {
+        toBody(grip, 0.195, 0.024, -0.003)
+        toBody(t, 0.202, -0.02, 0.086)
+      } else {
+        t.copy(grip)
+        t.z += 0.092
+        t.y -= 0.039
+      }
       v.subVectors(t, shoulder)
       const d = T.MathUtils.clamp(v.length(), 0.04, a + b - 0.001)
       v.normalize()
@@ -207,6 +256,14 @@ export function seatDriver(body: T.Group, id: string) {
       let stretch = 1
       if (seated) {
         elbow.set(x + side * 0.235, y - 0.28, seatZ + 0.025)
+        if (juniper) {
+          elbow.x += side * 0.045 + (t.x - x - side * 0.202) * 0.25
+          elbow.y += (t.y - y) * 0.32
+        }
+      }
+      // Preserve contact at full lock when reaching across the larger Juniper rim.
+      const extend = seated || (juniper && shoulder.distanceTo(t) > a + b - 0.001)
+      if (extend) {
         stretch = elbow.distanceTo(t) / b
         foreBone.position.copy(elbow).applyMatrix4(body.matrixWorld)
         foreBone.parent!.worldToLocal(foreBone.position)
@@ -218,13 +275,31 @@ export function seatDriver(body: T.Group, id: string) {
         handBone.scale.copy(handScale)
       }
       fore(t)
-      palm(grip)
-      arc.copy(grip)
-      arc.x -= side * Math.cos(angle) * 0.031
-      arc.y -= side * Math.sin(angle) * 0.031
-      arc.z -= 0.024
-      for (const finger of curl) finger(arc)
-      if (seated) {
+      if (palmFrame && thumb) {
+        const forward = v.subVectors(grip, t)
+        const tangent = toBody(local, 0, 1, 0).sub(hub)
+        rotation.copy(basis(forward, tangent)).multiply(palmFrame)
+        handBone.quaternion
+          .copy(foreBone.getWorldQuaternion(new T.Quaternion()).invert())
+          .multiply(body.getWorldQuaternion(new T.Quaternion()))
+          .multiply(rotation)
+        handBone.updateMatrixWorld(true)
+        for (let i = 0; i < 4; i++) {
+          const h = 0.043 - i * 0.021
+          curl[i](toBody(arc, 0.172, h, -0.027))
+          fingers[i](toBody(arc, 0.148, h, -0.014))
+        }
+        thumb(toBody(arc, 0.148, 0.031, 0.032))
+        fingers[4](toBody(arc, 0.129, 0.047, 0.019))
+      } else {
+        palm(grip)
+        arc.copy(grip)
+        arc.x -= side * Math.cos(angle) * 0.031
+        arc.y -= side * Math.sin(angle) * 0.031
+        arc.z -= 0.024
+        for (const finger of curl) finger(arc)
+      }
+      if (extend) {
         // Stretch only along the bone's local length, leaving the palm in its solved pose.
         foreBone.scale.y *= stretch
         handBone.matrixAutoUpdate = false

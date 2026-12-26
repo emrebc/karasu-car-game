@@ -2,7 +2,7 @@
 
 ## Oynanabilir ilk sürüm
 - [x] Yalı sınırı, sahil, yol ağı, apartman tabanları ve yol açıklıklarının denetimi
-- [x] Altı araç, garaj, boya seçimi, serbest sürüş, ses, üç kamera ve konum seçimi
+- [x] Yedi araç, garaj, boya seçimi, serbest sürüş, ses, üç kamera ve konum seçimi
 - [x] Yağmur, açık hava, ıslak yol, performans seçenekleri
 - [x] Tarayıcı, çevrimdışı HTML ve tekrarlanabilir otomatik testler
 

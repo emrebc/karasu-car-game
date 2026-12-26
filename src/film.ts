@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import { plateJitter } from './plates'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -352,12 +353,21 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     renderer.setRenderTarget(target)
     quad.render(renderer)
   }
+  // Warm up off-screen landmarks and motion effects with the same output
+  // colour space as the drive pass, before the setup menu is shown.
+  let warmup = mobileRender && !studio
+  function prepare(scene: T.Scene, camera: T.Camera) {
+    if (!warmup) return
+    warmup = false
+    renderer.compile(scene, camera)
+  }
   const stats = { hdr: supported, temporal: false, contact: false, blur: 0, bloom: 0, calls: 0, triangles: 0 }
   function render(scene: T.Scene, camera: T.PerspectiveCamera, m?: Motion) {
     const economy = m?.quality === 2
     if (!supported || economy) {
       if (stats.hdr) release()
       reset()
+      prepare(scene, camera)
       renderer.render(scene, camera)
       Object.assign(stats, {
         hdr: false,
@@ -434,7 +444,7 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
       u.oldObjectVP.value.multiplyMatrices(lastVP, lastObject)
       u.rain.value = Number(m.weather === 2)
       u.shutter.value =
-        intensity > 0 && !motionPreference.matches && tick > 0
+        !mobileRender && intensity > 0 && !motionPreference.matches && tick > 0
           ? intensity * T.MathUtils.smoothstep(m.speed, 7, 32) * Math.min(0.65, 0.007 / Math.max(m.dt, 0.001))
           : 0
     }
@@ -442,6 +452,7 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     u.contactGain.value = doContact ? intensity : 0
     u.bloom.value = intensity * (studio ? 0.045 : 0.068)
     renderer.setRenderTarget(raw)
+    prepare(scene, camera)
     if (m) plateJitter.value.copy(jitter)
     try {
       renderer.render(scene, camera)

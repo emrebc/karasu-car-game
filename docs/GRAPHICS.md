@@ -1,6 +1,6 @@
 # Görsel kalite ve ölçüm
 
-Strada görsel hedef olarak seçildi. Garajdaki altı araç yerel GLB dosyalarından yüklenir. Malzemeler ve tekerlek bağlantıları oyun içinde hazırlanır. Binalarda üretilmiş ortak bir doku atlası kullanılır. Gerçekçi aydınlatma için Poly Haven gökyüzü, gölge haritası ve çevre yansıması birlikte çalışır.
+Strada görsel hedef olarak seçildi. Garajdaki yedi araç yerel GLB dosyalarından yüklenir. Malzemeler ve tekerlek bağlantıları oyun içinde hazırlanır. Binalarda üretilmiş ortak bir doku atlası kullanılır. Gerçekçi aydınlatma için Poly Haven gökyüzü, gölge haritası ve çevre yansıması birlikte çalışır.
 
 - Asfaltın ıslak bölgeleri, yolun altından bakan düşük çözünürlüklü bir kameranın görüntüsünü okur. Ekonomik ayarda bu geçiş kapalıdır.
 - Araç çevresi küp haritası seyrek yenilenir. Bu yüzden yakın çevre hareketi her karede yansımaya taşınmaz.

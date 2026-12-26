@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import { trafficAwareness } from './traffic/awareness'
 import { rearGuides } from './traffic/lamps'
 import { plateJitter } from './plates'
@@ -364,10 +365,12 @@ export async function createTraffic(scene: T.Scene, world: Network) {
     lightWeight = poolWeight(lights)
   function add(a: Agent) {
     const distance = Math.hypot(a.x - x, a.z - z)
-    const coverage = visibility(distance)
+    const coverage = mobileRender ? 1 - T.MathUtils.smoothstep(distance, 135, 195) : visibility(distance)
     if (coverage <= 0) return
     matrix.set(-a.dz, 0, -a.dx, a.x, 0, 1, 0, 0.007, a.dx, 0, -a.dz, a.z, 0, 0, 0, 1)
-    const blend = T.MathUtils.smoothstep(distance, 72, 114)
+    const blend = mobileRender
+      ? T.MathUtils.smoothstep(distance, 27, 44)
+      : T.MathUtils.smoothstep(distance, 72, 114)
     if (blend < 1) body(a, false, 1 - blend)
     // Complementary screen-door patterns prevent double coverage.
     if (blend > 0) body(a, true, blend < 1 ? -blend : coverage)
@@ -396,7 +399,13 @@ export async function createTraffic(scene: T.Scene, world: Network) {
       for (const a of flow.cars) add(a)
       for (const { mesh, motion, paint } of batches) {
         mesh.visible = mesh.count > 0
-        if (mesh.visible) mesh.instanceMatrix.needsUpdate = motion.needsUpdate = paint.needsUpdate = true
+        if (mesh.visible) {
+          mesh.instanceMatrix.needsUpdate = motion.needsUpdate = paint.needsUpdate = true
+          if (mobileRender) {
+            mesh.frustumCulled = true
+            mesh.computeBoundingSphere()
+          }
+        }
       }
       shadeWeight.needsUpdate = lightWeight.needsUpdate = true
       shadow.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = true

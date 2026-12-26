@@ -1,3 +1,4 @@
+import { mobileRender, MobileResolution } from './mobile-render'
 import { teachersSource, gate66 } from './site66'
 import { loadLandmarks } from './landmarks'
 import { followOrbit } from './orbit'
@@ -40,7 +41,7 @@ import { Motor } from './audio'
 export async function init(stage: (n: number, text: string) => void) {
   stage(2, 'Yalı Mahallesi haritası hazırlanıyor…')
   const view = el<HTMLCanvasElement>('view'),
-    renderer = new T.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
+    renderer = new T.WebGLRenderer({ canvas: view, antialias: !mobileRender, powerPreference: 'high-performance' })
   const [{ createWorld }] = await Promise.all([import('./world'), loadMaterials(renderer)])
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -100,6 +101,16 @@ export async function init(stage: (n: number, text: string) => void) {
     near = streets(world.roads)
   let model = findModel(selection.id),
     car = model.createCar(scene)
+  // Interior trim, seats and brake hardware are enclosed by the body and
+  // tyres. Keep their shading, but skip the duplicate mobile shadow draws.
+  function setupShadows(root: T.Group) {
+    if (!mobileRender) return
+    root.traverse((mesh) => {
+      const finish = mesh.userData.finishKey
+      if (finish && !['bodyPaint', 'rubber', 'blackTrim'].includes(finish)) mesh.castShadow = false
+    })
+  }
+  setupShadows(car.root)
   paintCar(car, chosen(model.spec, selection.paints))
   setPlate(car.root, selection.plates.get(selection.id))
   s.setDimensions(model.spec)
@@ -236,6 +247,7 @@ export async function init(stage: (n: number, text: string) => void) {
     avg = 16,
     report = 0,
     timer = 0
+  const mobileResolution = mobileRender ? new MobileResolution() : undefined
   let slow = false
   let arrival = 0, arrivalAngle = 0, arrivalFov = 48, arrivalMargin = 1.55, leaving = false
   let boom = 0,
@@ -306,13 +318,16 @@ export async function init(stage: (n: number, text: string) => void) {
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(
-      Math.min(
-        Math.max(devicePixelRatio, quality === 1 ? 1.25 : 1),
-        Math.sqrt(((quality === 2 ? 1.0 : quality === 1 ? 4 : 2.3) * 1e6) / innerWidth / innerHeight),
-      ) * ratio,
-    )
-    renderer.setSize(innerWidth, innerHeight, false)
+    const megapixels = quality === 2 ? 1 : quality === 1 ? 4 : mobileRender ? 1.05 : 2.3
+    const pixelRatio = Math.min(
+      Math.max(devicePixelRatio, quality === 1 ? 1.25 : 1),
+      Math.sqrt((megapixels * 1e6) / innerWidth / innerHeight),
+    ) * ratio
+    if (mobileRender) renderer.setDrawingBufferSize(innerWidth, innerHeight, pixelRatio)
+    else {
+      renderer.setPixelRatio(pixelRatio)
+      renderer.setSize(innerWidth, innerHeight, false)
+    }
     if (menu.open) ui.full()
   }
   menu.addEventListener('close', () => {
@@ -354,6 +369,7 @@ export async function init(stage: (n: number, text: string) => void) {
     const next = findModel(draft.id)
     if (next !== model) {
       const replacement = next.createCar(scene)
+      setupShadows(replacement.root)
       applySurfaceDetail(replacement.root)
       retire(car)
       signals.cancel()
@@ -555,7 +571,7 @@ export async function init(stage: (n: number, text: string) => void) {
       dt,
     )
     world.ride(car.root, dt)
-    cockpit(camera, car.root, model.spec.id, insideCar, turn, speed, weather, t, night, front ? model.spec.height : 0)
+    cockpit(camera, car.root, model.spec.id, insideCar, turn, s, weather, t, night, front ? model.spec.height : 0)
     camera.updateProjectionMatrix()
     instruments(car.root, model.spec.id, insideCar, s)
     traffic.render(weather, night)
@@ -574,7 +590,7 @@ export async function init(stage: (n: number, text: string) => void) {
     exhaust(car.root, model.spec.id, dt, s.speed, input.throttle, weather, quality, starter.running, audio.pop)
     spray(car.root, dt, road.onRoad ? s.speed : 0, weather, quality, s.slip)
     world.update(s.x, s.z, city.plantRoots)
-    world.updateGrass(s.x, s.z, quality !== 2 && (quality === 1 || !slow), t)
+    world.updateGrass(s.x, s.z, !mobileRender && quality !== 2 && (quality === 1 || !slow), t)
     city.update(s.x, s.z)
     landmarks.update(s.x, s.z, night)
     gardens.update(s.x, s.z)
@@ -588,7 +604,7 @@ export async function init(stage: (n: number, text: string) => void) {
     renderer.info.reset()
     const overlay = mirrorVisible() && !keys.has('KeyB') && !el('hud').hidden
     reflect(t, quality, slow, car.root, weather !== 1, () =>
-      rear.capture(car.root, t, overlay || insideCar, slow || quality === 2),
+      rear.capture(car.root, t, overlay || insideCar, mobileRender || slow || quality === 2),
     )
     pipeline.render(scene, camera, {
       root: car.root,
@@ -610,12 +626,17 @@ export async function init(stage: (n: number, text: string) => void) {
       setTimeout(() => (el('loading').hidden = true), 450)
       view.dataset.ready = '1'
     }
-    avg += 0.055 * (elapsed - avg)
+    // One interrupted frame (e.g. application switch) is not GPU pressure.
+    avg += 0.055 * ((mobileRender ? Math.min(elapsed, 50) : elapsed) - avg)
     if (t > report) {
       report = t + 1
       if (t > 3 && quality === 0) {
-        const next = T.MathUtils.clamp(ratio + (avg > 23 ? -0.085 : avg < 17.6 ? 0.035 : 0), 0.62, 1)
+        // On phones avoid repeated reallocations of all history and depth targets.
+        const next = mobileResolution
+          ? mobileResolution.sample(ratio, avg)
+          : T.MathUtils.clamp(ratio + (avg > 23 ? -0.085 : avg < 17.6 ? 0.035 : 0), 0.62, 1)
         if (next !== ratio) {
+          if (mobileRender) report = t + 4
           ratio = next
           resize()
         }
@@ -648,6 +669,7 @@ export async function init(stage: (n: number, text: string) => void) {
         barriers: barriers.length,
         traffic: traffic.stats,
         quality,
+        mobileRender,
         gear: s.gear,
         signal: signals.mode,
         leftLamp: signals.leftLamp,

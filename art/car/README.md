@@ -10,10 +10,11 @@ Açılışta sürüş ayarlarını onayladıktan sonra araç seçim ekranına ge
 | Ferrari LaFerrari | 19 | [2020 SF90 boya kodları](https://www.automotivetouchup.com/touch-up-paint/ferrari/2020/sf90/) |
 | Lamborghini Aventador LP 700-4 | 13 | [LP 700-4 sipariş kılavuzu, s. 7](https://www.ausmotive.com/downloads/Lamborghini/LP700-4-ordering-guide.pdf#page=7) |
 | Porsche 911 Carrera 4S 992 | 17 | [2026 dış renkler](https://www.carsdirect.com/porsche/911/2026/colors) ve [boya kodları](https://autopaintusa.com/paint/2026/porsche/911) |
+| Tesla Model Y Juniper | 6 | [Tesla boya kodları](https://service.tesla.com/docs/BodyRepair/Body_Repair_Procedures/Model_Y_2025/en_us/GUID-769C9625-76EE-467B-B756-C9032AC2B99A.html) · [Blender sahnesi ve model lisansı](../juniper/README.md) |
 
 Bu seçki farklı pazar ve donanımlardan derlenmiştir. Her rengin Türkiye'deki her paketle satışa çıktığı doğrulanmadı. Adların yanındaki değerler kaynağa göre boya veya sipariş kodudur. İki BMW Individual rengi 490 sipariş kodunu paylaşır. Garaj ikisini ayrı kaydeder. Renklerin RGB karşılıkları ve vernik özellikleri ışık altında görsel olarak tahmin edilmiştir.
 
-Altı otomobil ve direksiyon hareketini takip eden sürücü GLB dosyalarından yüklenir. [Model kaynakları ve lisansları](../../public/NOTICE.txt). Renk tablosu farklı model yıllarından örnekleri içerir. Motor sesi her araçta devir ve yüke göre ayrı üretilir.
+Yedi otomobil ve direksiyon hareketini takip eden sürücü GLB dosyalarından yüklenir. [Model kaynakları ve lisansları](../../public/NOTICE.txt). Renk tablosu farklı model yıllarından örnekleri içerir. İçten yanmalı araçlarda motor sesi devir ve yüke göre üretilir. Model Y tek oranlı elektrikli sürüş, hız ve pedala bağlı motor sesi ve gazı bırakınca artan yavaşlama kullanır.
 
 Porsche’de sabit Aerokit kanadının yerini alan spoyler oyun için özel ayarlandı. 72 km/sa hızda tek kademede açılır ve 64 km/sa hızda kapanır. Her hareket 0,7 saniye sürer. Spoyler yol tutuşunu değiştirmez.
 
@@ -30,10 +31,10 @@ Modelin hedef ölçüleri 4,686 m uzunluk, aynalarla 2,020 m genişlik, 1,442 m 
 
 `npm run verify:car` komutu Chrome'da gerçek geometri boyutlarını ve aks konumlarını denetler. Farklı bakış açılarını ve fren lambalarını karşılaştırmak için kareleri `test-results/car/` dizinine yazar.
 
-Gövde modelini değiştirdikten sonra `npm run thumbnails` ile altı araç kartının saydam WebP görsellerini yenile. Duraklatma menüsündeki Garaj kartı, seçili boya ile oyuncu seçimini onayladığında yeniden çizilir.
+Gövde modelini değiştirdikten sonra `npm run thumbnails` ile yedi araç kartının saydam WebP görsellerini yenile. Duraklatma menüsündeki Garaj kartı, seçili boya ile oyuncu seçimini onayladığında yeniden çizilir.
 
 ## Çok açılı model incelemeleri
 
-[Mercedes-Benz C 200](mercedes-references.md) · [BMW 320i ve Volkswagen Scirocco](euro-references.md) · [Ferrari SF90 Stradale ve Lamborghini Aventador](super-references.md) · [Porsche 911 Carrera](porsche-references.md)
+[Mercedes-Benz C 200](mercedes-references.md) · [BMW 320i ve Volkswagen Scirocco](euro-references.md) · [Ferrari SF90 Stradale ve Lamborghini Aventador](super-references.md) · [Porsche 911 Carrera](porsche-references.md) · [Tesla Model Y Juniper](../juniper/README.md)
 
 Stüdyoda ve araç seçim kartlarında aynı ışık düzeni kullanılıyor. Sürüş sırasında yansımalar için otomobilin çevresi altı yönden örnekleniyor. Stüdyo testinin sabit ışığı, geometri değişikliklerini önceki sürümle aynı koşullarda karşılaştırmaya yarar. Her modelin 11 perspektif görünüşü ile aynı ölçekte ön, arka, yan ve üst izdüşümleri alınır. Test ayrıca köşelerin ve yüzey normallerinin geçerli sayılardan oluştuğunu denetler.

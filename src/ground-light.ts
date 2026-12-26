@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import { curbPaint } from './seafront'
 import * as T from 'three'
 import { wear } from './materials'
@@ -17,7 +18,7 @@ export function groundLight(
   sandPattern: T.Texture,
 ) {
   const canvas = document.createElement('canvas')
-  const resolution = 768
+  const resolution = mobileRender ? 512 : 768
   canvas.width = canvas.height = resolution
   const ctx = canvas.getContext('2d')!
   const texture = new T.CanvasTexture(canvas)
@@ -25,10 +26,51 @@ export function groundLight(
   texture.generateMipmaps = false
   texture.minFilter = T.LinearFilter
   const center = new T.Vector2(Infinity, Infinity)
-  const buildingsPath = new Path2D(),
-    paths = new Path2D(),
-    edges = new Path2D()
+  // WebKit tessellates strokes outside the canvas as well. Keep complete
+  // paths for joins, but submit only those touching the 128 m contact map.
+  function layer() {
+    const all = new Path2D()
+    const pieces: { path: Path2D; left: number; right: number; top: number; bottom: number }[] = []
+    return {
+      add(points: Point[]) {
+        if (!mobileRender) return all
+        let left = Infinity,
+          right = -Infinity,
+          top = Infinity,
+          bottom = -Infinity
+        for (const [x, z] of points) {
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+          top = Math.min(top, z)
+          bottom = Math.max(bottom, z)
+        }
+        const path = new Path2D()
+        pieces.push({ path, left, right, top, bottom })
+        return path
+      },
+      nearby() {
+        if (!mobileRender) return all
+        const local = new Path2D()
+        // Allow 16 m beyond the texture for the widest stroke and lane offsets.
+        for (const p of pieces) {
+          if (
+            p.left > center.x + 80 ||
+            p.right < center.x - 80 ||
+            p.top > center.y + 80 ||
+            p.bottom < center.y - 80
+          )
+            continue
+          local.addPath(p.path)
+        }
+        return local
+      },
+    }
+  }
+  const walls = layer(),
+    lanes = layer(),
+    curbs = layer()
   for (const { points } of buildings) {
+    const buildingsPath = walls.add(points)
     points.forEach(([x, z], i) => (i ? buildingsPath.lineTo(x, z) : buildingsPath.moveTo(x, z)))
     buildingsPath.closePath()
   }
@@ -46,9 +88,11 @@ export function groundLight(
     }
   }
   for (const line of rims) {
+    const edges = curbs.add(line)
     line.forEach(([x, z], i) => (i ? edges.lineTo(x, z) : edges.moveTo(x, z)))
   }
   for (const [points, w] of tracks) {
+    const paths = lanes.add(points)
     for (let i = 1; i < points.length; i++) {
       const [x, z] = points[i - 1],
         [u, v] = points[i]
@@ -343,6 +387,9 @@ export function groundLight(
     ctx.setTransform(scale, 0, 0, scale, (64 - center.x) * scale, (64 - center.y) * scale)
     ctx.globalCompositeOperation = 'lighter'
     ctx.lineCap = ctx.lineJoin = 'round'
+    const buildingsPath = walls.nearby(),
+      paths = lanes.nearby(),
+      edges = curbs.nearby()
     for (const radius of [0.28, 0.66, 1.4, 2.6, 4.5, 7.6, 12]) {
       stroke(buildingsPath, radius * 2, radius > 3 ? '#0e0000' : radius < 0.7 ? '#460000' : '#2e0000')
     }

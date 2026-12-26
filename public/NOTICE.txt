@@ -295,3 +295,14 @@ https://sketchfab.com/3d-models/caac59c9b30c4c428a3116d3f7ec8748
 https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-137/caac59c9b30c4c428a3116d3f7ec8748.glb
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Adapted for the game: reduced textures, removed animations, seated pose and procedural steering.
+
+juniper.glb, garage/juniper.webp, art/juniper/Juniper.blend
+2025 Tesla Model Y by BloxBloger — https://sketchfab.com/BloxBloger
+https://sketchfab.com/3d-models/2025-tesla-model-y-619601e7800d418da5922c4fa7833f74
+CC BY-NC 4.0 — https://creativecommons.org/licenses/by-nc/4.0/
+Noncommercial use only. Ticari olmayan kullanımla sınırlıdır.
+Tesla Studio by aditano converted the OBJ to GLB, assigned materials and scaled it to metres.
+https://github.com/aditano/tesla-studio/blob/main/public/models/juniper/CREDITS.md
+Karasu changes include a new cabin, glass and lighting, simplified running gear,
+axle alignment, animated controls, local plates, a garage render and compression.
+The parked screen in the Blender scene includes the Karasu map. See world/ATTRIBUTION.txt.

@@ -164,3 +164,12 @@ test('touch retries suspended and interrupted audio without overriding mute', ()
   motor.start()
   assert.equal(attempts, 2)
 })
+
+test('Juniper skips ignition audio and the next combustion car starts normally', () => {
+  const { motor, drive, clicks } = fixture()
+  motor.tick(drive, 1, false, false, 'juniper', true, true)
+  assert.equal(clicks.length, 0)
+  motor.resetEngine()
+  motor.tick(drive, 1, false, false, 'bmw', true, true)
+  assert.equal(clicks.length, 1)
+})

@@ -4,11 +4,13 @@ import * as bmw from './cars/bmw.ts'
 import * as scirocco from './cars/scirocco.ts'
 import * as ferrari from './cars/ferrari.ts'
 import * as aventador from './cars/aventador.ts'
+import * as juniper from './cars/juniper.ts'
 import * as porsche from './cars/porsche.ts'
 import * as T from 'three'
 import type { Drive, Controls } from './drive'
 
 export type VehicleSpec = {
+  electric?: boolean
   id: string
   name: string
   generation: string
@@ -22,7 +24,7 @@ export type VehicleSpec = {
 }
 type Vehicle = { root: T.Group; update: (drive: Drive, input: Controls, dt: number) => void }
 type Model = { spec: VehicleSpec; createCar: (scene: T.Scene) => Vehicle }
-export const models: Model[] = [mercedes, bmw, scirocco, ferrari, aventador, porsche]
+export const models: Model[] = [mercedes, bmw, scirocco, ferrari, aventador, porsche, juniper]
 export const findModel = (id: string) => models.find((m) => m.spec.id === id) ?? models[0]
 
 export function paintCar(car: Vehicle, color: readonly string[]) {

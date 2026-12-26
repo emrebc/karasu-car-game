@@ -1,3 +1,4 @@
+import { mobileRender } from './mobile-render'
 import { buildSite66, west66, rowPlan, siteTrees, teachersSource } from './site66'
 import { buildCampus } from './campus'
 import { shopEntry, shopProfile, anonymousShop } from './shop-entries'
@@ -3811,7 +3812,7 @@ export function createCity(
             `
         #include <fog_fragment>
         #ifdef USE_FOG
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(425.,535.,vFogDepth));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(${mobileRender ? '230.,300.' : '425.,535.'},vFogDepth));
         #endif
       `,
           )
@@ -3850,9 +3851,8 @@ export function createCity(
     t.lod = -1
     active.delete(t)
   }
-  function build(t: Tile, detail: number) {
-    const blend = !!t.group
-    remove(t, blend)
+  // Keep the old tile live until the replacement is completely built.
+  function* build(t: Tile, detail: number) {
     const g = new T.Group()
     g.name = 'Yalı ' + t.i + '/' + t.j
     const l: Layers = {
@@ -3869,8 +3869,12 @@ export function createCity(
     for (const b of t.buildings) {
       if (b.house.id && landmarks.has(b.house.id)) continue
       buildHouse(l, b, b.background ? Math.min(detail, 1) : detail)
+      if (mobileRender) yield
     }
-    for (const p of t.props) streetProp(l, p, detail)
+    for (const p of t.props) {
+      streetProp(l, p, detail)
+      if (mobileRender) yield
+    }
     if (t.plants.length && addTrees) {
       const planting = new T.Group()
       g.add(planting)
@@ -3880,11 +3884,15 @@ export function createCity(
     l.labels.mesh(signage, g, false)
     l.fabric.mesh(cloth, g, detail === 2)
     l.displays.mesh(shopGlass, g, false)
+    if (mobileRender) yield
     l.solid.mesh(solid, g, detail === 2)
+    if (mobileRender) yield
     l.glass.mesh(glass, g, false, true)
     l.cutout.mesh(cutout, g, false)
     l.leaves.mesh(leaves, g, detail === 2)
     l.shade.mesh(shade, g, false)
+    const blend = !!t.group
+    remove(t, blend)
     transition(g, blend ? now.value : 1)
     t.lod = detail
     t.group = g
@@ -3894,7 +3902,8 @@ export function createCity(
   let lastX = Infinity,
     lastZ = Infinity
   const queue: { tile: Tile; level: number; distance: number }[] = []
-  function update(x: number, z: number) {
+  let pending: { tile: Tile; level: number; work: Generator } | undefined
+  function update(x: number, z: number, initial = false) {
     now.value = 2 + performance.now() * 0.001
     for (const [g, end] of retiring)
       if (now.value >= end) {
@@ -3906,30 +3915,37 @@ export function createCity(
       lastX = x
       lastZ = z
       const dist = (t: Tile) => Math.hypot((t.i + 0.5) * CELL - x, (t.j + 0.5) * CELL - z)
-      for (const t of active) if (dist(t) > 650) remove(t)
+      const horizon = mobileRender ? 380 : 610
+      const near = mobileRender ? 112 : 154
+      const middle = mobileRender ? 210 : 284
+      if (pending && dist(pending.tile) > horizon) pending = undefined
+      for (const t of active) if (dist(t) > horizon + 40) remove(t)
       for (let i = Math.floor(x / CELL) - 7; i <= Math.floor(x / CELL) + 7; i++)
         for (let j = Math.floor(z / CELL) - 7; j <= Math.floor(z / CELL) + 7; j++) {
           const t = tiles.get(id(i, j))
           if (!t) continue
           const d = dist(t)
-          if (d > 610) continue
-          const detail = d < 154 + (t.lod === 2 ? 38 : 0) ? 2 : d < 284 + (t.lod >= 1 ? 38 : 0) ? 1 : 0
+          if (d > horizon) continue
+          const detail = d < near + (t.lod === 2 ? 38 : 0) ? 2 : d < middle + (t.lod >= 1 ? 38 : 0) ? 1 : 0
+          if (pending?.tile === t) {
+            if (pending.level === detail) continue
+            pending = undefined
+          }
           if (detail !== t.lod) queue.push({ tile: t, level: detail, distance: d })
         }
       queue.sort((a, b) => b.distance - a.distance)
     }
-    const start = performance.now()
-    while (queue.length) {
-      const { tile: t, level } = queue.pop()!
-      build(t, level)
-      if (performance.now() - start > 2) break
+    const deadline = performance.now() + (mobileRender ? 1.35 : 2)
+    while (pending || queue.length) {
+      if (!pending) {
+        const { tile, level } = queue.pop()!
+        pending = { tile, level, work: build(tile, level) }
+      }
+      if (pending.work.next().done) pending = undefined
+      if (!initial && performance.now() >= deadline) break
     }
   }
-  update(world.spawn.x, world.spawn.z)
-  while (queue.length) {
-    const item = queue.pop()!
-    build(item.tile, item.level)
-  }
+  update(world.spawn.x, world.spawn.z, true)
   return { update, obstacles, plantRoots: plantRoots as readonly CityPlant[] }
 }
 

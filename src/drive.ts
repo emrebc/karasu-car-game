@@ -47,9 +47,17 @@ export class Drive {
   private shift = 0
   private walls = new Map<number, Wall[]>()
 
+  electric = false
   private wheelbase = 2.84
   private body = shell
-  setDimensions(spec: { front: number; length: number; wheelbase: number; width: number }) {
+  setDimensions(spec: {
+    front: number
+    length: number
+    wheelbase: number
+    width: number
+    electric?: boolean
+  }) {
+    this.electric = !!spec.electric
     this.wheelbase = spec.wheelbase
     this.body = shellFor(spec)
   }
@@ -84,7 +92,7 @@ export class Drive {
     this.lateralG = this.longitudinalG = this.throttle = this.brakeHold = this.rearLock = 0
     this.sliding = false
     this.shift = this.slip = this.travel = this.impact = 0
-    this.rpm = 850
+    this.rpm = this.electric ? 0 : 850
     this.gear = 1
   }
 
@@ -112,21 +120,27 @@ export class Drive {
     const brake = clamp(reverse ? input.throttle : input.brake, 0, 1)
     this.throttle += (pedal - this.throttle) * (1 - exp(-(pedal ? 9 : 20) * dt))
     this.shift = max(0, this.shift - dt)
-    if (!reverse && !this.shift) {
+    if (!this.electric && !reverse && !this.shift) {
       const old = this.gear
       if (s > gears[old - 1] * 0.97 && old < 6) this.gear++
       else if (old > 1 && s < gears[old - 2] * 0.77) this.gear--
       if (this.gear !== old) this.shift = 0.13
     }
-    const ratio = s / (reverse ? 13 : gears[this.gear - 1])
+    const ratio = s / (reverse ? 13 : this.electric ? 57 : gears[this.gear - 1])
     const crank = max(850 + this.throttle * 1450, ratio * 7500)
-    this.rpm += (min(7750, crank) - this.rpm) * (1 - exp(-16 * dt))
-    const torque =
-      (reverse ? -4.4 : 8.5 / (1 + 0.28 * (this.gear - 1))) *
-      (0.88 + 0.12 * sin(ratio * Math.PI)) *
-      clamp((1.04 - ratio) * 17, 0, 1)
+    // Single fixed reduction, torque-limited launch and a constant-power region.
+    // These are play-tuning values, not a homologated acceleration curve.
+    if (this.electric) this.rpm = s * 230
+    else this.rpm += (min(7750, crank) - this.rpm) * (1 - exp(-16 * dt))
+    const thrust = this.electric
+      ? reverse
+        ? -4.4
+        : min(7.15, 151 / max(1, s))
+      : (reverse ? -4.4 : 8.5 / (1 + 0.28 * (this.gear - 1))) * (0.88 + 0.12 * sin(ratio * Math.PI))
+    const torque = thrust * clamp((1.04 - ratio) * 17, 0, 1)
     const motor = input.handbrake || brake > 0.1 || this.shift > 0 ? 0 : this.throttle * torque
-    const drag = 0.00115 * s * s + 0.18 + (1 - this.throttle) * 0.62 + (onRoad ? 0 : 2 + 0.006 * s * s)
+    const coast = this.electric ? min(1.73, s * 1.32) : 0.62
+    const drag = 0.00115 * s * s + 0.18 + (1 - this.throttle) * coast + (onRoad ? 0 : 2 + 0.006 * s * s)
     // Rear tyre slip builds as the brake engages. Releasing the lever
     // restores lateral grip over a short roll-out, not in one physics tick.
     this.rearLock += (Number(input.handbrake) - this.rearLock) * (1 - exp(-dt * (input.handbrake ? 31 : 8)))
@@ -263,6 +277,7 @@ export class AutoStart {
   }
 
   step(drive: Drive, input: Controls, dt: number, onRoad: boolean) {
+    if (drive.electric && (input.throttle > 0 || input.brake > 0)) this.elapsed = this.duration
     if (this.running) {
       drive.step(input, dt, onRoad)
       return

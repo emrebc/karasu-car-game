@@ -227,3 +227,26 @@ test('First pedal cranks once, then drives only with a held pedal in either dire
     assert.ok(pedal === gas ? d.speed > 0 : d.speed < 0)
   }
 })
+
+test('Juniper starts immediately, stays in direct drive, coasts and reverses', () => {
+  const ev = new Drive(spawn, [])
+  const start = new AutoStart()
+  const shape = { front: 2.364, length: 4.794, width: 1.946, wheelbase: 2.9048 }
+  ev.setDimensions({ ...shape, electric: true })
+  ev.reset(spawn)
+  assert.equal(ev.rpm, 0)
+  start.step(ev, gas, 1 / 120, true)
+  assert.equal(start.running, true)
+  run(ev, gas, 6)
+  assert.equal(ev.gear, 1)
+  assert.ok(ev.speed > 28 && ev.rpm > 6000)
+  const speed = ev.speed
+  run(ev, { throttle: 0 }, 1)
+  assert.ok(speed - ev.speed > 2)
+  run(ev, brake, 5)
+  assert.ok(ev.speed < 0 && ev.gear === -1)
+  ev.setDimensions(shape)
+  ev.reset(spawn)
+  assert.equal(ev.electric, false)
+  assert.equal(ev.rpm, 850)
+})

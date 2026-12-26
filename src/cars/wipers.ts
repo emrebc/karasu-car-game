@@ -3,6 +3,7 @@ import * as T from 'three'
 // Lower edge y, edge curvature, glass rise per metre of sweep, handedness,
 // sweep radius, pivot x and passenger radius. Blade sizes approximate each glass profile.
 const glassFit: Record<string, number[]> = {
+  juniper: [1.079, 0.034, 0.462, 1, 0.717, -0.449, 0.573],
   mercedes: [0.961, 0, 0.438, 1, 0.65, -0.417, 0.585],
   bmw: [0.895, -0.014, 0.504, -1, 0.66, -0.43, 0.535],
   scirocco: [0.923, 0.038, 0.469, 1, 0.675, -0.438, 0.55],

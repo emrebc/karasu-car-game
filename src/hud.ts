@@ -81,7 +81,7 @@ export function hud(
   let last = -1
   function update(name: string, t: number) {
     const speed = String(Math.round(Math.abs(s.speed) * 3.6)),
-      gear = s.gear < 0 ? 'R' : String(s.gear)
+      gear = s.gear < 0 ? 'R' : s.electric ? 'D' : String(s.gear)
     for (const [id, value] of [
       ['speed', speed],
       ['gear', gear],
@@ -112,7 +112,7 @@ export function hud(
     mini.scale(1.35, 1.35)
     arrow(mini, 0)
     mini.restore()
-    const rpm = Math.min(8, s.rpm / 1000)
+    const rpm = Math.min(8, s.rpm / (s.electric ? 2000 : 1000))
     if (compact.matches) {
       meter.style.setProperty('--rpm', Math.round(rpm * 12.5) + '%')
       return
@@ -136,7 +136,7 @@ export function hud(
         dial.fillStyle = dial.strokeStyle
         dial.textAlign = 'center'
         dial.font = '500 33px "Barlow Condensed"'
-        dial.fillText(String(i / 10), x * 182, y * 182 + 11)
+        dial.fillText(String(((s.electric ? 2 : 1) * i) / 10), x * 182, y * 182 + 11)
       }
     }
     dial.beginPath()
