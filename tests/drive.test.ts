@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Drive, type Controls } from '../src/drive.ts'
+import { AutoStart, Drive, type Controls } from '../src/drive.ts'
 const spawn = { x: 0, z: 0, yaw: 0 }
 const gas = { throttle: 1, steer: 0, brake: 0, handbrake: false }
 const brake = { ...gas, throttle: 0, brake: 1 }
@@ -202,4 +202,28 @@ test('opposite lock arrests a handbrake slide within 0.18 seconds', () => {
       assert.ok(d.turnRate * steer < -0.25)
       assert.ok(Math.hypot(d.speed, d.lateralSpeed) < speed)
     }
+})
+
+test('First pedal cranks once, then drives only with a held pedal in either direction', () => {
+  const starter = new AutoStart()
+  const d = new Drive(spawn, [])
+  const idle = { ...gas, throttle: 0 }
+  for (const pedal of [gas, brake]) {
+    d.reset(spawn)
+    starter.reset()
+    const step = (input: Controls) => starter.step(d, input, 1 / 120, true)
+    step({ ...idle, steer: 1 })
+    assert.equal(d.rpm, 0)
+    step(pedal)
+    assert.ok(starter.active && !starter.running)
+    for (let i = 0; i < 70; i++) step(pedal)
+    assert.equal(d.speed, 0)
+    assert.equal(d.throttle, 0)
+    for (let i = 0; i < 60; i++) step(idle)
+    assert.ok(starter.running)
+    assert.equal(d.speed, 0)
+    assert.equal(d.rpm, 850)
+    for (let i = 0; i < 50; i++) step(pedal)
+    assert.ok(pedal === gas ? d.speed > 0 : d.speed < 0)
+  }
 })

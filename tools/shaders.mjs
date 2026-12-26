@@ -19,7 +19,7 @@ try {
   await page.waitForSelector('[data-ready]')
   await page.waitForSelector('#loading', { state: 'hidden' })
   await page.waitForSelector('#menu.setup[open]')
-  assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 5)
+  assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 6)
   await page.click('#settingsDone')
   await page.waitForSelector('#garage[open]')
   const sources = await page.evaluate(() => Array.from(window.sources))

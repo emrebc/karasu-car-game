@@ -11,5 +11,6 @@ __pycache__/
 *.blend2
 test-results/
 playwright-report/
-.agents/skills/
+.agents/skills/*
+!.agents/skills/karasu-*/
 play/

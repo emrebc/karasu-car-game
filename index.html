@@ -95,7 +95,10 @@
       </div>
       <div id="touch">
         <div><button data-key="KeyA">‹</button><button data-key="KeyD">›</button></div>
-        <div><button data-key="KeyS">Fren</button><button data-key="KeyW">Gaz</button></div>
+        <div class="pedals">
+          <button data-key="KeyS" aria-label="Fren"></button>
+          <button data-key="KeyW" aria-label="Gaz"></button>
+        </div>
       </div>
       <output id="notice"></output>
     </div>
@@ -164,7 +167,7 @@
               Hava durumu
               <div id="weather" role="group" aria-label="Hava durumu"></div>
             </div>
-            <div>
+            <div id="qualitySetting">
               Görüntü kalitesi
               <div id="quality" role="group" aria-label="Görüntü kalitesi"></div>
             </div>

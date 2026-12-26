@@ -1372,7 +1372,7 @@ for s in [-1, 1]:
 # Offline-only plate typography, replaced in the browser by the local canvas.
 for e, h, z in [(-1, 0.421, -2.194), (1, 0.812, 2.37)]:
     for text, x, y, size, ink in [
-        ("54 YL 054", 0.018, 0.002, 0.103, dark),
+        ("54 FB 054", 0.018, 0.002, 0.103, dark),
         ("TR", -0.235, -0.025, 0.026, plate),
     ]:
         ob = letters("Stüdyo • plaka", text, (x * e, h + y, z + e * 0.003), size, ink)

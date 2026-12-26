@@ -1,4 +1,5 @@
 import { build } from 'vite'
+import sharp from 'sharp'
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 const dir = '.local/portable'
 await build({
@@ -6,7 +7,7 @@ await build({
   build: {
     outDir: dir,
     emptyOutDir: true,
-    assetsInlineLimit: 100000,
+    assetsInlineLimit: (file, data) => file.endsWith('basis_transcoder.wasm') || data.length < 100000,
     rolldownOptions: { output: { codeSplitting: false } },
   },
 })
@@ -21,7 +22,7 @@ const entry = html.match(/<script type="module"[^>]* src="[^"]+"[^>]*><\/script>
 html = html.replace(entry, '').replace('</body>', () => entry + '</body>')
 const packed = {}
 const materials = (await readdir('public/materials'))
-  .filter((n) => n.endsWith('.jpg'))
+  .filter((n) => /\.(jpg|ktx2)$/.test(n))
   .sort()
   .map((n) => 'materials/' + n)
 const cars = (await readdir('public/garage')).filter((n) => n.endsWith('.webp')).map((n) => 'garage/' + n)
@@ -39,10 +40,19 @@ for (const name of [
   'ferrari.glb',
   'aventador.glb',
   'porsche.glb',
+  'world/koc.glb',
+  'world/ofis.glb',
   'world/surfaces.json',
   'world/yali.json',
 ]) {
-  packed[name] = (await readFile('public/' + name)).toString('base64')
+  // Only uncompressed fallback devices need the legacy photos.
+  const data =
+    name.startsWith('materials/') && name.endsWith('.jpg')
+      ? await sharp('public/' + name)
+          .jpeg({ quality: 83, chromaSubsampling: '4:4:4' })
+          .toBuffer()
+      : await readFile('public/' + name)
+  packed[name] = data.toString('base64')
 }
 await inline(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (s) => '<style>' + s + '</style>')
 await inline(
@@ -50,8 +60,19 @@ await inline(
   (s) => `<script type="module">
  window.karasuFiles={}
  for(const [name,base] of Object.entries(${JSON.stringify(packed)})){
-   const bytes=Uint8Array.from(atob(base),c=>c.charCodeAt(0))
-   window.karasuFiles[name]=URL.createObjectURL(new Blob([bytes]))
+   // Decode only the selected texture set. Keep a fast path for older WebKit.
+   Object.defineProperty(window.karasuFiles,name,{configurable:true,get(){
+     let bytes
+     if(Uint8Array.fromBase64) bytes=Uint8Array.fromBase64(base)
+     else {
+       const raw=atob(base)
+       bytes=new Uint8Array(raw.length)
+       for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+     }
+     const url=URL.createObjectURL(new Blob([bytes]))
+     Object.defineProperty(window.karasuFiles,name,{value:url})
+     return url
+   }})
  }
  ${s.replace(/<\/script/gi, '<\\/script')}
  </script>`,

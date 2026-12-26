@@ -55,3 +55,21 @@ San Luca'nın en belirgin üstünlüğü vitrin, tente ve sokak eşyalarının d
 - Üç aynanın gerçek yüzeyleri modelden ayrılıyor. Garajda stüdyo ortamını yansıtırlar. Sürüşte üçü de arkaya bakan tek kameranın farklı bölümlerini gösterir. Bağımsız göz konumu ve yakın mesafe paralaksı modellenmez. Arka görüntü otomatik yavaşlama veya ekonomik ayarda en çok 10 Hz, kokpit veya sanal aynada en çok 30 Hz, diğer durumlarda en çok 12 Hz yenilenir. Işınlanmada konum eşiği bu sınırlamayı kaldırır.
 - V ile üst aynayı aç. Yan şeritte yaklaşan araç soldaysa görüntünün solunda kalmalı. B ile arkaya bakarken sanal ayna gizlenir. Kamera değişimleri ve açık menülerin ardından aynı denemeyi yap.
 - Kaldırım kontrolünde önce tek ön tekerleği, ardından aynı taraftaki arka tekerleği 11,5 cm bordüre çıkar. Tekerlerin temas gölgelerini ve araç içinden gövde yatışını izle. Trafik ayrı örneklenmiş geometriler kullanır.
+
+## 26 Aralık 2026 • Yalı işletme cepheleri
+
+[İki Blender modeli ve üç bina referansı](../art/city/visual-references.md) mevcut OSM izlerini kullanıyor. Model dosyalarına başlangıçta erişilir. 630 m dışında iki sahne de gizlenir. 175 m içinde metal, korkuluk camı ve bitki ayrıntıları, 115 m içinde opak yüzeylerin gölgeleri, 65 m içinde yaprak dokulu dallar görünür. Giydirme camlarda araç kamerasının çevre haritası paylaşılır. Bina bazında ayrı bir yansıma çekimi yapılmadığı için özellikle yandan ve uzaktan bakıldığında yansıma yaklaşık kalır. Sıva aşınması, şeritlerden gelen ışık ve yeşil bitki aydınlatması yüzey gölgelendiricisinde hesaplanır.
+
+Genel dükkânların sekiz işlevine ait dörder düzen, ortak vitrin atlasından gelir. Duvar, tavan, tezgâh ve mobilyalar görüş açısına göre farklı miktarlarda kayar. Pencere ve vitrinlerin ardı girilebilir bir oyun mekânı olarak tasarlanmadı.
+
+### Varış denemesi
+
+Chrome, WebGL 2, Apple M4, 16 GB, 1440 × 810, otomatik kalite, yağmur sonrası. Çevrimdışı HTML paketinde harita aramasından ışınlanıldı. Araç dururken 2,1 saniye beklendi, sonraki iki saniyede tarayıcının çizim çağrıları sayıldı. Çizim ve üçgen sütunları tek karedeki tüm geçişleri içerir. Bunlar donanımlar arası performans hedefi olarak kullanılmamalı.
+
+| Hedef | Varış yolu | FPS | Çizim çağrısı | Üçgen |
+| --- | --- | ---: | ---: | ---: |
+| Koç Otel | 104. Sokak | 60 | 606 | 3.822.629 |
+| Filizfidanoğlu Merkez Ofis | Doğu Karadeniz Cd. | 54 | 515 | 3.203.294 |
+| Little Caesars | Doğu Karadeniz Cd. | 54 | 507 | 2.915.966 |
+
+Takip kamerası bu üç noktada cepheye döner. Gaz ve fren girdisiyle yaklaşık yarım saniyede normal görüşe döner. Otel için karşıdaki ağacın kamerayı kapatmadığı yol noktası, ofis için adresteki cadde seçildi. İşaretçilerin konumları değiştirilmedi.

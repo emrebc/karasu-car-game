@@ -22,7 +22,7 @@ try {
     await page.waitForSelector('[data-ready]')
     await page.waitForSelector('#loading', { state: 'hidden' })
     await page.waitForSelector('#menu.setup[open]')
-    assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 5)
+    assert.equal(await page.locator('#settings [role=group] [aria-pressed=true]').count(), 6)
     await page.click('#settingsDone')
     await page.waitForSelector('#garage[open]')
   }
@@ -35,9 +35,18 @@ try {
     await page.screenshot({ path: dir + '/' + name + '.jpg', quality: 94 })
   }
   await shot('start')
+  const plate = page.locator('#plateInput')
+  assert.equal(await plate.inputValue(), '54 FB 054')
+  await plate.fill('34 çığ 1234')
+  await press('ArrowLeft')
+  assert.equal(await plate.inputValue(), '34 CIG 123')
+  await press('Enter')
+  await shot('plate')
   await page.click('#nextCar')
   assert.equal(await page.getAttribute('#choices [aria-pressed=true]', 'data-car'), 'bmw')
+  assert.equal(await plate.inputValue(), '54 FB 054')
   await page.click('#previousCar')
+  assert.equal(await plate.inputValue(), '34 CIG 123')
   assert.ok(
     await page
       .locator('#choices img')
@@ -92,6 +101,9 @@ try {
     assert.ok(!(await page.isVisible('#menu')))
     const active = await inspect()
     assert.equal(active.vehicle, id)
+    assert.equal(active.plate, id === 'mercedes' ? '34 CIG 123' : '54 FB 054')
+    assert.equal(active.running, false)
+    assert.equal(active.rpm, 0)
     assert.equal(active.paint, pick)
     await page.keyboard.down('w')
     await page.waitForFunction(() => window.inspectDrive().speed > 2)
@@ -115,7 +127,11 @@ try {
     assert.equal(await page.locator('#swatches button').first().getAttribute('aria-pressed'), 'true')
   }
   await page.click('[data-car=mercedes]')
+  assert.equal(await plate.inputValue(), '34 CIG 123')
   await shot('mobile')
+  await plate.fill('')
+  await press('Enter')
+  assert.equal(await plate.inputValue(), '54 FB 054')
   assert.ok(
     await page.evaluate(() =>
       ['garage', 'choices', 'swatches'].every((id) => {

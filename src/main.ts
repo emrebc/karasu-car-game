@@ -451,7 +451,13 @@ export async function init(stage: (n: number, text: string) => void) {
     drag = false
     if (ready && !menu.open && !garage.visible()) show('pauseHome')
   })
-  window.addEventListener('pointerdown', () => audio.start())
+  const unlockAudio = () => audio.start()
+  window.addEventListener('pointerdown', unlockAudio)
+  // Touch activation may only be granted on release.
+  window.addEventListener('touchend', unlockAudio, { capture: true, passive: true })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audio.ctx) audio.start()
+  })
   view.onpointerdown = (e) => {
     view.setPointerCapture(e.pointerId)
     drag = true

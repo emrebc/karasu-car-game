@@ -362,13 +362,24 @@ export class Motor {
   }
   start() {
     if (!this.enabled) return
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume()
-      return
+    if (!this.ctx) {
+      // Request media playback routing on mobile Safari when supported.
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      try {
+        if (session) session.type = 'playback'
+      } catch {
+        // The embedding browser may restrict audio session changes.
+      }
+      this.ctx = new AudioContext()
+      this.mix = engineGraph(this.ctx)
+      this.ui = effects(this.ctx)
     }
-    this.ctx = new AudioContext()
-    this.mix = engineGraph(this.ctx)
-    this.ui = effects(this.ctx)
+    // Safari can also report an interrupted context after switching apps.
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
+      void this.ctx.resume().catch(() => {
+        // Retry on the next user gesture.
+      })
+    }
   }
   tick(
     s: Drive,

@@ -114,12 +114,53 @@ test('starter plays once per ignition, has a finite tail and preserves timing ac
     const { motor, clicks, drive } = fixture(rate)
     for (const running of [false, true, true, true, false, false, true])
       motor.tick(drive, 0, false, false, 'bmw', true, running)
-    assert.equal(clicks.length, 3)
-    assert.equal(clicks[0], clicks[2])
+    assert.equal(clicks.length, 2)
+    assert.equal(clicks[0], clicks[1])
     const pcm = clicks[0]
     assert.ok(Math.abs(pcm.length / rate - 1.08) < 0.001)
     assert.ok(pcm.every((v) => Number.isFinite(v) && Math.abs(v) <= 1))
     assert.ok(pcm.some((v) => Math.abs(v) > 0.4))
     assert.ok(Math.abs(pcm.at(-1)!) < 0.001)
   }
+})
+
+test('Changing car selects a distinct ignition recording and reuses it on return', () => {
+  const { motor, clicks, drive } = fixture(48000)
+  for (const id of ['bmw', 'mercedes', 'aventador', 'bmw']) {
+    motor.tick(drive, 0, false, false, id, true, false)
+    motor.tick(drive, 0, false, false, id, true, true)
+  }
+  const starts = clicks.filter((pcm) => pcm.length > 48000)
+  assert.equal(starts.length, 4)
+  assert.equal(new Set(starts).size, 3)
+  assert.equal(starts[0], starts[3])
+  for (const pcm of starts) {
+    assert.ok(pcm.some((v) => Math.abs(v) > 0.4))
+    assert.ok(Math.abs(pcm.at(-1)!) < 0.001)
+  }
+})
+
+test('touch retries suspended and interrupted audio without overriding mute', () => {
+  const { motor } = fixture()
+  let attempts = 0
+  const context = motor.ctx!
+  Object.assign(context, {
+    state: 'suspended',
+    async resume() {
+      attempts++
+    },
+  })
+  motor.start()
+  assert.equal(attempts, 1)
+  Object.assign(context, { state: 'interrupted' })
+  motor.enabled = false
+  motor.start()
+  assert.equal(attempts, 1)
+  motor.enabled = true
+  motor.start()
+  assert.equal(attempts, 2)
+  assert.equal(motor.ctx, context)
+  Object.assign(context, { state: 'running' })
+  motor.start()
+  assert.equal(attempts, 2)
 })

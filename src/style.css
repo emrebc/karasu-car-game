@@ -289,15 +289,21 @@ footer {
   flex-wrap: wrap;
 }
 @media (pointer: coarse), (max-width: 760px) {
+  #qualitySetting,
   #guide {
     display: none;
+  }
+  #hud {
+    --control-base: max(12px, env(safe-area-inset-bottom));
+    --control-right: max(14px, env(safe-area-inset-right));
   }
   #touch {
     position: absolute;
     display: flex;
-    bottom: 16px;
-    left: 14px;
-    right: 14px;
+    bottom: var(--control-base);
+    left: max(14px, env(safe-area-inset-left));
+    right: var(--control-right);
+    align-items: flex-end;
     justify-content: space-between;
   }
   #touch div {
@@ -305,8 +311,10 @@ footer {
     gap: 8px;
   }
   #touch button {
-    width: 62px;
+    width: min(62px, 18vw);
     height: 55px;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
     border-radius: 15px;
     border: 1px solid #fff6;
     background: #141b2199;
@@ -317,9 +325,89 @@ footer {
   #touch button:active {
     background: #c79326;
   }
-  #meter,
+  #touch .pedals {
+    align-items: flex-end;
+    gap: 4px;
+  }
+  #touch .pedals button {
+    --accent: #ff857a;
+    width: min(76px, 22vw);
+    height: 58px;
+    position: relative;
+    border: 0;
+    background: transparent;
+  }
+  #touch .pedals [data-key='KeyW'] {
+    --accent: var(--gold);
+    width: min(56px, 16vw);
+    height: 74px;
+  }
+  #touch .pedals button::before {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border: 1px solid #ffffff85;
+    border-radius: 10px;
+    background:
+      repeating-linear-gradient(#ffffff90 0 2px, transparent 2px 7px) center / 54% 16px no-repeat,
+      #0b151e80;
+    box-shadow: inset 0 -2px var(--accent);
+    transition: scale 80ms;
+  }
+  #touch .pedals [data-key='KeyW']::before {
+    background-size: 50% 30px, auto;
+    transform: skew(-5deg);
+  }
+  #touch .pedals button:active::before {
+    scale: 0.93;
+    border-color: var(--accent);
+    background-color: #0b151ec9;
+  }
+  #meter {
+    right: calc(var(--control-right) + 10px);
+    bottom: calc(var(--control-base) + 74px);
+    width: 104px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: #0b151e85;
+    box-shadow: none;
+    padding-bottom: 2px;
+  }
+  #dial {
+    display: none;
+  }
+  #meter::after {
+    content: '';
+    position: absolute;
+    inset: auto 10px 3px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--gold) var(--rpm, 0%), #fff3 0);
+  }
+  #gear, #speed, .unit {
+    position: static;
+    transform: none;
+  }
+  #gear {
+    font-size: 10px;
+    min-width: 16px;
+    border-radius: 4px;
+  }
+  #speed {
+    font-size: 24px;
+    min-width: 30px;
+  }
+  .unit {
+    font-size: 8px;
+    letter-spacing: 0.04em;
+  }
   #mapOpen {
-    bottom: 85px;
+    bottom: calc(var(--control-base) + 69px);
   }
   :root {
     --meter: clamp(100px, 23vh, 148px);

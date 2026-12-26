@@ -18,7 +18,9 @@ export function hud(
   travel: (target: ReturnType<typeof near>, selected?: Spot) => void,
 ) {
   const mini = canvas('mini'),
-    dial = canvas('dial')
+    dial = canvas('dial'),
+    meter = el('meter'),
+    compact = matchMedia('(pointer: coarse), (max-width: 760px)')
   const raster = document.createElement('canvas')
   const scale = 0.8,
     ox = 2700,
@@ -110,11 +112,15 @@ export function hud(
     mini.scale(1.35, 1.35)
     arrow(mini, 0)
     mini.restore()
+    const rpm = Math.min(8, s.rpm / 1000)
+    if (compact.matches) {
+      meter.style.setProperty('--rpm', Math.round(rpm * 12.5) + '%')
+      return
+    }
     dial.clearRect(0, 0, 540, 540)
     dial.save()
     dial.translate(270, 270)
     const angle = (n: number) => Math.PI * (0.75 + (n * 1.5) / 8)
-    const rpm = Math.min(8, s.rpm / 1000)
     for (let i = 0; i <= 80; i++) {
       const a = angle(i / 10),
         x = Math.cos(a),

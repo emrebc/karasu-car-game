@@ -57,7 +57,7 @@
           }
         }
         const { x: width, y: height, z: length } = bounds.getSize(new T.Vector3())
-        const face = car.root.getObjectByName('TR • 54 YL 054')
+        const face = car.root.getObjectByName('TR plaka')
         const vertices = face.geometry.attributes.position
         const plates = new Set()
         for (let i = 0; i < vertices.count; i++) plates.add(vertices.getZ(i) < 0 ? 'front' : 'rear')

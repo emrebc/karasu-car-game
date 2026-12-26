@@ -63,8 +63,8 @@ test('Street View uses road coordinates in lat/lon order and looks towards the s
 test('Local street labels fill gaps without overriding mapped names or moving roads', () => {
   const { roads } = JSON.parse(readFileSync('public/world/yali.json'))
   const additions = roads.filter((r) => labelRoad(r) !== r)
-  assert.equal(additions.length, 15)
-  assert.equal(new Set(additions.map((r) => labelRoad(r).name)).size, 12)
+  assert.equal(additions.length, 16)
+  assert.equal(new Set(additions.map((r) => labelRoad(r).name)).size, 13)
   for (const r of additions) {
     const result = labelRoad(r)
     assert.ok(!r.name && result.nameSource.startsWith('local:'))

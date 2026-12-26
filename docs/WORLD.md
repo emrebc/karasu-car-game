@@ -11,3 +11,7 @@ Doğu Karadeniz Caddesi için [Haziran](https://www.mapillary.com/app/?pKey=8176
 `src/map/directory.json` için 25 Aralık 2026 tarihinde [Karasu Belediyesi arsa rayiç değeri sorgusunda](https://www.turkiye.gov.tr/karasu-belediyesi-arsa-rayic-degeri-sorgulama-v2) YALI seçildi. “Tümü” seçeneği dışındaki 250 yol adı Türkçe sıralandı. Bu listede geometri ve kapı numarası yok. Adın yol geometrisiyle eşleştirilmesi için noktalama, büyük harf ve cadde/sokak ekleri normalize edilir. Başarısız eşleştirmeler yalnızca arama sonucunda yer alır.
 
 Seçilen binanın yüzeyinde turuncu vurgu, yakın yolda sarı halka gösterilir. Bir yerin koordinatı tek başına bir binaya tabela yerleştirmeye yetmez. [Panorama deneyi](../tools/panorama/README.md) oyunun dışında çalışır.
+
+## Yalı araştırması
+
+[Kaynak ve yöntem](YALI-RESEARCH.md) ek verileri özetler. Oyun açılırken 268 temel konumla 19 ek kayıt birleştirilir. [Bina denetimi](FOOTPRINTS.md) daha sonra uygulanır. [Görsel inceleme](YERLER.md) ve [66 Evler dosyası](66-EVLER.md) tahmini ayrıntıları belirtir. SATSO kayıtları sadece dizindedir. Koç Otel adı ve beş kat yorumu src/map/survey.ts içinde uygulanır. Kaynak harita yeniden üretildiğinde iki mimari modelin binası ve kenar sırası kontrol edilmelidir. [Model belgeleri](../art/city/visual-references.md) güncel görsel dayanakları ve model üretim komutlarını içerir.
