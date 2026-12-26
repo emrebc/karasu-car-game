@@ -48,6 +48,9 @@ export const facades = new Map<number, FacadeProfile>([
   [-16815, corner],
   // https://www.mapillary.com/app/?pKey=3856098444513171
   [-69998, { finish: 'plaster', shell: 0xe3c2a7, trim: 0xa87865, fascia: 0x724438 }],
+  // Opening photograph, 2021. Upper storeys and shop dimensions remain estimates.
+  // https://www.gastronomidergisi.com/haber/little-caesars-sakarya-daki-3-uncu-subesini-karasu-da-acti
+  [991193771, { finish: 'plaster', shell: 0xe3ddcf, trim: 0x635449, fascia: 0x29282e, enclosed: true }],
   // https://www.filizfidanoglu.net/sayfa/hakkimizda
   [1308588666, { finish: 'office', shell: 0xcfb7a3, trim: 0x4f4842, fascia: 0xab3136 }],
   // https://www.enuygun.com/otel/detay/koc-hotel-429745/

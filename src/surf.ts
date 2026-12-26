@@ -149,21 +149,34 @@ export function tidalSand(scene: T.Scene, water: T.ShaderMaterial) {
     s.fragmentShader =
       'varying vec2 shoreCoord;\n' +
       shoreGLSL +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
+      s.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
       vec2 q=shoreCoord;
       float sandD=abs(bank(q));
       vec2 a=vec2(dot(q,vec2(.899,.438)),dot(q,vec2(.438,-.899)));
       vec4 clumps=turbulence(a*.77);
       vec4 marks=turbulence(a*vec2(.35,2.4));
       float wet=1.-smoothstep(2.1,4.8,sandD+clumps.x+.33*sin(q.x*.43));
-      outgoingLight*=vec3(.91,.89,.86)*(.89+.17*clumps.b+.09*marks.x);
-      outgoingLight*=1.-wet*.52;
+      // Fade wind ridges as the projected wavelength falls below two pixels.
+      float phase=17.*a.y+4.*marks.y+5.*clumps.b;
+      float ridgeFade=(1.-smoothstep(.8,3.,fwidth(phase)))*(1.-wet);
+      vec3 along=viewMatrix[0].xyz*.438-viewMatrix[2].xyz*.899;
+      normal=normalize(normal+along*(.088*cos(phase)*ridgeFade));
+      diffuseColor.rgb*=vec3(.91,.89,.86)*(.89+.17*clumps.b+.09*marks.x+.045*sin(phase)*ridgeFade);
+      diffuseColor.rgb*=1.-wet*.54;
+      roughnessFactor=mix(roughnessFactor,.24+.12*marks.g,wet);
+    `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
       outgoingLight=runup(outgoingLight,q,bank(q));
       #include <opaque_fragment>
     `,
-      )
+        )
   }
 }
 
@@ -185,9 +198,10 @@ export function dunes(scene: T.Scene, water: T.ShaderMaterial) {
       clockSea,
       nightSurf,
       sandTex: { value: sand.material.map },
+      drySand: { value: sand.material.color },
     })
     s.fragmentShader =
-      'uniform sampler2D sandTex;\n' +
+      'uniform sampler2D sandTex; uniform vec3 drySand;\n' +
       shoreGLSL +
       s.fragmentShader
         .replace(
@@ -197,7 +211,7 @@ export function dunes(scene: T.Scene, water: T.ShaderMaterial) {
      vec4 drifts=turbulence(groundXZ*.136);
      float inland=dunesD+8.*drifts.r+6.*drifts.g+3.*turbulence(groundXZ*1.14).a;
      float dune=1.-smoothstep(39.,56.,inland);
-     vec3 grit=texture2D(sandTex,groundXZ/9.).rgb;
+     vec3 grit=texture2D(sandTex,groundXZ/9.).rgb*drySand;
      vec3 tint=mix(vec3(1.),vec3(.9,.86,.79),smoothstep(7.,36.,dunesD));
      vec3 sandTint=grit*tint*(.73+.37*deposits+.14*grains.g)*(.82+.1*drifts.y+.08*grains.g);
      diffuseColor.rgb=mix(diffuseColor.rgb,sandTint,dune);

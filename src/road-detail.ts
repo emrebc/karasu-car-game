@@ -24,56 +24,140 @@ export function roadDetail(scene: T.Scene, roads: Road[]) {
     g.fillStyle = col
     g.fill()
   }
+  // Bolt recesses in the worn cast-iron rim.
+  g.save()
+  for (let k = 0; k < 8; k++) {
+    g.rotate(Math.PI / 4)
+    for (const [dy, rad, col] of [
+      [0, 7, '#191919'],
+      [-1, 4.3, '#817d74'],
+      [1, 3.2, '#464644'],
+    ] as const) {
+      g.beginPath()
+      g.arc(215, dy, rad, 0, Math.PI * 2)
+      g.fillStyle = col
+      g.fill()
+    }
+  }
+  g.restore()
   g.rotate(0.68)
   for (let i = -180; i <= 180; i += 24)
     for (let j = -180; j <= 180; j += 24) {
       if (Math.hypot(i, j) > 186) continue
-      g.fillStyle = '#696967'
+      g.fillStyle = '#1e2224'
       g.fillRect(i - 8, j - 8, 14, 14)
-      g.fillStyle = '#282928'
-      g.fillRect(i - 7, j - 6, 13, 12)
+      g.fillStyle = '#989790'
+      g.fillRect(i - 7, j - 9, 13, 12)
+      g.fillStyle = '#565856'
+      g.fillRect(i - 7, j - 7, 13, 11)
     }
   for (const x of [-154, 154]) {
     g.fillStyle = '#191b1c'
     g.fillRect(x - 14, -25, 28, 50)
   }
   g.restore()
-  for (let n = 0; n < 7; n++) {
-    g.beginPath()
-    let x = 590 + r() * 200
-    for (let y = 18 + r() * 180; y < 482; y += 6 + r() * 12) {
-      x = Math.max(530, Math.min(1000, x + r() * 28 - 10))
-      g.lineTo(x, y)
-    }
-    g.lineWidth = n ? 1.8 : 5
-    g.strokeStyle = n ? '#14151699' : '#1d191bcd'
-    g.stroke()
+  // A fractured longitudinal joint. Vary the width along its length and
+  // let shorter hairlines die out beside the tar seal.
+  g.lineJoin = g.lineCap = 'round'
+  function seal(path: Path2D, width: number) {
+    g.save()
+    g.lineWidth = width * 3
+    g.strokeStyle = '#423f3d53'
+    g.stroke(path)
+    g.translate(0, width * 0.65)
+    g.lineWidth = width * 0.8
+    g.strokeStyle = '#b0a99e77'
+    g.stroke(path)
+    g.translate(0, -width * 0.65)
+    g.lineWidth = width
+    g.strokeStyle = '#18181beb'
+    g.stroke(path)
+    g.restore()
   }
-  g.fillStyle = '#20212772'
+  let seamY = 281
+  for (let i = 0; i < 8; i++) {
+    const path = new Path2D()
+    let x = 536 + i * 58
+    path.moveTo(x, seamY)
+    for (let j = 0; j < 8; j++) {
+      x += 7.25
+      seamY += r() * 24 - 12 + (0.5 - r()) * 8 + (256 - seamY) * 0.033
+      path.lineTo(x, seamY)
+    }
+    seal(path, i === 0 || i === 7 ? 2 : 3 + r() * 4)
+    if (i === 7) continue
+    const branch = new Path2D()
+    branch.moveTo(x, seamY)
+    const direction = r() > 0.5 ? 1 : -1
+    let y = seamY
+    for (let j = 0; j < 9; j++) {
+      y += direction * r() * 22
+      if (y < 23 || y > 489) break
+      x += r() * 10 - 4
+      branch.lineTo(x, y)
+    }
+    seal(branch, 1 + r())
+  }
+  // Saw-cut repair, with a ragged aggregate border and bitumen joints.
+  const patch = new Path2D()
+  for (const [x, y, dx, dy] of [
+    [35, 549, 1, 0],
+    [477, 549, 0, 1],
+    [477, 991, -1, 0],
+    [35, 991, 0, -1],
+  ]) {
+    for (let a = 0; a < 442; a += 3 + r() * 8) {
+      const chip = (r() - 0.5) * 8 + (r() < 0.07 ? 11 : 0)
+      patch.lineTo(x + a * dx + dy * chip, y + a * dy - dx * chip)
+    }
+  }
+  patch.closePath()
+  g.save()
+  g.clip(patch)
+  g.fillStyle = '#292a2cbc'
   g.fillRect(16, 528, 480, 480)
-  g.strokeStyle = '#14181b88'
-  g.lineWidth = 3
-  g.strokeRect(17, 529, 478, 478)
-  for (let i = 0; i < 14500; i++) {
-    g.fillStyle = r() > 0.5 ? '#bbbbbb36' : '#0000003b'
-    g.fillRect(13 + r() * 482, 526 + r() * 482, r() * 4, r() * 5)
+  for (let i = 0; i < 31000; i++) {
+    g.fillStyle = r() > 0.5 ? '#bfbdb533' : '#08080945'
+    g.fillRect(13 + r() * 482, 526 + r() * 482, 1 + r() * 3, 1 + r() * 3)
   }
-  g.fillStyle = '#d99c36'
-  g.fillRect(521, 521, 494, 494)
-  for (let i = 0; i < 18; i++)
-    for (let j = 0; j < 12; j++) {
-      const x = 534 + i * 27.4,
-        y = 541 + j * 41
-      g.fillStyle = '#96642b'
-      g.fillRect(x - 6, y - 8, 12, 20)
-      g.fillStyle = '#f2c15c'
-      g.fillRect(x - 6, y - 10, 12, 17)
+  g.restore()
+  seal(patch, 5)
+  // The tactile strip is 1.78 × .76 m. Draw in metres so the raised studs
+  // stay circular when the square atlas cell is laid onto the crossing.
+  g.save()
+  g.translate(522, 522)
+  g.scale(492 / 1.78, 492 / 0.76)
+  g.fillStyle = '#65533b'
+  g.fillRect(0, 0, 1.78, 0.76)
+  const tileWidth = 1.78 / 6
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 2; j++) {
+      g.fillStyle = (i + 2 * j) % 3 === 0 ? '#cb9337' : '#d99c36'
+      g.fillRect(i * tileWidth + 0.004, j * 0.38 + 0.005, tileWidth - 0.008, 0.37)
     }
+  }
+  for (let i = 0; i < 30; i++) {
+    for (let j = 0; j < 12; j++) {
+      const x = ((i + 0.5) * 1.78) / 30,
+        y = ((j + 0.5) * 0.76) / 12
+      g.beginPath()
+      g.arc(x, y + 0.0035, 0.017, 0, Math.PI * 2)
+      g.fillStyle = '#925b27'
+      g.fill()
+      g.beginPath()
+      g.arc(x, y - 0.002, 0.015, 0, Math.PI * 2)
+      g.fillStyle = '#efbc53'
+      g.fill()
+    }
+  }
+  g.restore()
   const vertices: number[] = [],
     uv: number[] = [],
     indices: number[] = []
   function stamp(x: number, z: number, c: number, d: number, w: number, h: number, tile: number, y = 0.004) {
     const k = vertices.length / 3
+    const flipX = tile === 1 && r() < 0.5
+    const flipY = tile === 1 && r() < 0.5
     for (const [u, v] of [
       [0, 0],
       [0, 1],
@@ -81,13 +165,16 @@ export function roadDetail(scene: T.Scene, roads: Road[]) {
       [1, 0],
     ]) {
       vertices.push(x + c * w * (u - 0.5) - d * h * (v - 0.5), y, z + d * w * (u - 0.5) + c * h * (v - 0.5))
-      uv.push(((tile % 2) + 0.02 + u * 0.96) / 2, 1 - (Math.floor(tile / 2) + 0.02 + v * 0.96) / 2)
+      uv.push(
+        ((tile % 2) + 0.02 + (flipX ? 1 - u : u) * 0.96) / 2,
+        1 - (Math.floor(tile / 2) + 0.02 + (flipY ? 1 - v : v) * 0.96) / 2,
+      )
     }
     indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
   for (const road of roads) {
     if (road.width < 4) continue
-    let next = 12 + 40 * r()
+    let next = 9 + 26 * r()
     for (let i = 1; i < road.points.length; i++) {
       const [x, z] = road.points[i - 1],
         [u, v] = road.points[i]
@@ -95,10 +182,10 @@ export function roadDetail(scene: T.Scene, roads: Road[]) {
       if (!length) continue
       const c = (u - x) / length,
         d = (v - z) / length
-      for (; next < length; next += 32 + 55 * r()) {
+      for (; next < length; next += 20 + 31 * r()) {
         const tile = Math.floor(r() * 3),
-          side = (r() < 0.5 ? -1 : 1) * road.width * 0.24
-        const w = tile === 0 ? 0.78 : 1.1 + r() * 2.3,
+          side = (r() < 0.5 ? -1 : 1) * road.width * (0.13 + 0.15 * r())
+        const w = tile === 0 ? 0.78 : tile === 1 ? 3.1 + r() * 3.5 : 0.61 + r() * 2.4,
           h = tile === 0 ? 0.78 : Math.min(road.width * 0.39, 1.25 + r())
         if (tile && Math.min(next, length - next) < w * 0.5) continue
         stamp(x + c * next - d * side, z + d * next + c * side, c, d, w, h, tile)

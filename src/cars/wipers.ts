@@ -1,14 +1,14 @@
 import * as T from 'three'
 
 // Lower edge y, edge curvature, glass rise per metre of sweep, handedness,
-// blade span, pivot x. Measured from the individual GLB windshield sections.
+// sweep radius, pivot x and passenger radius. Blade sizes approximate each glass profile.
 const glassFit: Record<string, number[]> = {
-  mercedes: [0.961, 0, 0.438, 1, 0.689, -0.417],
-  bmw: [0.895, -0.014, 0.504, -1, 0.698, -0.43],
-  scirocco: [0.923, 0.038, 0.469, 1, 0.703, -0.438],
-  ferrari: [0.726, 0.048, 0.366, 1, 0.66, -0.391],
-  aventador: [0.784, 0.065, 0.31, 1, 0.707, -0.417],
-  porsche: [0.858, -0.09, 0.484, 1, 0.622, -0.396],
+  mercedes: [0.961, 0, 0.438, 1, 0.65, -0.417, 0.585],
+  bmw: [0.895, -0.014, 0.504, -1, 0.66, -0.43, 0.535],
+  scirocco: [0.923, 0.038, 0.469, 1, 0.675, -0.438, 0.55],
+  ferrari: [0.726, 0.048, 0.366, 1, 0.635, -0.391, 0.515],
+  aventador: [0.784, 0.065, 0.31, 1, 0.675, -0.417, 0.56],
+  porsche: [0.858, -0.09, 0.484, 1, 0.62, -0.396, 0.535],
 }
 
 // Rasterise the forward-most glass surface into a small heightfield once.
@@ -72,10 +72,10 @@ function heightfield(glass: T.Mesh[], base: number) {
 }
 
 export function wipers(glass: T.Mesh[], id: string) {
-  const [base, bow, rise, hand, span, pivot] = glassFit[id]
+  const [base, bow, rise, hand, span, pivot, passenger] = glassFit[id]
   const shape = new T.Vector4(base, bow, rise, hand)
   const left = new T.Vector4(pivot, 0.067, span, 1.7)
-  const right = new T.Vector4(0.058, 0.028, 0.535, 1.62)
+  const right = new T.Vector4(0.058, 0.028, passenger, 1.62)
   const sample = heightfield(glass, base)
   const geometry = new T.BufferGeometry()
   const faces: number[] = []
@@ -86,8 +86,9 @@ export function wipers(glass: T.Mesh[], id: string) {
     [0, 0.024, 0.026, 0.033, 3],
     [0.01, 0.38, 0.008, 0.014, 12],
     [0.35, 0.407, 0.015, 0.02, 3],
-    [0.075, 0, 0.005, 0.009, 24],
+    [0.105, 0, 0.005, 0.009, 24],
   ]
+  const inner = 0.105
   for (let side = 0; side < 2; side++)
     for (const [, , , , n] of sections) {
       const start = count
@@ -138,10 +139,15 @@ export function wipers(glass: T.Mesh[], id: string) {
       const angle = 0.026 + amount * blade.w,
         cs = Math.cos(angle),
         sn = Math.sin(angle)
+      // Centre each hinge on its own rubber strip.
+      const hinge = (inner + blade.z) * 0.5
       for (const [start, end, width, height, n] of sections) {
+        const shift = hinge - 0.38
+        const from = start === 0.35 ? start + shift : start
+        const to = end === 0 ? blade.z : end === 0.024 ? end : end + shift
         for (let i = 0; i <= n; i++) {
           const t = i / n,
-            r = start + t * ((end || blade.z) - start)
+            r = from + t * (to - from)
           const arc = end === 0.38 ? Math.sin(Math.PI * t) : 0
           const w = end ? width : width * (1 - 0.36 * t)
           for (let j = 0; j < 4; j++) {

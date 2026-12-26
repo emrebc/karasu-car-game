@@ -138,7 +138,7 @@ void main(){
     vec3 margin=(hi-lo)*.035+vec3(.003);
     vec3 hist=decode(clamp(encode(h.rgb),lo*ao-margin,hi*ao+margin));
     float reactive=abs(lightness(h.rgb-result))/(.09+lightness(h.rgb+result));
-    float weight=mix(.89,.60,smoothstep(.2,9.,length(velocity)));
+    float weight=mix(.89,vehicle?.60:.50,smoothstep(.2,9.,length(velocity)));
     weight*=1.-mix(.69,.17,still)*smoothstep(.13,.74,reactive);
     result=mix(result,hist,weight*accept*(1.-trafficCoverage));
   }
@@ -207,7 +207,8 @@ void main(){
     vec3 hi=max(center.rgb,max(max(north,south),max(east,west)));
     float contrast=lightness(hi-lo)/(.08+lightness(hi+lo));
     vec3 residual=center.rgb-(north+south+east+west)*.25;
-    float sharp=.41*(1.-smoothstep(.26,.70,contrast));
+    // Recover local material contrast, keeping high-contrast edges unsharpened.
+    float sharp=.41*(1.-smoothstep(.26,.70,contrast))+.33*(1.-smoothstep(.08,.30,contrast));
     c=max(vec3(0.),c+clamp(residual*sharp,-c*.22,c*.22));
     // Soften subpixel power lines where depth rejection is unavoidable.
     if(mask<.61){

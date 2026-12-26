@@ -476,9 +476,12 @@ dialog {
   }
 }
 .streetLabel {
+  left: calc(var(--pad) + var(--meter) * 0.445);
+  transform: translateX(-50%);
+  width: max-content;
   top: auto;
   bottom: calc(5vh + var(--meter) * 0.89 + 12px);
-  max-width: min(38vw, 310px);
+  max-width: min(38vw, var(--meter) * 0.89 + 2 * var(--pad) - 12px);
   padding: 7px 11px 7px 9px;
   gap: 6px;
   background: #0c151cc4;
@@ -503,7 +506,7 @@ dialog {
 @media (pointer: coarse), (max-width: 760px) {
   .streetLabel {
     bottom: calc(94px + var(--meter) * 0.89);
-    max-width: 48vw;
+    max-width: min(48vw, var(--meter) * 0.89 + 2 * var(--pad) - 12px);
     padding: 5px 8px;
   }
   #road {

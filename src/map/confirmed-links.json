@@ -1,0 +1,102 @@
+{
+  "osm:node/7594497693": {
+    "buildingId": -33482,
+    "reason": "OSM işareti cepheden 27 cm uzakta. Adres dizini ve Foursquare Doğu Karadeniz 92 veriyor. 96 ve 98'in hemen batısındaki ilk cephe. Yol üzerindeki tekrar bağlanmadı.",
+    "url": "https://com.com.tr/sakarya/karasu/tutuncu"
+  },
+  "overture:f983618a-9349-4981-88f2-f08ba9c3f59c": {
+    "buildingId": -25094,
+    "reason": "Barbaros 23/A adresi ve veteriner dizini noktası aynı yapıyı gösteriyor. Dizin işareti iz içinde, Overture noktası kenardan 0,6 m uzakta.",
+    "url": "https://veterinex.com/en/clinic/hilal-can-veteriner-klinigi-veteriner-hekim-gencer-gulden"
+  },
+  "overture:a0a40a8c-1584-4ce8-9aa5-6703d2031c25": {
+    "buildingId": 997646809,
+    "reason": "İstanbul 62 Sanayi Yolu üzerinde Eyüpoğlu bayisi. Overture noktası tek yapı içinde ve diğer izler 35 m ötede. Tabelanın güncel markası teyitsiz.",
+    "url": "https://www.otopratik.com.tr/otopratik-eyupoglu-ticaret-oto-servis"
+  },
+  "osm:way/263649278": {
+    "buildingId": -15336,
+    "reason": "Ankara 52 adresi ve MEB işaretiyle eşleşen 1.443 m² ana yapı. OSM okul alanı 263649278 içindeki diğer iz 36 m².",
+    "url": "https://kaal54.meb.k12.tr/tema/iletisim.php"
+  },
+  "osm:way/279627952": {
+    "buildingId": -46365,
+    "reason": "180. Sokak 4 adresi MEB ile aynı. OSM 279627952 okul alanında tek yapı, alan merkezi de iz içinde.",
+    "url": "https://yaliilkokulu.meb.k12.tr/tema/iletisim.php"
+  },
+  "osm:way/992697909": {
+    "buildingId": 997240217,
+    "reason": "Sahil 25 adresli 992697909 yerleşkesinde okul türü taşıyan tek yapı. Ortak ana bina eşleşmesi, giriş belirsiz.",
+    "url": "https://sehitferhatsozerilkokulu.meb.k12.tr/tema/iletisim.php"
+  },
+  "overture:3a62ecc3-b34d-4682-9517-1fa7850fb140": {
+    "buildingId": 997240217,
+    "reason": "MEB işareti OSM okul izinin içinde. Sahil 25 aynı yerleşkedeki ilkokulla ortak adres.",
+    "url": "https://sfsortaokulu.meb.k12.tr/tema/iletisim.php"
+  },
+  "meb:karasugazi": {
+    "buildingId": -42291,
+    "reason": "İki okul Işık Sitesi'ndeki aynı yerleşkeyi kullanıyor. Ortaokulun MEB noktası ana izin kenarında. İlkokulun işareti 24 m batıda, kapı teyitsiz.",
+    "url": "https://karasugazi.meb.k12.tr/tema/iletisim.php"
+  },
+  "overture:30b95e6f-cbb6-47e7-bc44-5b97724bfbb8": {
+    "buildingId": -42291,
+    "reason": "Işık Sitesi yanındaki 612 m² yapı. MEB ve Overture işaretleri aynı izin kenarına 0,5 ve 1,4 m uzaklıkta. İkinci aday 57 m uzakta.",
+    "url": "https://karasugaziortaokulu.meb.k12.tr/tema/iletisim.php"
+  },
+  "meb:karasuzubeydehanim": {
+    "buildingId": -46723,
+    "reason": "MEB iletişim sayfasındaki 153. Sokak 5 işareti tek yapının 9,5 m içinde. Diğer tabanlar en az 13 m uzakta.",
+    "url": "https://karasuzubeydehanim.meb.k12.tr/tema/iletisim.php"
+  },
+  "overture:5ca2e238-1916-4fc7-8616-d8d9c6aedbaf": {
+    "buildingId": 992697888,
+    "reason": "OSM cami türü ile örtüşen tek yerel iz. İstanbul 112 dizin işareti bu izden 6 m, Overture işareti 20 m uzakta. Sokak adresleri farklı.",
+    "url": "https://www.nerede360.com/firma-mevlana-cami-245803"
+  },
+  "overture:cb301da6-8526-49f2-a5d0-8d96c4b8c32d": {
+    "buildingId": 991629370,
+    "reason": "234. Sokak 96 işareti OSM cami izinin kenarından 0,7 m uzakta. Overture noktasına daha yakın konut elendi.",
+    "url": "https://www.nerede360.com/firma-hamide-bas-cami-245749"
+  },
+  "overture:72e97e07-085a-4e7d-926d-3160fc097441": {
+    "buildingId": 997960305,
+    "reason": "Plaj 65/A Demirali Ekşioğlu Sitesi işareti yapı içinde. Aynı adresin 65B bölümünde ikinci işletme kaydı var. Diğer izler 51 m ötede.",
+    "url": "https://rksworld.com/firma/sakarya/karasu/karpet-veteriner-klinigi"
+  },
+  "overture:3a3b752a-5a30-4d2b-b5c4-946c22026130": {
+    "buildingId": 997960305,
+    "reason": "SATSO Demirali Ekşioğlu Sitesi Plaj 65B. 65/A ile aynı bina önünde, Overture işareti izden 1,6 m uzakta. Ayrı dükkân.",
+    "url": "https://ticaret.satso.org.tr/firma/32497/karasu-diamond-yapi-insaat-turizm-sanayi-ve-ticaret-limited-sirketi.aspx"
+  },
+  "overture:c03d2cfb-a0f1-4e3d-8357-82f46fbeb3cf": {
+    "buildingId": 1308588668,
+    "reason": "Şirket adresi 96/A. Overture işareti 98/A ile kayıtlı yapının hemen batısındaki Doğu Karadeniz cepheli iz içinde. Ma2e ile ortak yapı, dükkân sırası bilinmiyor.",
+    "url": "https://www.ismailsivisoglu.com/iletisim"
+  },
+  "overture:9a5f6748-79f4-4428-a104-2d7530fe50c2": {
+    "buildingId": 997240216,
+    "reason": "SATSO ve şube kaydında Sahil 44AC. AllThePlaces işareti sahil cephesindeki tek izin içinde. Şube dizininde mahalle farklı, giriş bilinmiyor.",
+    "url": "https://ticaret.satso.org.tr/firma/36678/yeni-magazacilik-anonim-sirketi-yali-mahallesi-karasu-sakarya-subesi.aspx"
+  },
+  "overture:ad8db369-18f2-48d2-8ca8-351d7378f872": {
+    "buildingId": 997651840,
+    "reason": "Fevzi Paşa 61 şube işareti tek izin 4 m içinde. Aynı numara banka şube listesinde de var. Oyun yolunun adı kayıtsız.",
+    "url": "https://enyakinsubesi.com/a101/sakarya/pazar-yeri"
+  },
+  "overture:88f10a0c-1e5c-4fe9-b0ed-8a354cf08d2e": {
+    "buildingId": 991632030,
+    "reason": "Plaj 103B adres dizini işletmeyi aynı numarada gösteriyor. İşaret yapı içinde, 101 numaralı komşu yapı güneyde.",
+    "url": "https://yandex.com.tr/maps/104757/karasu/house/Z0kYcA5iTUYEQFprfX1xd3tlYQ%3D%3D/"
+  },
+  "overture:3b4fe28b-e530-4742-92b4-8e85dcecd65d": {
+    "buildingId": 991632029,
+    "reason": "Foursquare işareti Plaj 103B'nin hemen güneyindeki iz içinde. Adresler Plaj 101 üzerinde uyuşuyor. B ve D farkı nedeniyle bölüm bilinmiyor.",
+    "url": "https://yandex.com.tr/maps/org/kanatcim/233000747780/"
+  },
+  "overture:a459b46d-6bd9-4917-8b27-4512bbd2cec9": {
+    "buildingId": 998097085,
+    "reason": "Plaj 75 restoran kaydı. Overture noktası 6,4 m içeride, restoran dizininin noktası aynı yapının 6,3 m batısında. Bina Plaj cephesinde.",
+    "url": "https://tr.restaurantguru.com/Kofteci-Serdar-Karasu"
+  }
+}

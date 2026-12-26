@@ -7,7 +7,7 @@ const state = { value: new T.Vector3(0, 0, 0.52) }
 export function updateFinish(dt: number, speed: number, lateral: number, onRoad: boolean, weather: number) {
   const v = state.value,
     travel = Math.min(speed, 42) * dt
-  const water = weather === 1 ? 0 : weather === 2 ? 1 : weather === 3 ? 0.31 : 0.62
+  const water = weather === 1 ? 0 : weather === 2 ? 1 : 0.62
   const pickUp = travel * (onRoad ? 0.00022 + 0.00034 * water : 0.004)
   const rinse = dt * (weather === 2 ? 0.033 : 0.0004)
   const corner = T.MathUtils.clamp(lateral, -1, 1) * 0.47

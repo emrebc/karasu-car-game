@@ -823,47 +823,6 @@
   }
 }
 
-#ignition {
-  pointer-events: auto;
-  position: absolute;
-  left: 50%;
-  bottom: calc(1.5vh + 60px);
-  transform: translateX(-50%);
-  background: #10191fea;
-  border: 1px solid #ffffff40;
-  color: #fffdfa;
-  font:
-    700 13px 'Manrope Variable',
-    system-ui;
-  padding: 11px 18px;
-  border-radius: 24px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  box-shadow: 0 6px 18px #05111b33;
-}
-#ignition[hidden] {
-  display: none;
-}
-#ignition:before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ffc542;
-  box-shadow: 0 0 10px #ffc54288;
-}
-#ignition[aria-pressed='true']:before {
-  background: #6be3af;
-  box-shadow: 0 0 10px #6be3af88;
-}
-@media (max-width: 760px), (pointer: coarse) {
-  #ignition {
-    bottom: 130px;
-    font-size: 11px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   @keyframes karasuEnter {
     from {
@@ -876,7 +835,6 @@
     }
   }
   #menu[open] :is(#pauseHome, #settings):not([hidden]),
-  #ignition:not([hidden]),
   #keyPanel[open] {
     animation: karasuEnter 0.26s cubic-bezier(0.16, 0.85, 0.33, 1);
   }

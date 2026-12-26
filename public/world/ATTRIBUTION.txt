@@ -75,3 +75,48 @@ https://www.karasuhaberleri.com/ulu-camiine-makyaj
 Background beyond the playable district uses the same OpenStreetMap road
 and building snapshot, Microsoft Global ML Building Footprints and GBHM
 sources credited above. This context is clipped to a 265 m exterior strip.
+
+Yalı research supplement, 26 December 2026
+15 additional approximate Overture Places records (Meta, AllThePlaces,
+Foursquare) under the terms above. Source IDs retained in yali-research.json.
+Additional approximate school and beach points
+https://karasugazi.meb.k12.tr/tema/iletisim.php
+https://karasuanaokulu.meb.k12.tr/tema/iletisim.php
+https://karasuzubeydehanim.meb.k12.tr/tema/iletisim.php
+https://www.mavibayrak.org.tr/turkiye/plaj.aspx?plaj_refno=2119
+Business names and simplified addresses from 64 SATSO member listings.
+Individual source links are included with the records.
+https://ticaret.satso.org.tr/
+Hotel name checked against https://www.ktb.gov.tr/genel/searchhotelgenel.aspx?lang=tr
+
+Approximate architectural interpretations by the game team, with original
+geometry. No source photos, logos, fonts or panoramas copied into the models.
+https://kocotelkarasu.com/
+https://kocotelkarasu.com/galeri.php
+https://www.filizfidanogluinsaat.com.tr/bayilerimiz
+https://www.gastronomidergisi.com/haber/little-caesars-sakarya-daki-3-uncu-subesini-karasu-da-acti
+
+Yalı yer ve bina taraması • 26 Aralık 2026
+Kaynak kimlikleri, izin verilen kullanımlar ve belirsizlikler için
+docs/FOOTPRINTS.md, docs/SHOP-ENTRIES.md, docs/CAMPUS.md ve docs/YERLER.md.
+Kamuya açık cepheler görsel olarak incelendi. Fotoğraf, panorama döşemesi,
+ticari logo dosyası veya harita görüntüsü oyun paketine eklenmedi.
+Essen https://essenavm.com.tr/Subelerimiz
+Shell https://find.shell.com/tr/fuel/10049965-karasu/tr_TR
+Kültür Envanteri https://kulturenvanteri.com/asset/karasu-merkez-mezarligi
+KartaView https://kartaview.org/ • 3450781, 3450665, 3450785, 3450777
+Yandex Maps https://yandex.com.tr/maps/ • 2014 panoramaları, yalnız görsel inceleme
+MEB https://kaal54.meb.k12.tr/ • https://sehitferhatsozerilkokulu.meb.k12.tr/
+https://sfsortaokulu.meb.k12.tr/ • https://karasuzubeydehanim.meb.k12.tr/
+https://www.karasuhaberleri.com/ulu-camiine-makyaj
+https://www.karasusatilikyazliklar.com/karasu-eksioglu-city/
+https://www.eksioglukarasuevleri.com/projeler/eksioglu-yesil-vadi-evleri-4
+https://sagenearby.com/tr/detail/isik-tatil-sitesi
+
+66 Evler ve 184. Sokak
+Öğretmenler Sitesi ad dizini https://konutkentgayrimenkul.com/site-rezidans/sakarya/karasu/
+İki ana yapı https://www.openstreetmap.org/way/846948674 ve https://www.openstreetmap.org/way/846948675
+Ek yapı izleri Microsoft Global ML Building Footprints, CDLA-Permissive-2.0.
+Kırpılmış satırlar 10055, 36525, 43044, 60822, 71907. tools/gis/street184.py
+Görsel inceleme https://www.google.com/maps/@?api=1&map_action=map&center=41.10723,30.698815&zoom=19&basemap=satellite
+2014 çevre panoramaları ve diğer kaynaklar docs/66-EVLER.md belgesinde.

@@ -461,10 +461,10 @@ function build(scene: T.Scene, title: string, k: Kit, spots: Placement[], ground
   )
   pools(k.contacts, false)
   scene.add(group)
-  function update(x: number, z: number, weather: number) {
+  function update(x: number, z: number, isNight: boolean) {
     group.visible = spots.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 295 ** 2)
-    night.value = Number(weather === 3)
-    light.visible = weather === 3
+    night.value = Number(isNight)
+    light.visible = isNight
   }
   return { update, obstacles }
 }
@@ -520,8 +520,8 @@ export function createCoastalPark(scene: T.Scene, world: { features: MapFeature[
   return {
     planting,
     obstacles: parts.flatMap((p) => p.obstacles),
-    update(x: number, z: number, weather: number) {
-      for (const p of parts) p.update(x, z, weather)
+    update(x: number, z: number, isNight: boolean) {
+      for (const p of parts) p.update(x, z, isNight)
     },
   }
 }

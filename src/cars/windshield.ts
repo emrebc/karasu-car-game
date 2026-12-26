@@ -56,7 +56,7 @@ export function wetWindows(body: T.Group, glass: T.Mesh[], id: string) {
       vec2 d=p-arm.xy;
       float radius=length(d);
       float arc=(atan(d.y,d.x)-.026)/arm.w;
-      if(arc>0.&&arc<1.&&radius>.075&&radius<arm.z){
+      if(arc>0.&&arc<1.&&radius>.105&&radius<arm.z){
         float t=acos(clamp(1.-2.*arc,-1.,1.))/6.283185;
         // Phase is symmetric around mid-sweep. In the parked interval
         // include the dwell in elapsed time instead of wrapping early.

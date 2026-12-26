@@ -1,10 +1,11 @@
 import type { Building, Road, Place } from '../world'
+import { gate66, teachersSource } from '../site66.ts'
 import { inside, streets } from '../navigation.ts'
 
 export type Point = [number, number]
 export type XY = { x: number; z: number }
 export type Spot = XY & { name: string; building?: Building; place?: Place; road?: Road }
-export type Entry = { title: string; info: string; spot?: Spot; key: string }
+export type Entry = { title: string; info: string; spot?: Spot; key: string; sourceURL?: string }
 export const clean = (name: string) =>
   name
     .toLocaleLowerCase('tr-TR')
@@ -16,7 +17,30 @@ export const clean = (name: string) =>
 const roadKey = (r: string) => clean(r).replace(/ (sokak|caddesi|cd|sk)$/, '')
 const pretty = (s: string) =>
   s.toLocaleLowerCase('tr-TR').replace(/(^| )\p{L}/gu, (c) => c.toLocaleUpperCase('tr-TR'))
-export function directory(roads: Road[], buildings: Building[], places: Place[], registry: string[]) {
+export function placeOrigin(p: Place) {
+  if (p.source === teachersSource) return 'Yerleşke doğrulandı · Giriş tahmini'
+  const source = p.source?.split(':')[0]
+  const label =
+    source === 'osm'
+      ? 'OpenStreetMap'
+      : source === 'meb'
+        ? 'MEB'
+        : source === 'turcev'
+          ? 'TÜRÇEV'
+          : source === 'overture'
+            ? 'Overture'
+            : 'Yerel kayıt'
+  return [label, p.warning, p.approximate ? 'Yaklaşık konum' : p.evidenceURL ? 'Bina eşleşmesi' : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+export function directory(
+  roads: Road[],
+  buildings: Building[],
+  places: Place[],
+  registry: string[],
+  companies: { name: string; address: string; source: string }[] = [],
+) {
   const entries: Entry[] = []
   function add(title: string, info: string, spot?: Spot, extras = '') {
     entries.push({ title, info, spot, key: clean(title + ' ' + extras) })
@@ -44,12 +68,18 @@ export function directory(roads: Road[], buildings: Building[], places: Place[],
     pet: 'Evcil hayvan',
     furniture: 'Mobilya',
     computer: 'Bilgisayar',
+    tattoo: 'Dövme stüdyosu',
+    butcher: 'Kasap',
+    building_or_construction_service: 'İnşaat',
+    beach: 'Plaj',
+    residential: 'Konut',
+    shopping_mall: 'Çarşı',
   }
   const pois: Spot[] = places.map((p) => {
     const building = p.buildingId != null ? indexed.get(p.buildingId) : undefined
     if (p.buildingId != null) linked.set(p.buildingId, [...(linked.get(p.buildingId) || []), p])
     const spot = { x: p.x, z: p.z, name: p.name, place: p, building }
-    const origin = p.source?.startsWith('osm:') ? 'OpenStreetMap' : 'Overture · Yaklaşık konum'
+    const origin = placeOrigin(p)
     const category = categories[p.kind]
     add(
       p.name,
@@ -99,6 +129,14 @@ export function directory(roads: Road[], buildings: Building[], places: Place[],
   for (const raw of registry)
     if (!names.has(roadKey(raw)))
       add(pretty(raw) + (/^\d/.test(raw) ? '. Sokak' : ''), 'Belediye kaydı · Konumu doğrulanmadı')
+  for (const { name, address, source } of companies) {
+    entries.push({
+      title: name,
+      info: address + ' · Konum doğrulanmadı',
+      key: clean(name + ' ' + address + ' SATSO'),
+      sourceURL: source,
+    })
+  }
   function find(query: string) {
     const q = clean(query)
     const words = q.split(' ')
@@ -126,6 +164,35 @@ export function landing(
   valid: (x: number, z: number) => boolean,
 ) {
   let p = near(s.x, s.z, yaw)
+  if (s.place?.source === teachersSource) {
+    const road = near(gate66.x, gate66.z, yaw)
+    if (road.roadId === 214782187 && valid(road.x, road.z))
+      return { ...road, distance: Math.hypot(s.x - road.x, s.z - road.z) }
+  }
+  if (s.building?.id === 997646850) {
+    const plaj = roads.filter((r) => r.name === 'Plaj Caddesi')
+    if (plaj.length) {
+      const front = streets(plaj)(229, 1038, yaw)
+      if (front.distance < 24 && valid(front.x, front.z))
+        return { ...front, distance: Math.hypot(s.x - front.x, s.z - front.z) }
+    }
+  }
+  // Pull up near the hotel corner so the chase camera clears the opposite tree.
+  if (s.building?.id === 942466046) {
+    const approach = near(66.6, 47.4, yaw)
+    if (approach.name === '104. Sokak' && valid(approach.x, approach.z)) {
+      return { ...approach, distance: Math.hypot(s.x - approach.x, s.z - approach.z) }
+    }
+  }
+  // The centroid is closer to an unnamed side street than the documented
+  // office entrance. Keep the pin on the building, land on the road in front.
+  if (s.building?.id === 1308588666) {
+    const avenue = roads.filter((r) => r.name === 'Doğu Karadeniz Caddesi')
+    if (avenue.length) {
+      const entrance = streets(avenue)(s.x, s.z, yaw)
+      if (entrance.distance < 28 && valid(entrance.x, entrance.z)) return entrance
+    }
+  }
   if (s.road && p.name !== s.name) p = streets([s.road])(s.x, s.z, yaw)
   if (!s.road && p.distance > 85) return
   if (valid(p.x, p.z)) return p

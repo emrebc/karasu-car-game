@@ -480,3 +480,84 @@
     height: 42px;
   }
 }
+
+.plateEditor {
+  position: relative;
+  flex: none;
+  width: 156px;
+  cursor: text;
+  color: #94a1ae;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+.plateEditor span {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+#plateCount {
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+#platePreview {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+#plateInput {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 33px;
+  opacity: 0;
+  border-radius: 4px;
+  border: none;
+  font: bold 19px monospace;
+  text-align: center;
+  user-select: text;
+  background: #f2f3ed;
+  color: #0d1216;
+}
+#plateInput:focus {
+  opacity: 1;
+  outline: 2px solid var(--gold);
+}
+#plateHelp {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  background: #111923;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: white;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.plateEditor:focus-within #plateHelp {
+  display: block;
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  .gBottom {
+    display: grid;
+    grid-template-columns: 156px 1fr;
+    column-gap: 12px;
+  }
+  .paint {
+    grid-column: 1 / -1;
+  }
+  #garage #applyCar {
+    padding: 0 7px;
+    gap: 5px;
+    font-size: clamp(12px, 3.6vw, 17px);
+    align-self: end;
+  }
+  #plateHelp {
+    left: 0;
+    right: auto;
+  }
+}

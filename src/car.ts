@@ -1,3 +1,4 @@
+import { defaultPlate, plateText } from './registration.ts'
 import * as mercedes from './cars/mercedes.ts'
 import * as bmw from './cars/bmw.ts'
 import * as scirocco from './cars/scirocco.ts'
@@ -91,24 +92,29 @@ export function retire(car: Vehicle) {
 export const paintKey = (color: readonly string[]) => color[3] ?? color[1]
 const key = 'karasu.garage.v1'
 export function loadSelection() {
+  const plates = new Map<string, string>()
   const paints = new Map<string, string>()
   let id = 'mercedes'
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
     id = findModel(saved?.id).spec.id
     for (const { spec } of models) {
+      // Older saves stored the factory plate even for untouched cars.
+      const value = saved?.plates?.[spec.id]
+      plates.set(spec.id, !saved?.plateVersion && value === '54 YL 054' ? defaultPlate : plateText(value))
       const choice = spec.colors[0]
       paints.set(spec.id, paintKey(choice))
     }
   } catch {
     /* Private windows can deny access to storage. */
   }
-  return { id, paints }
+  return { id, paints, plates }
 }
 export type Selection = ReturnType<typeof loadSelection>
 export function remember(selection: Selection) {
   try {
-    localStorage.setItem(key, JSON.stringify({ id: selection.id }))
+    const plates = Object.fromEntries([...selection.plates].filter(([, text]) => text !== defaultPlate))
+    localStorage.setItem(key, JSON.stringify({ id: selection.id, plateVersion: 2, plates }))
     return true
   } catch {
     return false

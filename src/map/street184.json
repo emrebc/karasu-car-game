@@ -1,0 +1,144 @@
+[
+  {
+    "id": -10055,
+    "source": "Microsoft",
+    "estimated": true,
+    "height": 8.83,
+    "heightSource": "184:estimate",
+    "kind": "apartments",
+    "points": [
+      [
+        843.423,
+        386.951
+      ],
+      [
+        835.532,
+        405.093
+      ],
+      [
+        842.309,
+        408.018
+      ],
+      [
+        850.559,
+        390.033
+      ]
+    ]
+  },
+  {
+    "id": -36525,
+    "source": "Microsoft",
+    "estimated": true,
+    "height": 12.6,
+    "heightSource": "184:estimate",
+    "kind": "apartments",
+    "points": [
+      [
+        876.136,
+        307.764
+      ],
+      [
+        883.266,
+        311.079
+      ],
+      [
+        881.23,
+        315.425
+      ],
+      [
+        887.525,
+        318.319
+      ],
+      [
+        896.677,
+        298.909
+      ],
+      [
+        883.217,
+        292.65
+      ]
+    ]
+  },
+  {
+    "id": -43044,
+    "source": "Microsoft",
+    "estimated": true,
+    "height": 2.85,
+    "heightSource": "184:estimate",
+    "kind": "shed",
+    "points": [
+      [
+        806.175,
+        340.375
+      ],
+      [
+        808.969,
+        341.649
+      ],
+      [
+        813.363,
+        332.083
+      ],
+      [
+        810.569,
+        330.809
+      ]
+    ]
+  },
+  {
+    "id": -60822,
+    "source": "Microsoft",
+    "estimated": true,
+    "height": 10.2,
+    "heightSource": "184:estimate",
+    "kind": "apartments",
+    "points": [
+      [
+        871.093,
+        349.037
+      ],
+      [
+        874.584,
+        342.184
+      ],
+      [
+        881.154,
+        330.391
+      ],
+      [
+        875.789,
+        327.886
+      ],
+      [
+        866.786,
+        347.026
+      ]
+    ]
+  },
+  {
+    "id": -71907,
+    "source": "Microsoft",
+    "estimated": true,
+    "height": 9.46,
+    "heightSource": "184:estimate",
+    "kind": "apartments",
+    "points": [
+      [
+        771.143,
+        373.766
+      ],
+      [
+        776.924,
+        357.817
+      ],
+      [
+        761.215,
+        351.14
+      ],
+      [
+        754.547,
+        366.711
+      ]
+    ]
+  }
+]

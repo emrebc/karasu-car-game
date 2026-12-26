@@ -50,7 +50,7 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
   }
   // Seed pairs stay resident on the GPU. Both endpoints wrap together in a
   // camera-centred volume, so advancing along the road never tears a streak.
-  const drops = new Float32Array(2400 * 6)
+  const drops = new Float32Array(9500 * 6)
   let seed = 19721
   const sample = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -77,7 +77,7 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
           float size=fract(dot(position,vec3(13.87,37.29,29.07)));
           float speed=mix(6.3,11.7,size);
           float y=14.*fract(position.y-elapsed*speed/14.);
-          float dy=min(y,tip*speed*.028);
+          float dy=min(y,tip*speed*.042);
           vec2 gust=vec2(-1.65,.42)+vec2(.74,.65)*sin(elapsed*.72);
           vec2 base=position.xz*42.+vec2(-1.65,.42)*elapsed;
           vec2 offset=mod(base-cameraPosition.xz+21.,42.)-21.;
@@ -85,14 +85,14 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
           point.xz+=cameraPosition.xz+gust*(dy-.14*(y-7.))/speed;
           vec4 mv=viewMatrix*vec4(point,1.);
           float fade=smoothstep(.55,2.2,-mv.z)*(1.-smoothstep(13.,20.4,length(offset)));
-          opacity=fade*mix(.11,.30,size)*mix(.18,1.,tip);
+          opacity=fade*mix(.23,.56,size)*mix(.35,1.,tip);
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: `
         varying float opacity;
         uniform vec3 horizonTint;
         void main(){
-          gl_FragColor=vec4(horizonTint*1.75,opacity);
+          gl_FragColor=vec4(max(horizonTint*2.2,vec3(.38,.49,.63)),opacity);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -102,10 +102,10 @@ export async function skyAndSea(scene: T.Scene, coast: [number, number][]) {
   rain.frustumCulled = false
   scene.add(rain)
 
-  return (x: number, z: number, t: number, weather: number, car: T.Group, headlights = weather === 3) => {
-    updateNight(scene, x, z, weather === 3, car, headlights)
+  return (x: number, z: number, t: number, weather: number, car: T.Group, headlights: boolean, night: boolean) => {
+    updateNight(scene, x, z, night, car, headlights)
     rain.visible = weather === 2
-    sky.update(x, z, weather)
+    sky.update(x, z, weather, night)
     material.uniforms.storm.value = rain.visible ? 1 : 0
     material.uniforms.clockSea.value = t
     boats.forEach((b, i) => {

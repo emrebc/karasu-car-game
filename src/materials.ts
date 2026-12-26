@@ -1,24 +1,127 @@
 import * as T from 'three'
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { asset } from './asset'
 
 const loader = new T.TextureLoader()
-async function load(name: string, data = false) {
-  const tex = await loader.loadAsync(asset('materials/' + name + '.jpg'))
+const tiles: T.Texture[] = []
+const profiles = new WeakMap<T.Texture, { relief: T.Texture; strength: number }>()
+export let bark: T.Texture,
+  leaf: T.Texture,
+  mask: T.Texture | null = null,
+  asphalt: T.Texture,
+  normal: T.Texture,
+  grass: T.Texture,
+  pavers: T.Texture
+export let beach: T.Texture | undefined, plaster: T.Texture | undefined
+
+function tile(tex: T.Texture, name: string, data = false) {
   tex.name = name
   tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.anisotropy = 8
-  if (!data) tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = /^(asphalt|paving)/.test(name) ? 16 : 8
+  tex.colorSpace = data ? T.NoColorSpace : T.SRGBColorSpace
+  tiles.push(tex)
   return tex
 }
-export const [bark, leaf, mask, asphalt, normal, grass, pavers] = await Promise.all([
-  load('bark_platanus_Diffuse'),
-  load('jacaranda_tree_leaves_diff'),
-  load('jacaranda_tree_leaves_alpha', true),
-  load('worn_asphalt_Diffuse'),
-  load('worn_asphalt_nor_gl', true),
-  load('grass_ground_Diffuse'),
-  load('concrete_pavers_02_Diffuse'),
-])
+
+async function jpg(name: string, data = false) {
+  return tile(await loader.loadAsync(asset('materials/' + name + '.jpg')), name, data)
+}
+
+export function reliefFor(map: T.Texture) {
+  return profiles.get(map)
+}
+
+// Only the material library, including mip levels. This is not total driver memory.
+export function materialStats() {
+  return tiles.map((t) => {
+    const { width, height } = t.image as { width: number; height: number }
+    const bytes =
+      t instanceof T.CompressedTexture
+        ? t.mipmaps.reduce((n, m) => n + m.data.byteLength, 0)
+        : Math.floor((width * height * 4 * 4) / 3)
+    return { name: t.name, width, format: t.format, bytes }
+  })
+}
+
+const scans = {
+  asphalt: 0.44,
+  paving: 0.68,
+  grass: 0.37,
+  bark: 0.56,
+  sand: 0.48,
+}
+
+async function loadScans(renderer: T.WebGLRenderer) {
+  const ktx = new KTX2Loader().setWorkerLimit(2).detectSupport(renderer)
+  const names = [...Object.keys(scans).flatMap((key) => [key, key + '-surface']), 'plaster-surface', 'leaves']
+  try {
+    // Finish every worker job before disposing the pool, also on partial failure.
+    const results = await Promise.allSettled(
+      names.map((name) => ktx.loadAsync(asset('materials/' + name + '.ktx2'))),
+    )
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) {
+      for (const result of results) if (result.status === 'fulfilled') result.value.dispose()
+      throw failed.reason
+    }
+    const library = new Map<string, T.Texture>()
+    const compact =
+      matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('compactTextures')
+    for (const [index, result] of results.entries()) {
+      if (result.status !== 'fulfilled') continue
+      const name = names[index]
+      const texture = result.value
+      const dataMap = name.endsWith('-surface')
+      const limit = Math.min(renderer.capabilities.maxTextureSize, compact ? (dataMap ? 1024 : 2048) : 4096)
+      // Drop the largest levels before the first upload, preserving a complete chain.
+      if (texture.image.width > limit) {
+        texture.mipmaps = texture.mipmaps.filter((level) => level.width <= limit)
+        const { width, height } = texture.mipmaps[0]
+        texture.image = { width, height }
+      }
+      library.set(name, tile(texture, name, dataMap))
+    }
+    for (const [name, strength] of Object.entries(scans)) {
+      profiles.set(library.get(name)!, { relief: library.get(name + '-surface')!, strength })
+    }
+    asphalt = library.get('asphalt')!
+    normal = library.get('asphalt-surface')!
+    pavers = library.get('paving')!
+    grass = library.get('grass')!
+    bark = library.get('bark')!
+    beach = library.get('sand')
+    plaster = library.get('plaster-surface')
+    leaf = library.get('leaves')!
+  } finally {
+    ktx.dispose()
+  }
+}
+
+export async function loadMaterials(renderer: T.WebGLRenderer) {
+  const supported = [
+    'WEBGL_compressed_texture_astc',
+    'WEBGL_compressed_texture_etc',
+    'WEBGL_compressed_texture_s3tc',
+    'EXT_texture_compression_bptc',
+  ].some((name) => renderer.extensions.has(name))
+  if (supported && !new URLSearchParams(location.search).has('legacyTextures')) {
+    try {
+      await loadScans(renderer)
+      return
+    } catch (error) {
+      console.warn('KTX2 kaplamaları yüklenemedi, temel kaplamalar kullanılacak.', error)
+    }
+  }
+  ;[asphalt, normal, pavers, grass, bark, leaf, mask] = await Promise.all([
+    jpg('worn_asphalt_Diffuse'),
+    jpg('worn_asphalt_nor_gl', true),
+    jpg('concrete_pavers_02_Diffuse'),
+    jpg('grass_ground_Diffuse'),
+    jpg('bark_platanus_Diffuse'),
+    jpg('jacaranda_tree_leaves_diff'),
+    jpg('jacaranda_tree_leaves_alpha', true),
+  ])
+}
 
 // Shared non-colour map. The three quite different scales are sampled in
 // world space, so an intersection never shows a change of texture phase.

@@ -104,7 +104,7 @@ export function harbour(scene: T.Scene, world: ReturnType<typeof createWorld>) {
   const root = new T.Group()
   root.name = 'Karasu • liman'
   const area = world.features.find((q) => q.id === 279612594)
-  if (!area) return { obstacles, update: (_x: number, _z: number, _w: number) => {} }
+  if (!area) return { obstacles, update: (_x: number, _z: number, _night: boolean) => {} }
   const [x0, z0] = area.points[6]
   root.position.set(x0, 0, z0)
   root.rotation.y = -Math.PI / 6
@@ -750,10 +750,9 @@ export function harbour(scene: T.Scene, world: ReturnType<typeof createWorld>) {
   root.visible = false
   return {
     obstacles,
-    update(x: number, z: number, weather: number) {
+    update(x: number, z: number, night: boolean) {
       const [u, v] = local([x, z])
       root.visible = u > -1020 && u < 1610 && v < 1150
-      const night = weather === 3
       lights.color.setScalar(night ? 3.25 : 0.59)
       lampPower.value = Number(night)
       poolMat.visible = night

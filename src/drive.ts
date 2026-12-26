@@ -244,3 +244,32 @@ export class Drive {
       }
   }
 }
+
+// Only replacing the vehicle or restarting the session arms the starter again.
+export class AutoStart {
+  private elapsed = 0
+  private readonly duration = 0.62
+
+  get active() {
+    return this.elapsed > 0
+  }
+
+  get running() {
+    return this.elapsed >= this.duration
+  }
+
+  reset() {
+    this.elapsed = 0
+  }
+
+  step(drive: Drive, input: Controls, dt: number, onRoad: boolean) {
+    if (this.running) {
+      drive.step(input, dt, onRoad)
+      return
+    }
+    if (this.active || input.throttle > 0 || input.brake > 0)
+      this.elapsed = Math.min(this.duration, this.elapsed + dt)
+    drive.step({ ...input, throttle: 0, brake: 0, handbrake: true }, dt, onRoad)
+    drive.rpm = this.active ? 220 + 630 * (this.elapsed / this.duration) : 0
+  }
+}

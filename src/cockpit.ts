@@ -64,21 +64,33 @@ export function cockpit(
   speed: number,
   weather = 0,
   t = 0,
+  night = false,
+  hoodHeight = 0,
 ) {
   let seat = mounts.get(root)
   if (!seat) {
-    if (!active && weather !== 2) return
+    if (!active && !hoodHeight && weather !== 2) return
     seat = mount(root, id)
     mounts.set(root, seat)
   }
   if (seat.detail) seat.detail.visible = active
-  seat.nav?.(active, t, weather)
+  seat.nav?.(active, t, night)
   seat.windows(active, weather === 2, t, speed)
   if (active !== seat.active) {
     seat.active = active
     seat.body.userData.cockpit = active
     for (const part of seat.glass) part.visible = !active
     for (const m of seat.arms) m.geometry.setIndex(active ? m.inside : m.original)
+  }
+  if (hoodHeight) {
+    const low = id === 'ferrari'
+    seat.body.localToWorld(camera.position.set(0, hoodHeight * (low ? 0.84 : 0.76), low ? -1.34 : -1.08))
+    seat.body.getWorldQuaternion(camera.quaternion)
+    camera.rotateY(T.MathUtils.clamp(turn, -1.35, 1.35))
+    camera.rotateX(-0.085)
+    camera.fov = 65 + Math.max(0, 1.45 - camera.aspect) * 28
+    camera.near = 0.045
+    return
   }
   if (!active) return
   const [x, y, z, pitch] = eyes[id]
@@ -118,11 +130,11 @@ function navigation(body: T.Group, id: string) {
   mesh.rotation.set(pitch, yaw, 0, 'YXZ')
   body.add(mesh)
   let last = -Infinity
-  return (active: boolean, t: number, weather: number) => {
+  return (active: boolean, t: number, night: boolean) => {
     mesh.visible = active
     if (!active || t - last < 0.08) return
     last = t
-    glass.color.setScalar(weather === 3 ? 0.68 : 1.24)
+    glass.color.setScalar(night ? 0.68 : 1.24)
     const span = canvas.height
     ctx.drawImage(mini, 40, 232 - span / 2, 384, span, 0, 0, 384, span)
     if (id === 'porsche') {

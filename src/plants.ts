@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bark, leaf, mask } from './materials'
+import { bark, leaf, mask, reliefFor } from './materials'
 import type { CityPlant } from './city'
 
 const tau = 2 * Math.PI
@@ -39,6 +39,32 @@ function specimen(shrub: boolean, lod: number, form: number) {
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wood = new Surface(),
     foliage = new Surface()
+  // All three sprays on the Jacaranda atlas have their stem at a different edge.
+  // The small central spray fits between the other two and has less lateral reach.
+  const sprays = [
+    [0.165, 0.986, 0.752, 0.226, 0.271],
+    [0.994, 0.242, 0.202, 0.193, 0.259],
+    [0.004, 0.421, 0.488, 0.212, 0.362],
+  ]
+  // Follow the clear gaps in the atlas. Rectangular UVs also pick up the tips
+  // of the neighbouring spray, which look like loose leaves suspended in air.
+  const outline = [
+    [
+      [0.72, 0.91],
+      [0.517, 0.984],
+      [0.518, 0.982],
+    ],
+    [
+      [0.04, 0.404],
+      [0.006, 0.417],
+      [0.058, 0.291],
+    ],
+    [
+      [0.291, 0.695],
+      [0.292, 0.692],
+      [0.386, 0.602],
+    ],
+  ]
   const limb = (a: T.Vector3, b: T.Vector3, r: number, s: number, sides: number) => {
     const tangent = b.clone().sub(a).normalize()
     const across = new T.Vector3()
@@ -48,19 +74,22 @@ function specimen(shrub: boolean, lod: number, form: number) {
     // Intersect the open rings across bends and changes in side count.
     a = a.clone().addScaledVector(tangent, -r * 0.38)
     b = b.clone().addScaledVector(tangent, s * 0.38)
+    // Bark follows the branch length, including near-horizontal forks.
     const start = wood.position.length / 3
+    const v = a.y * 0.63
+    const dv = a.distanceTo(b) * 0.63
     for (let i = 0; i <= sides; i++) {
       const angle = (tau * i) / sides
       const n = across.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle))
-      wood.push(a.clone().addScaledVector(n, r), n, i / sides, a.y * 0.63, a.y < 0.4 ? 0.34 : 0.76)
-      wood.push(b.clone().addScaledVector(n, s), n, i / sides, b.y * 0.63, b.y < 0.4 ? 0.48 : 0.94)
+      wood.push(a.clone().addScaledVector(n, r), n, i / sides, v, a.y < 0.17 ? 0.54 : 1.02)
+      wood.push(b.clone().addScaledVector(n, s), n, i / sides, v + dv, b.y < 0.17 ? 0.61 : 1.18)
       const t = start + i * 2
       if (i) wood.connect(t - 2, t, t - 1, t + 1)
     }
   }
   const point = (theta: number, r: number, h: number) =>
     new T.Vector3(r * Math.cos(theta), h, r * Math.sin(theta))
-  const reach = [1.0, 0.81, 1.21][form],
+  const reach = [1.04, 0.92, 1.18][form],
     lean = [0.24, -0.4, 0.59][form]
   const base = point(0, 0, -0.14),
     knuckle = point(0.76, lean * 0.37, 1.31 + form * 0.13),
@@ -73,18 +102,22 @@ function specimen(shrub: boolean, lod: number, form: number) {
     if (lod === 2)
       for (let j = 0; j < 5; j++) {
         const a = (j * tau) / 5 + form
-        limb(point(a, 0.076, 0.16), point(a, 0.31, -0.084), 0.097, 0.041, 5)
+        const spread = 0.35 + 0.054 * Math.cos(a * 3.7)
+        limb(point(a, 0.082, 0.34), point(a + 0.12, spread, -0.023), 0.113, 0.045, 5)
       }
     limb(knuckle, fork, 0.129, 0.102, lod === 2 ? 8 : 4)
     limb(fork, top, 0.106, 0.025, lod === 2 ? 6 : 4)
   }
-  const ranges: number[] = []
+  const ranges: number[] = [],
+    flex: number[] = []
   const crown = shrub ? new T.Vector3(0, 0.62, 0) : new T.Vector3(0, 5.76, 0)
   const clusters = shrub ? 11 : [19, 17, 21][form]
   for (let i = 0; i < clusters; i++) {
     const theta = i * 2.39996 + 0.53 * rnd(),
       fraction = i / clusters
-    const radius = (shrub ? 0.81 : 2.26 * reach) * Math.pow(1 - fraction, 0.39) * (0.61 + 0.58 * rnd())
+    // Round the crown below its apex instead of tapering from the first fork.
+    const profile = shrub ? (1 - fraction) ** 0.39 : Math.sqrt(1 - ((fraction - 0.39) * 1.53) ** 2)
+    const radius = (shrub ? 0.81 : 2.24 * reach) * profile * (0.6 + 0.52 * rnd())
     const height = shrub ? 0.14 + fraction * 0.83 : 3.23 + fraction * (form === 1 ? 4.8 : 3.67) + 0.98 * rnd()
     const tip = point(theta, radius, height)
     if (!shrub) tip.z += lean * (0.62 + fraction)
@@ -128,27 +161,37 @@ function specimen(shrub: boolean, lod: number, form: number) {
       // Coarse cards keep the same span and tip at every LOD. Extra cards
       // thin out individually before a whole tile switches to its proxy.
       const tier = j < (shrub ? 2 : 3) ? 0 : j < (shrub ? 5 : 7) ? 1 : 2
-      const size = (shrub ? 0.69 : 1.69) * [1.22, 1.04, 0.88][tier] * (0.81 + 0.38 * rnd())
+      const pattern = (i * 7 + j * 3 + form) % 11
+      const spray = pattern < 5 ? 0 : pattern < 9 || tier === 0 ? 1 : 2
+      const [u0, u1, v, halfV, halfWidth] = sprays[spray]
+      const size =
+        (shrub ? 0.72 : 1.69) * [1.28, 1.09, 0.93][tier] * (spray === 2 ? 0.74 : 1) * (0.83 + 0.34 * rnd())
       const reach = (tier === 2 ? 73 : tier === 1 ? 203 : 438) - ((i * 19 + j * 7) % 16)
       const tilt = -0.71 + 1.83 * rnd()
       const dir = point(phase, Math.cos(tilt), Math.sin(tilt))
       const origin = tip.clone().addScaledVector(dir, -size * 0.23)
       const side = point(phase + Math.PI / 2, 1, 0).applyAxisAngle(dir, rnd() * Math.PI)
-      const tint = (0.73 + 0.92 * rnd()) * (0.71 + 0.55 * fraction)
+      const tint = (0.78 + 0.67 * rnd()) * (0.74 + 0.49 * fraction)
+      const twist = Math.sin(phase * 3.1 + i) * 0.43
       if (!shrub && lod === 2 && j % 5 === 0)
         limb(tip, tip.clone().addScaledVector(dir, size * 0.44), 0.018, 0.005, 3)
       const index = foliage.position.length / 3,
-        segments = tier === 0 || lod === 2 ? 2 : 1
+        segments = tier === 0 || lod === 2 || spray === 2 ? 2 : 1
       for (let section = 0; section <= segments; section++) {
         const t = section / segments
         const p = origin.clone().addScaledVector(dir, t * size)
-        p.y -= size * (shrub ? 0.14 : 0.24) * t * t
+        p.y -= size * (shrub ? 0.14 : 0.22) * t * t
+        const rib = side.clone().applyAxisAngle(dir, twist * (t - 0.5))
         for (const sign of [-1, 1]) {
-          const q = p.clone().addScaledVector(side, sign * size * 0.245)
+          const edge = outline[spray][t * 2][sign === -1 ? 0 : 1]
+          const q = p.clone().addScaledVector(rib, ((edge - v) / halfV) * size * halfWidth)
           const n = q.clone().sub(crown).normalize()
-          n.y += 0.39
+          n.lerp(q.clone().sub(origin).normalize(), 0.32)
+          n.y += 0.34
           ranges.push(reach)
-          foliage.push(q, n.normalize(), 0.149 + 0.847 * t, 0.738 + sign * 0.253, tint * (0.52 + 0.81 * t))
+          foliage.push(q, n.normalize(), u0 + (u1 - u0) * t, edge, tint * (0.51 + 0.76 * t))
+          // Clockwise and reverse UVs share the same wind flex at the stem.
+          flex.push(t)
         }
         if (section) {
           const k = index + section * 2
@@ -166,6 +209,7 @@ function specimen(shrub: boolean, lod: number, form: number) {
     }
   }
   const leaves = foliage.finish()
+  leaves.setAttribute('leafFlex', new T.Float32BufferAttribute(flex, 1))
   leaves.setAttribute('leafRange', new T.Float32BufferAttribute(ranges, 1))
   return [shrub ? null : wood.finish(), leaves] as const
 }
@@ -228,7 +272,13 @@ export function vegetation(clock: { value: number }) {
       '#include <normal_fragment_begin>\nnormal *= faceDirection;',
     )
   }
+  const barkProfile = reliefFor(bark)
   const trunk = new T.MeshStandardMaterial({ map: bark, vertexColors: true, roughness: 0.94 })
+  trunk.color.setRGB(1.36, 1.31, 1.23)
+  if (barkProfile) {
+    trunk.normalMap = barkProfile.relief
+    trunk.normalScale.setScalar(barkProfile.strength)
+  }
   const canopy = new T.MeshLambertMaterial({
     map: leaf,
     alphaMap: mask,
@@ -241,14 +291,14 @@ export function vegetation(clock: { value: number }) {
   canopy.onBeforeCompile = (s) => {
     s.uniforms.breeze = clock
     s.vertexShader =
-      'uniform float breeze; attribute float leafRange; varying float leafWeight;\n' +
+      'uniform float breeze; attribute float leafRange,leafFlex; varying float leafWeight;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec3 root=instanceMatrix[3].xyz;
       leafWeight=1.-smoothstep(leafRange*.71,leafRange,distance(cameraPosition.xz,root.xz));
-      float bend=clamp(uv.x-.155,0.,1.)*smoothstep(0.,3.,position.y);
+      float bend=leafFlex*leafFlex*smoothstep(0.,3.,position.y);
       float gust=sin(dot(root.xz,vec2(.16,.31))+breeze*1.33);
       float flutter=sin(breeze*3.14+position.z*2.7+position.x+root.x);
       transformed.x+=bend*(.075*gust+.017*flutter);
@@ -261,7 +311,15 @@ export function vegetation(clock: { value: number }) {
       s.fragmentShader
         .replace(
           '#include <alphatest_fragment>',
-          'diffuseColor.a*=leafWeight;\n#include <alphatest_fragment>',
+          `
+          // At distant mips black padding mixes with leaf colour and alpha.
+          // Restore partial coverage before MSAA to preserve the fine outer sprays.
+          float farLeaf=smoothstep(9.,76.,vViewPosition.z);
+          float density=clamp(diffuseColor.a,0.,1.);
+          diffuseColor.rgb*=1.+(1.-density)*(.44+.49*farLeaf);
+          diffuseColor.a=min(1.,density*(1.14+.49*farLeaf))*leafWeight;
+          #include <alphatest_fragment>
+          `,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -269,7 +327,17 @@ export function vegetation(clock: { value: number }) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight += diffuseColor.rgb * .23;\n#include <opaque_fragment>',
+          `
+          // Thin foliage transmits directional light. Avoid a constant glow at night.
+          #if NUM_DIR_LIGHTS > 0
+            vec3 sunDir=directionalLights[0].direction;
+            float back=pow(max(dot(-normalize(vViewPosition),sunDir),0.),4.);
+            float wrap=1.-max(0.,dot(normal,sunDir));
+            outgoingLight+=directionalLights[0].color*diffuseColor.rgb*vec3(.96,1.,.58)
+              *(.043+.061*wrap+.129*back*wrap);
+          #endif
+          #include <opaque_fragment>
+          `,
         )
   }
   const m = new T.Matrix4(),
@@ -329,7 +397,7 @@ export function vegetation(clock: { value: number }) {
           if (index)
             batch.setColorAt(
               i,
-              tint.setRGB((shrub ? 0.84 : 0.69) + 0.56 * c, 0.89 + 0.41 * a, 0.82 + 0.39 * b),
+              tint.setRGB((shrub ? 0.73 : 0.58) + 0.44 * c, 0.83 + 0.33 * a, 0.66 + 0.39 * b),
             )
         })
         parent.add(batch)

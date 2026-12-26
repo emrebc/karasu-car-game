@@ -7,6 +7,7 @@ export function reflections(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
   car: T.Group,
+  windows: T.MeshStandardMaterial[] = [],
 ) {
   const mirror = new T.PerspectiveCamera()
   const target = new T.WebGLRenderTarget(768, 432, {
@@ -72,7 +73,7 @@ export function reflections(
     // Broken surface film, rain-darkened aggregate and standing water. The
     // same world-space basin controls both reflection strength and blur.
     float n=.54*areaNoise+.30*smoothNoise(p*1.16)+.115*smoothNoise(p*3.52)+.045*smoothNoise(p*12.);
-    float ground=.063*grit+.038*(tint-.5)+.086*contact.g-.083*contact.b;
+    float ground=.063*grit+.038*(tint-.5)+.086*contact.g-.06*contact.b+.052*gritEdge;
     float water=smoothstep(.51,.57,n-ground+.04*rain);
     float film=smoothstep(.23,.62,n+rain*.15);
     // Project the view-space normal into the mirror. Texture gradients of
@@ -155,10 +156,12 @@ export function reflections(
         #include <roughnessmap_fragment>
         // Water collects in low spots between the stone joints.
         float joints=1.-smoothstep(.11,.34,dot(diffuseColor.rgb,vec3(.23,.64,.13)));
-        float patchWet=smoothstep(.32,.61,grains.g*.33+deposits*.33+wearMask.g*.34);
-        float moisture=surfaceConditions.x*clamp(.46+.62*patchWet+.18*joints,0.,1.);
+        float patchWet=smoothstep(.442,.655,grains.g*.33+deposits*.33+wearMask.g*.34);
+        float moisture=surfaceConditions.x*clamp(.31+.62*patchWet+.17*joints,0.,1.);
         diffuseColor.rgb*=1.-moisture*.23;
-        roughnessFactor=mix(roughnessFactor,.39,moisture*.76);
+        // The substrate already receives wet microsurface roughness. Retain
+        // the broken stone texture under thin films instead of polishing twice.
+        roughnessFactor=mix(roughnessFactor,.66,moisture*.48);
       `,
           )
           .replace(
@@ -172,9 +175,9 @@ export function reflections(
           uv+=n.xz*.021+vec2(grains.g-.5,wearMask.b-.5)*.008;
           vec2 margin=min(uv,1.-uv);
           float valid=step(.01,clip.w)*smoothstep(.003,.055,min(margin.x,margin.y));
-          float fresnel=.065+.935*pow(1.-clamp(dot(eye,n),0.,1.),4.);
-          float weight=valid*moisture*fresnel*(.53+.10*pavingRain);
-          vec3 blurred=textureLod(pavingImage,uv,3.25-1.82*moisture).rgb;
+          float fresnel=.02037+.97963*pow(1.-clamp(dot(eye,n),0.,1.),5.);
+          float weight=valid*moisture*fresnel*(.22+.10*pavingRain)*(1.-.52*joints-.36*contact.r);
+          vec3 blurred=textureLod(pavingImage,uv,4.42-1.37*moisture).rgb;
           outgoingLight=mix(outgoingLight,blurred,weight);
         }
         #include <opaque_fragment>
@@ -222,6 +225,11 @@ export function reflections(
     }
     const old = pm
     pm = env.fromCubemap(probeTarget.texture, spare)
+    // Reuse the last completed street capture. No extra views or network requests.
+    for (const pane of windows) {
+      if (!pane.envMap) pane.needsUpdate = true
+      pane.envMap = pm.texture
+    }
     spare = old
     previous.value = (spare ?? pm).texture
     sampleTime = cut ? -1 : t

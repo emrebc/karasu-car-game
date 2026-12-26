@@ -1669,7 +1669,7 @@ export function createEuropean(scene: T.Scene, spec: EuroSpec) {
     ctx.fillStyle = '#121418'
     ctx.font = 'bold 178px Arial'
     ctx.textAlign = 'center'
-    ctx.fillText('54 YL 054', 561, 176, 886)
+    ctx.fillText('54 FB 054', 561, 176, 886)
     ctx.strokeStyle = '#121418'
     ctx.lineWidth = 15
     ctx.strokeRect(0, 0, 1040, 220)

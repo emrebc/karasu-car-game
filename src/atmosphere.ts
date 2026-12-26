@@ -48,7 +48,7 @@ export const skyRadiance = `
     float forwardLobe=.016/pow(1.46-1.36*mu,1.5);
     if(nightSky>.5){
       float glow=pow(mu,64.)*.055+pow(mu,768.)*.31;
-      return base+vec3(.5,.69,1.)*glow;
+      return base+vec3(.5,.69,1.)*glow*(1.-cloudCover);
     }
     return base+vec3(1.,.795,.557)*forwardLobe*(1.-.95*cloudCover);
   }
@@ -92,7 +92,7 @@ export function atmosphere(scene: T.Scene, hdr: T.DataTexture) {
       vec3 base=skyColour(d)+sunlight*windowThroughClouds*(glare*.85+shine*1.85+disc*12.);
       if(nightSky>.5){
         float moon=smoothstep(.99990,.99994,cosine);
-        base=skyColour(d)+moon*vec3(4.4,5.1,6.2);
+        base=skyColour(d)+moon*windowThroughClouds*vec3(4.4,5.1,6.2);
       }
       gl_FragColor=vec4(base,1.);
       #include <tonemapping_fragment>
@@ -128,12 +128,12 @@ export function atmosphere(scene: T.Scene, hdr: T.DataTexture) {
   const across = new T.Vector3(),
     vertical = new T.Vector3()
   let lastWeather = -1
-  function update(x: number, z: number, weather: number) {
-    if (weather !== lastWeather) {
-      lastWeather = weather
+  function update(x: number, z: number, weather: number, night: boolean) {
+    const preset = weather + (night ? 3 : 0)
+    if (preset !== lastWeather) {
+      lastWeather = preset
       const rain = weather === 2,
         clear = weather === 1
-      const night = weather === 3
       skyUniforms.nightSky.value = Number(night)
       axis.set(-95, clear ? 75 : 25, night || clear ? -56 : -65).normalize()
       scene.environmentRotation.y = solarAzimuth - Math.atan2(axis.z, axis.x)
@@ -155,14 +155,13 @@ export function atmosphere(scene: T.Scene, hdr: T.DataTexture) {
       skyUniforms.cloudCover.value = clear ? 0.11 : rain ? 0.99 : 0.54
       if (night) {
         sun.color.setHex(0x97bfff)
-        sun.intensity = 0.136
+        sun.intensity = rain ? 0.052 : 0.136
         sun.shadow.radius = 2.1
         scene.environmentIntensity = 0.074
         hemisphere.intensity = 0.087
         fog.color.setHex(0x1b2b40)
-        fog.density = 0.00275
+        fog.density = rain ? 0.0048 : clear ? 0.0019 : 0.00275
         skyUniforms.skyTone.value.set(0.007, 0.016, 0.045)
-        skyUniforms.cloudCover.value = 0.48
       }
     }
     const target = sun.target.position.set(x, 0, z)

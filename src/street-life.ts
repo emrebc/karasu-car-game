@@ -210,9 +210,9 @@ export function streetLife(scene: T.Scene, existing: Building[], roots: readonly
   scene.add(dots, pool)
   return {
     obstacles,
-    update(_x: number, _z: number, w: number) {
-      pool.visible = w === 3
-      lens.emissiveIntensity = w === 3 ? 3 : 0
+    update(_x: number, _z: number, night: boolean) {
+      pool.visible = night
+      lens.emissiveIntensity = night ? 3 : 0
     },
   }
 }

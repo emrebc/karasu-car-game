@@ -1,3 +1,4 @@
+import type { Spot } from './map/model'
 import { createMap } from './map/controller'
 import { streets } from './navigation'
 import type { Drive } from './drive'
@@ -14,7 +15,7 @@ export function hud(
   boundary: Point[],
   near: ReturnType<typeof streets>,
   valid: (x: number, z: number) => boolean,
-  travel: (target: ReturnType<typeof near>) => void,
+  travel: (target: ReturnType<typeof near>, selected?: Spot) => void,
 ) {
   const mini = canvas('mini'),
     dial = canvas('dial')

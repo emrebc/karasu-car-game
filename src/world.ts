@@ -1,9 +1,14 @@
+import street184 from './map/street184.json'
+import research from './map/yali-research.json'
+import { surveyedBuilding, surveyedPlace } from './map/survey'
 import { roadDetail } from './road-detail'
 import { apronHeight } from './crosswalks'
 import promenade from './promenade.json'
 import { labelRoad } from './road-labels'
 import { curbHeight, curbRide } from './curbs'
-import { asphalt, normal, grass, pavers } from './materials'
+import { asphalt, normal, grass, pavers, beach, plaster, reliefFor } from './materials'
+import { medianGrass } from './median-grass'
+import { meadow } from './meadow'
 import { groundLight } from './ground-light'
 import { asset } from './asset'
 import * as T from 'three'
@@ -57,6 +62,8 @@ export type Place = {
   name: string
   kind: string
   approximate?: boolean
+  warning?: string
+  evidenceURL?: string
   confidence?: number
   buildingId?: number
   address?: string
@@ -197,6 +204,24 @@ function kerbstones() {
       pixels.data.set([c + 5, c, c - 10, 255], j)
     }
   g.putImageData(pixels, 0, 0)
+  // Small exposed aggregate and irregularly chipped joints, fixed to the stone.
+  const rng = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < 1600; i++) {
+    const x = rng() * 1024,
+      y = rng() * 32,
+      width = rng() ** 3 * 1.6 + 0.34
+    g.fillStyle = i % 3 ? '#352d2240' : '#f1e9d83f'
+    g.fillRect(x, y, width, width * 0.8)
+  }
+  for (let i = 0; i < 8; i++) {
+    const joint = i * 128
+    for (let j = 0; j < 12; j++) {
+      const x = joint + rng() * 4 - 2,
+        y = rng() * 32
+      g.fillStyle = '#342e2948'
+      g.fillRect(x, y, 1 + rng() * 3, 1 + rng() * 2.2)
+    }
+  }
   const texture = new T.CanvasTexture(canvas)
   texture.wrapS = T.RepeatWrapping
   texture.colorSpace = T.SRGBColorSpace
@@ -329,27 +354,32 @@ export function createWorld(scene: T.Scene) {
   // The raw survey remains available to the GIS tools. Apply the recreational
   // shoreline consistently to map footprints, contact shadows and collisions.
   const removed = new Set(promenade.removed)
-  const buildings = district.buildings.filter((b) => !removed.has(b.id ?? 0))
+  const buildings = district.buildings.concat(street184 as Building[]).filter((b) => !removed.has(b.id ?? 0)).map(surveyedBuilding)
   const walk = promenade.walk as Surface,
     border = promenade.border as Surface
-  const standard = (map: T.Texture, roughness: number, depth = 0) =>
-    new T.MeshStandardMaterial({
+  const standard = (map: T.Texture, roughness: number, depth = 0) => {
+    const profile = reliefFor(map)
+    const strength = profile?.strength ?? 1
+    return new T.MeshStandardMaterial({
       map,
+      normalMap: profile?.relief ?? null,
+      normalScale: new T.Vector2(strength, strength),
       roughness,
       metalness: 0,
       polygonOffset: !!depth,
       polygonOffsetFactor: -depth,
       polygonOffsetUnits: -depth,
     })
+  }
   const ground = grass
   const soil = standard(ground, 0.97)
   soil.color.setRGB(0.87, 1.21, 0.85)
   plane(scene, baked.ground, -0.035, 4.6, soil, 'Yalı • toprak')
   const park = standard(ground, 0.91)
-  park.color.setRGB(0.76, 1.37, 0.83)
+  park.color.setRGB(0.67, 1.18, 0.79)
   plane(scene, baked.median, curbHeight, 2.7, park, 'Yalı • sahil refüjü')
   plane(scene, baked.grass, -0.025, 3.4, park, 'Yalı • yeşil alan')
-  const goldenSand = surface('sand', 0xd4bc94, 23, 43)
+  const goldenSand = beach ?? surface('sand', 0xd4bc94, 23, 43)
   // Join the new strand to the existing sand in a single draw so the surf,
   // grain and edge shaders keep their original continuous world coordinates.
   const [oldXY, oldIdx] = baked.sand
@@ -357,7 +387,9 @@ export function createWorld(scene: T.Scene) {
     oldXY.concat(promenade.sand[0]),
     oldIdx.concat(promenade.sand[1].map((i) => i + oldXY.length / 2)),
   ]
-  plane(scene, sand, -0.015, 9, standard(goldenSand, 0.97), 'Karasu • kumsal')
+  const strand = standard(goldenSand, 0.97)
+  if (beach) strand.color.setRGB(1.84, 1.88, 1.97)
+  plane(scene, sand, -0.015, 9, strand, 'Karasu • kumsal')
   // The importer clips these land-use polygons around the road network.
   // Keep their skins below paths, foundations and raised paving.
   const mapped = (
@@ -444,13 +476,14 @@ export function createWorld(scene: T.Scene) {
   cedarMat.bumpMap = cedar
   cedarMat.bumpScale = 0.014
   playDeck.add(scene, cedarMat, 'Yalı • oyun alanı yolları')
-  const paving = standard(granite, 0.82)
-  paving.bumpMap = granite
+  const paving = standard(reliefFor(pavers) ? pavers : granite, 0.82)
+  if (paving.normalMap) paving.color.setRGB(1.45, 1.72, 2.0)
+  else paving.bumpMap = granite
   paving.bumpScale = 0.015
-  plane(scene, walk, curbHeight, 9.6, paving, 'Yalı • sahil yürüyüş yolu')
-  const trim = standard(granite, 0.86)
-  trim.color.setHex(0x987c66)
-  plane(scene, border, curbHeight, 4.8, trim, 'Yalı • yürüyüş yolu kenarı')
+  plane(scene, walk, curbHeight, paving.normalMap ? 3.65 : 9.6, paving, 'Yalı • sahil yürüyüş yolu')
+  const trim = standard(paving.normalMap ? pavers : granite, 0.86)
+  trim.color.setHex(trim.normalMap ? 0xe2ccbe : 0x987c66)
+  plane(scene, border, curbHeight, trim.normalMap ? 2.45 : 4.8, trim, 'Yalı • yürüyüş yolu kenarı')
   const skirt = new Batch()
   const outer = new Map<string, [number, number]>()
   const [xy, indices] = border
@@ -490,20 +523,27 @@ export function createWorld(scene: T.Scene) {
   mapped(baked.pool, 0.018, 2.58, 'havuz', surface('sand', 0x35969b, 16, 21), 0.19, 0xffffff)
   roadDetail(scene, district.roads)
   const pavement = standard(asphalt, 0.65)
-  pavement.normalMap = normal
-  pavement.normalScale.set(0.29, 0.29)
-  pavement.color.setRGB(1.21, 1.48, 1.68)
+  if (!pavement.normalMap) {
+    pavement.normalMap = normal
+    pavement.normalScale.set(0.29, 0.29)
+  }
+  pavement.color.setRGB(0.91, 1.29, 1.65)
   // Share reflections and world-space road UVs across the district edge.
   plane(scene, baked.outside, -0.005, 3.6, pavement, 'Karasu • sınır ötesi yollar')
   plane(scene, baked.road, 0, 3.6, pavement, 'Yalı • asfalt')
   mapped(baked.gravel, 0.004, 2.8, 'stabilize', surface('sand', 0x938b79, 53, 99), 0.93, 0xffffff)
   const stones = standard(pavers, 0.9)
   stones.color.setRGB(1.06, 1.24, 1.42)
-  stones.bumpMap = pavers
+  if (!stones.normalMap) stones.bumpMap = pavers
   stones.bumpScale = 0.023
   plane(scene, baked.walk, curbHeight, 2.5, stones, 'Yalı • kaldırımlar')
   const concrete = surface('sand', 0xb0a690, 30, 44)
-  plane(scene, baked.curb, curbHeight, 1.1, standard(concrete, 0.85, 1), 'Yalı • bordür')
+  const curbTop = standard(concrete, 0.85, 1)
+  if (plaster) {
+    curbTop.normalMap = plaster
+    curbTop.normalScale.set(0.39, 0.39)
+  }
+  plane(scene, baked.curb, curbHeight, 1.1, curbTop, 'Yalı • bordür')
   const rims = new Batch(),
     edge = new Batch(),
     drains = new Batch(),
@@ -527,9 +567,16 @@ export function createWorld(scene: T.Scene) {
         gutters.uv.splice(-8, 8, a, 0, a, 1, b, 1, b, 0)
       }
     }
+  const curbSide = kerbstones()
   rims.add(
     scene,
-    new T.MeshStandardMaterial({ map: kerbstones(), side: T.DoubleSide }),
+    new T.MeshStandardMaterial({
+      map: curbSide,
+      bumpMap: curbSide,
+      bumpScale: 0.009,
+      roughness: 0.89,
+      side: T.DoubleSide,
+    }),
     'Yalı • bordür yanları',
   )
   const shadow = document.createElement('canvas')
@@ -561,8 +608,16 @@ export function createWorld(scene: T.Scene) {
   for (const [x, z, a, w] of baked.crossings) {
     const c = Math.cos(a),
       d = Math.sin(a)
-    for (let i = -Math.floor((w - 0.6) / 0.81); i <= Math.floor((w - 0.6) / 0.81); i++)
-      edge.strip(x, z, c, d, -1.45, 1.45, i * 0.81 - 0.2, i * 0.81 + 0.2)
+    // Keep each 40 cm stripe on asphalt, with 8 cm clear of either ramp.
+    const pairs = Math.floor((w - 0.6) / 0.81)
+    let pitch = 0.81
+    while (pitch > 0.6) {
+      const reach = pairs * pitch + 0.2 + 0.08
+      if (!apronHeight(x - d * reach, z + c * reach) && !apronHeight(x + d * reach, z - c * reach)) break
+      pitch -= 0.01
+    }
+    for (let i = -pairs; i <= pairs; i++)
+      edge.strip(x, z, c, d, -1.45, 1.45, i * pitch - 0.2, i * pitch + 0.2)
   }
   for (const [x, z, a, w] of baked.arrows) {
     const c = Math.cos(a),
@@ -605,13 +660,42 @@ export function createWorld(scene: T.Scene) {
     }),
     'Yalı • mazgallar',
   )
+  const verge = medianGrass(scene, baked.median)
+  const field = meadow(
+    scene,
+    [
+      baked.road,
+      baked.outside,
+      baked.walk,
+      baked.curb,
+      baked.median,
+      baked.plaza,
+      baked.paths,
+      baked.gravel,
+      baked.parking,
+      baked.channel,
+      baked.pool,
+      baked.pitch,
+      baked.yard,
+      walk,
+      border,
+      sand,
+      promenade.apron as Surface,
+    ],
+    buildings,
+    district.coast,
+  )
   return {
     ...district,
     roads: district.roads.map(labelRoad),
     buildings,
-    places: district.places.filter((p) => !removed.has(p.buildingId ?? 0)),
+    places: district.places.filter((p) => !removed.has(p.buildingId ?? 0)).concat(research).map(surveyedPlace),
     harbourBuildings: district.buildings.filter((b) => b.zone === 'harbour' && removed.has(b.id ?? 0)),
     skyline: baked.skyline,
+    updateGrass(x: number, z: number, enabled: boolean, t: number) {
+      verge(x, z, enabled)
+      field(x, z, enabled, t)
+    },
     ride: curbRide(
       [
         [baked.curb, curbHeight],

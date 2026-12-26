@@ -1,0 +1,188 @@
+[
+  {
+    "name": "A101 Papatya",
+    "kind": "supermarket",
+    "x": -1060.52,
+    "z": -221.57,
+    "source": "overture:16be806f-af06-45ed-8c35-8d8f1128d3e0",
+    "address": "Sahil Caddesi No: 100/A",
+    "approximate": true,
+    "confidence": 0.8
+  },
+  {
+    "name": "A101 Plaj",
+    "kind": "supermarket",
+    "x": 221.66,
+    "z": 49.31,
+    "source": "overture:27cbc03b-720c-4575-80c6-cab7b923d168",
+    "address": "Plaj Caddesi No: 131",
+    "approximate": true,
+    "confidence": 0.8
+  },
+  {
+    "name": "A101 Yalı Mahallesi",
+    "kind": "supermarket",
+    "x": -245.6,
+    "z": 158.38,
+    "source": "overture:9a5f6748-79f4-4428-a104-2d7530fe50c2",
+    "address": "Sahil Caddesi No: 44 AC",
+    "approximate": true,
+    "confidence": 0.8
+  },
+  {
+    "name": "A101 Pazar Yeri",
+    "kind": "supermarket",
+    "x": 544.71,
+    "z": 1234.47,
+    "source": "overture:ad8db369-18f2-48d2-8ca8-351d7378f872",
+    "address": "Fevzi Paşa Caddesi No: 61",
+    "approximate": true,
+    "confidence": 0.8
+  },
+  {
+    "name": "Türkiye İş Bankası Karasu Sahil ATM",
+    "kind": "atm",
+    "x": 246.95,
+    "z": -34.1,
+    "source": "overture:6550a918-cc26-464b-830b-c212e5b05bc0",
+    "address": "Doğu Karadeniz Kümeevleri 187/1",
+    "approximate": true,
+    "confidence": 0.8
+  },
+  {
+    "name": "Karasu Teras Kebap",
+    "kind": "restaurant",
+    "x": 206.23,
+    "z": 76.51,
+    "source": "overture:db79e799-681f-43ef-a209-50661b8f7a9c",
+    "address": "101. Sokak No: 4/B",
+    "approximate": true,
+    "confidence": 0.987
+  },
+  {
+    "name": "Sahil Tattoo",
+    "kind": "tattoo",
+    "x": 205.82,
+    "z": 33.45,
+    "source": "overture:b6c21dad-b5ff-4eb0-be96-530402f4ef40",
+    "address": "Plaj Caddesi No: 137/3",
+    "approximate": true,
+    "confidence": 0.89
+  },
+  {
+    "name": "Hanefi Yapı",
+    "kind": "building_or_construction_service",
+    "x": -1053.08,
+    "z": -212.11,
+    "source": "overture:02b70a29-0579-4b70-b1ac-21ca629a618c",
+    "address": "Sahil Caddesi No: 100/A",
+    "approximate": true,
+    "confidence": 0.835
+  },
+  {
+    "name": "İsmail Sivişoğlu İnşaat",
+    "kind": "building_or_construction_service",
+    "x": 1311.22,
+    "z": 505.64,
+    "source": "overture:c03d2cfb-a0f1-4e3d-8357-82f46fbeb3cf",
+    "address": "Doğu Karadeniz Caddesi No: 96/A",
+    "approximate": true,
+    "confidence": 0.716
+  },
+  {
+    "name": "Başka Beach",
+    "kind": "beach",
+    "x": 1262.94,
+    "z": 445.25,
+    "source": "overture:fddab9e1-ff08-4095-863c-16ae671114ee",
+    "address": "Doğu Karadeniz Caddesi No: 86",
+    "approximate": true,
+    "confidence": 0.782
+  },
+  {
+    "name": "Ekşioğlu City",
+    "kind": "residential",
+    "x": 1775.65,
+    "z": 794.88,
+    "source": "overture:e8490258-2c73-4c34-8377-d90ec446278e",
+    "address": "Doğu Karadeniz Caddesi",
+    "approximate": true,
+    "confidence": 0.77
+  },
+  {
+    "name": "Yataş Bedding Karasu",
+    "kind": "furniture",
+    "x": 197.33,
+    "z": 1133.96,
+    "source": "overture:993054bc-95fb-4f61-8b1e-7bc1ab934220",
+    "address": "Plaj Caddesi No: 43",
+    "approximate": true,
+    "confidence": 0.745
+  },
+  {
+    "name": "Yalı Kasap",
+    "kind": "butcher",
+    "x": 211.04,
+    "z": 327.79,
+    "source": "overture:1c486d47-6b38-4c9b-a908-fe48b058d7a7",
+    "address": "Plaj Caddesi No: 105",
+    "approximate": true,
+    "confidence": 0.69
+  },
+  {
+    "name": "Diamond Yapı",
+    "kind": "building_or_construction_service",
+    "x": 204.66,
+    "z": 874.78,
+    "source": "overture:3a3b752a-5a30-4d2b-b5c4-946c22026130",
+    "address": "Plaj Caddesi No: 65",
+    "approximate": true,
+    "confidence": 0.597
+  },
+  {
+    "name": "Karasu Açık Hava Çarşısı",
+    "kind": "shopping_mall",
+    "x": 924.7,
+    "z": 272.44,
+    "source": "overture:4a7aa349-143d-49bd-a495-cf1440335f67",
+    "address": "Doğu Karadeniz Caddesi",
+    "approximate": true,
+    "confidence": 0.77
+  },
+  {
+    "name": "Gazi İlkokulu",
+    "kind": "school",
+    "x": 1750.73,
+    "z": 1059.74,
+    "source": "meb:karasugazi",
+    "address": "Işık Sitesi arkası",
+    "approximate": true
+  },
+  {
+    "name": "Karasu Anaokulu",
+    "kind": "school",
+    "x": 765.46,
+    "z": 514.23,
+    "source": "meb:karasuanaokulu",
+    "address": "Barbaros Caddesi No: 63",
+    "approximate": true
+  },
+  {
+    "name": "Karasu Zübeyde Hanım Anaokulu",
+    "kind": "school",
+    "x": 293.03,
+    "z": 1049.04,
+    "source": "meb:karasuzubeydehanim",
+    "address": "153. Sokak No: 5",
+    "approximate": true
+  },
+  {
+    "name": "Sahil Park Halk Plajı",
+    "kind": "beach",
+    "x": 309.1,
+    "z": -67.75,
+    "source": "turcev:2119",
+    "address": "Karasu Sahil Parkı",
+    "approximate": true
+  }
+]

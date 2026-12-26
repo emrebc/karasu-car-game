@@ -182,7 +182,7 @@ function engineGraph(c: AudioContext) {
     onRoad: boolean,
     relay: boolean | undefined,
     running: boolean,
-    change: 'start' | 'stop' | undefined,
+    startEngine: boolean,
     interior: boolean,
     rear: number,
     pop: number,
@@ -198,11 +198,15 @@ function engineGraph(c: AudioContext) {
     const behind = saturate((rear + 1) * 0.5)
     cabin.frequency.setTargetAtTime(interior ? 1330 : 17000, t, 0.065)
     outlet.frequency.setTargetAtTime(1900 + behind * 11800, t, 0.07)
-    if (change) {
+    if (!running && starter) {
+      starter.stop?.()
+      starter = undefined
+    }
+    if (startEngine) {
       starter?.stop?.()
       pitch =
         id === 'mercedes'
-          ? 0.92
+          ? 1.02
           : id === 'ferrari'
             ? 1.12
             : id === 'porsche'
@@ -212,15 +216,15 @@ function engineGraph(c: AudioContext) {
                 : id === 'scirocco'
                   ? 1.025
                   : 1
-      const sound = play(change, master, interior ? 0.69 : 0.91, pitch)
-      starter = change === 'start' ? sound : undefined
-      ignition = change === 'start' ? t : -Infinity
+      const voice = id === 'mercedes' ? 'v8' : id === 'aventador' || id === 'ferrari' ? 'exotic' : 'sport'
+      starter = play('start', master, interior ? 0.54 : 0.74, pitch, 0, voice)
+      ignition = t
       previousGear = previousGas = 0
       lift = lastShift = -Infinity
     }
     const ageStart = (t - ignition) * pitch
     engine.gain.setTargetAtTime(
-      running ? saturate((ageStart - 0.385) / 0.23) * (interior ? 0.61 : 1) : 0,
+      running ? saturate((ageStart - 0.29) / 0.47) * (interior ? 0.61 : 1) : 0,
       t,
       0.042,
     )
@@ -348,6 +352,11 @@ export class Motor {
     document.addEventListener('click', feedback)
     document.addEventListener('pointerover', feedback)
   }
+  resetEngine() {
+    this.running = false
+    this.flash = 0
+    this.fire = new Overrun()
+  }
   indicator(lit: boolean) {
     this.lamp = lit
   }
@@ -377,7 +386,7 @@ export class Motor {
     // Consume the visual edge even when silent so resuming cannot replay it.
     const edge = this.previousLamp === this.lamp ? undefined : this.lamp
     this.previousLamp = this.lamp
-    const change = paused || running === this.running ? undefined : running ? 'start' : 'stop'
+    const startEngine = !paused && running && !this.running
     if (!paused) this.running = running
     const fresh = horn && horn.sequence !== this.consumed ? horn : undefined
     if (horn) this.consumed = horn.sequence
@@ -394,7 +403,7 @@ export class Motor {
       onRoad,
       edge,
       running,
-      change,
+      startEngine,
       interior,
       rear,
       event,

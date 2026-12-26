@@ -1,11 +1,10 @@
-import { ignitionSample } from './ignition-sample.ts'
+import { ignitionSamples } from './ignition-sample.ts'
 // Short effects are cached per AudioContext. No external files, network
 // access or additional audio contexts are needed by the portable build.
 export type TrafficHorn = { sequence: number; gain: number; model: number; pan: number }
-export type Effect = 'start' | 'stop' | 'crackle' | 'horn' | 'select' | 'confirm' | 'back' | 'hover'
+export type Effect = 'start' | 'crackle' | 'horn' | 'select' | 'confirm' | 'back' | 'hover'
 const duration: Record<Effect, number> = {
   start: 1.08,
-  stop: 0.44,
   crackle: 0.19,
   horn: 0.345,
   select: 0.07,
@@ -14,12 +13,12 @@ const duration: Record<Effect, number> = {
   hover: 0.037,
 }
 const tau = 2 * Math.PI
-function sample(c: BaseAudioContext, kind: Effect) {
+function sample(c: BaseAudioContext, kind: Effect, voice: keyof typeof ignitionSamples) {
   const length = duration[kind]
   const buffer = c.createBuffer(1, Math.ceil(length * c.sampleRate), c.sampleRate)
   const samples = buffer.getChannelData(0)
   if (kind === 'start') {
-    const encoded = atob(ignitionSample)
+    const encoded = atob(ignitionSamples[voice])
     const values = new Float32Array(256)
     for (let i = 0; i < 256; i++) {
       const code = (i - 128) / 127
@@ -45,12 +44,7 @@ function sample(c: BaseAudioContext, kind: Effect) {
     const t = i / c.sampleRate
     const sin = (phase: number) => Math.sin(tau * phase)
     let y = 0
-    if (kind === 'stop') {
-      const phase = 69 * t - 66 * t * t
-      y =
-        (0.091 * sin(phase) + 0.045 * sin(2 * phase) + 0.13 * body) * Math.exp(-7 * t) +
-        0.12 * low * Math.exp(-84 * Math.abs(t - 0.17))
-    } else if (kind === 'crackle') {
+    if (kind === 'crackle') {
       // A pressure impulse and a lower, much shorter pipe reflection.
       const pressure = sin(84 * t + 1.18 * (1 - Math.exp(-97 * t)))
       y =
@@ -76,13 +70,14 @@ function sample(c: BaseAudioContext, kind: Effect) {
   return buffer
 }
 export function effects(c: AudioContext) {
-  const cache = new Map<Effect, AudioBuffer>()
-  return (kind: Effect, out: AudioNode, volume = 1, pitch = 1, pan = 0) => {
+  const cache = new Map<string, AudioBuffer>()
+  return (kind: Effect, out: AudioNode, volume = 1, pitch = 1, pan = 0, voice: keyof typeof ignitionSamples = 'sport') => {
     if (c.state !== 'running' || volume <= 0) return
-    let b = cache.get(kind)
+    const key = kind === 'start' ? voice : kind
+    let b = cache.get(key)
     if (!b) {
-      b = sample(c, kind)
-      cache.set(kind, b)
+      b = sample(c, kind, voice)
+      cache.set(key, b)
     }
     const src = c.createBufferSource(),
       gain = c.createGain()

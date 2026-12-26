@@ -3,6 +3,7 @@ import type { Drive } from '../drive'
 import { streets } from '../navigation'
 import {
   directory,
+  placeOrigin,
   landing,
   footprintAt,
   MapView,
@@ -13,6 +14,7 @@ import {
   type Entry,
 } from './model'
 import registry from './directory.json'
+import companies from './yali-registry.json'
 import { mapRenderer } from './render'
 import { gestures } from './input'
 
@@ -23,7 +25,7 @@ export function createMap(
   car: Drive,
   near: Finder,
   valid: (x: number, z: number) => boolean,
-  travel: (p: Target) => void,
+  travel: (p: Target, selected?: Spot) => void,
 ) {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const menu = get<HTMLDialogElement>('menu'),
@@ -34,7 +36,7 @@ export function createMap(
     panoLink = get<HTMLAnchorElement>('streetView')
   const named = streets(world.roads.filter((r) => r.name))
   const view = new MapView()
-  const index = directory(world.roads, world.buildings, world.places, registry)
+  const index = directory(world.roads, world.buildings, world.places, registry, companies)
   const renderer = mapRenderer(canvas, world, view, index.pois)
   let pending: Target | undefined, spot: Spot | undefined
   let frame = 0
@@ -117,13 +119,13 @@ export function createMap(
     const notes: string[] = []
     if (s && !s.road) {
       const b = s.building
-      if (s.place) notes.push(s.place.approximate ? 'Overture · Yaklaşık konum' : 'OpenStreetMap')
+      if (s.place) notes.push(placeOrigin(s.place))
       if (b)
         notes.push(
           (b.source === 'Microsoft' ? 'Uydu tespiti' : 'OSM bina izi') +
             ' · ' +
             (b.levels
-              ? (b.levelsSource === 'Mapillary:visual'
+              ? (b.levelsSource?.endsWith(':visual')
                   ? 'Fotoğraftan tahmin '
                   : b.levelsSource && !/osm/i.test(b.levelsSource)
                     ? 'Tahmini '
@@ -226,10 +228,10 @@ export function createMap(
     info.textContent = e.info
     link.append(label, info)
     if (link instanceof HTMLAnchorElement) {
-      link.href = googleSearch(e.title + ', Yalı Mahallesi, Karasu, Sakarya')
+      link.href = e.sourceURL ?? googleSearch(e.title + ', Yalı Mahallesi, Karasu, Sakarya')
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
-      info.textContent += ' · Google Haritalar ↗'
+      info.textContent += e.sourceURL ? ' · SATSO ↗' : ' · Google Haritalar ↗'
     } else
       link.onclick = () => {
         query.value = e.title
@@ -279,7 +281,7 @@ export function createMap(
     if (!(e.target as Element).closest('#searchBox')) closeResults()
   })
   get('confirmTravel').onclick = () => {
-    if (pending) travel(pending)
+    if (pending) travel(pending, spot)
   }
   get('cancelTravel').onclick = () => {
     query.value = ''

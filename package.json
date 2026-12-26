@@ -1,5 +1,5 @@
 {
-  "name": "karasu-yali",
+  "name": "karasu-car-game",
   "type": "module",
   "private": true,
   "version": "0.1.0",
@@ -13,6 +13,8 @@
     "portable": "node tools/portable.mjs",
     "verify:shaders": "node tools/shaders.mjs",
     "verify:portable": "node tools/drive-check.mjs --portable",
+    "materials": "node tools/materials.mjs",
+    "benchmark:materials": "node tools/material-benchmark.mjs",
     "thumbnails": "node art/car/thumbnails.mjs",
     "verify:car": "node art/car/check.mjs",
     "verify:webkit": "node tools/drive-check.mjs --webkit",
@@ -39,6 +41,7 @@
     "linkedom": "^0.18.15",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^4.1.12"

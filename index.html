@@ -7,7 +7,12 @@
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
     <meta name="theme-color" content="#101619" />
-    <title>Karasu • Yalı Mahallesi</title>
+    <link rel="canonical" href="https://karasu.emrebc.com/" />
+    <meta
+      name="description"
+      content="Karasu Yalı Mahallesi’nde altı otomobilden birini seç, sahil yolunda ve ara sokaklarda serbest sürüşe çık."
+    />
+    <title>Karasu Car Game • Yalı Mahallesi</title>
     <link rel="icon" href="./mark.svg" />
     <style>
       body {
@@ -80,7 +85,6 @@
         <div id="speed">0</div>
         <div class="unit">KM/H</div>
       </div>
-      <button id="ignition" title="Kontak (K)">Motoru çalıştır</button>
       <div id="guide">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Sürüş</span
         ><span><kbd>SPACE</kbd> El freni</span><span><kbd>R</kbd> Yola dön</span>
@@ -149,8 +153,12 @@
           <h2 id="settingsTitle">Ayarlar</h2>
           <div class="controls">
             <div>
-              Atmosfer
-              <div id="weather" role="group" aria-label="Atmosfer"></div>
+              Zaman
+              <div id="timeOfDay" role="group" aria-label="Zaman"></div>
+            </div>
+            <div>
+              Hava durumu
+              <div id="weather" role="group" aria-label="Hava durumu"></div>
             </div>
             <div>
               Görüntü kalitesi
@@ -289,7 +297,6 @@
           Direksiyon <span><kbd>A</kbd><kbd>D</kbd></span>
         </div>
         <div>Sanal dikiz aynası <kbd>V</kbd></div>
-        <div>Kontak <kbd>K</kbd></div>
         <div>El freni <kbd>BOŞLUK</kbd></div>
         <div>
           Kamera / arkaya bak <span><kbd>C</kbd><kbd>B</kbd></span>
@@ -355,6 +362,12 @@
             </div>
             <div id="swatches" role="group" aria-label="Gövde rengi"></div>
           </div>
+          <label class="plateEditor">
+            <span>PLAKA <small id="plateCount"></small></span>
+            <canvas id="platePreview" aria-hidden="true"></canvas>
+            <input id="plateInput" aria-label="Plaka" aria-describedby="plateHelp" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="54 FB 054" />
+            <small id="plateHelp">A–Z, 0–9 · En fazla 2 boşluk<br />Varsayılana dönmek için sil</small>
+          </label>
           <button id="applyCar" class="go">
             <span id="applyCaption">Sürüşe başla</span
             ><svg viewBox="0 0 26 24"><path d="M2 12h20m-8-8 8 8-8 8" /></svg>

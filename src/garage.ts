@@ -1,3 +1,5 @@
+import { drawPlate, setPlate } from './plates'
+import { defaultPlate, plateInput, plateLimit } from './registration'
 import { film } from './film'
 import { applySurfaceDetail } from './surface-detail'
 import { asset } from './asset'
@@ -125,6 +127,7 @@ function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
         studioGlass(preview.root, scene.environment)
       }
       paintCar(preview, chosen(model.spec, draft.paints))
+      setPlate(preview.root, draft.plates.get(draft.id))
       queue()
     },
     // Capture only when accepting a car, so the pause card also shows its paint.
@@ -160,6 +163,26 @@ export function createGarage(sky: T.Texture, saved: Selection, apply: (value: Se
   let draft: Selection, viewer: ReturnType<typeof studio> | undefined
   el('carCount').textContent = String(models.length).padStart(2, '0')
   let launch = false
+  const input = el<HTMLInputElement>('plateInput')
+  function previewPlate() {
+    el('plateCount').textContent = input.value.replaceAll(' ', '').length + ' / ' + plateLimit
+    drawPlate(el('platePreview'), draft.plates.get(draft.id) ?? defaultPlate)
+  }
+  input.onfocus = () => input.select()
+  input.onblur = () => {
+    input.value = draft.plates.get(draft.id) ?? defaultPlate
+    previewPlate()
+  }
+  input.oninput = (event) => {
+    if ((event as InputEvent).isComposing) return
+    const raw = input.value
+    const cursor = plateInput(raw.slice(0, input.selectionStart ?? raw.length)).length
+    input.value = plateInput(raw)
+    input.setSelectionRange(cursor, cursor)
+    draft.plates.set(draft.id, input.value.trim() || defaultPlate)
+    previewPlate()
+    viewer!.show(draft)
+  }
   function refresh() {
     const { spec } = findModel(draft.id)
     const paint = chosen(spec, draft.paints)
@@ -171,6 +194,8 @@ export function createGarage(sky: T.Texture, saved: Selection, apply: (value: Se
   }
   function select(id: string) {
     draft.id = id
+    input.value = draft.plates.get(id) ?? defaultPlate
+    previewPlate()
     const { spec } = findModel(id)
     el('carIndex').textContent = String(models.findIndex((m) => m.spec === spec) + 1).padStart(2, '0')
     el('carTitle').textContent = spec.name
@@ -217,6 +242,10 @@ export function createGarage(sky: T.Texture, saved: Selection, apply: (value: Se
   el('previousCar').onclick = () => change(-1)
   el('nextCar').onclick = () => change(1)
   panel.onkeydown = (e) => {
+    if (e.target === input) {
+      if (e.key === 'Enter' && !e.isComposing) input.blur()
+      return
+    }
     if (e.target === canvas && e.key.startsWith('Arrow')) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
@@ -260,7 +289,7 @@ export function createGarage(sky: T.Texture, saved: Selection, apply: (value: Se
       el('garageTitle').textContent = launch ? 'ARAÇ SEÇİMİ' : 'GARAJ'
       el('applyCaption').textContent = launch ? 'Sürüşe başla' : 'Seç ve sür'
       el('garageClose').hidden = launch
-      draft = { id: saved.id, paints: new Map(saved.paints) }
+      draft = { id: saved.id, paints: new Map(saved.paints), plates: new Map(saved.plates) }
       panel.showModal()
       viewer ??= studio(canvas, sky)
       select(draft.id)

@@ -151,11 +151,11 @@ export function beachServices(scene: T.Scene) {
       })
     }
   }
-  function update(x: number, z: number, weather: number) {
+  function update(x: number, z: number, isNight: boolean) {
     for (const group of groups)
       group.visible = (x - group.position.x) ** 2 + (z - group.position.z) ** 2 < 520 ** 2
-    night.value = Number(weather === 3)
-    for (const sign of signs) sign.emissiveIntensity = weather === 3 ? 0.84 : 0.09
+    night.value = Number(isNight)
+    for (const sign of signs) sign.emissiveIntensity = isNight ? 0.84 : 0.09
   }
   return { obstacles, update }
 }

@@ -220,6 +220,15 @@ Bark Platanus — Dimitrios Savva
 https://polyhaven.com/a/bark_platanus
 Jacaranda Tree leaf colour and alpha — Rico Cilliers, guidance Rob Tuytel
 https://polyhaven.com/a/jacaranda_tree
+Painted Plaster Wall — Amal Kumar
+https://polyhaven.com/a/painted_plaster_wall
+Coast Sand 01 — Rob Tuytel
+https://polyhaven.com/a/coast_sand_01
+Converted to mipmapped KTX2 with occlusion, normal and roughness channel packing.
+
+Basis Universal transcoder — Binomial LLC, Apache License 2.0
+https://github.com/BinomialLLC/basis_universal
+License included in world/Apache-2.0.txt
 
 Mercedes C63 Coupe (1) by tdh082, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 https://sketchfab.com/3d-models/mercedes-c63-coupe-1-0f8fa48d3d4b4387a81c86240d271b16

@@ -150,7 +150,21 @@ function finish(source: T.Material, mesh: T.Mesh, vehicle: boolean, outdoors: bo
   if (!(m instanceof T.MeshStandardMaterial) || seen.has(m)) return m
   seen.add(m)
   if (vehicle && outdoors) m.userData.exterior = true
-  const asphalt = m.map?.name === 'worn_asphalt_Diffuse'
+  const asphalt = m.map?.name === 'worn_asphalt_Diffuse' || m.map?.name === 'asphalt'
+  const packed = m.normalMap?.name.endsWith('-surface')
+  // Linear RG slopes and B roughness share one lookup. Reconstruct positive Z
+  // after filtering to retain tangent-space energy at grazing angles.
+  const normalChunk = packed
+    ? `
+    vec3 scan = texture2D(normalMap,vNormalMapUv).rgb;
+    #ifdef ROAD_SPLICE
+      scan=mix(scan,texture2D(normalMap,secondUV).rgb,splice);
+    #endif
+    vec2 xy = scan.rg*2.-1.;
+    normal = normalize(tbn * vec3(xy*normalScale,sqrt(max(.001,1.-dot(xy,xy)))));
+    roughnessFactor = clamp(roughnessFactor + (scan.b-.89)*.72,.15,1.);
+  `
+    : '#include <normal_fragment_maps>'
   const response = profile(m, mesh.name, vehicle)
   const rain =
     vehicle &&
@@ -161,7 +175,7 @@ function finish(source: T.Material, mesh: T.Mesh, vehicle: boolean, outdoors: bo
   const original = m.onBeforeCompile.bind(m)
   const base = m.customProgramCacheKey()
   m.customProgramCacheKey = () =>
-    base + '-surface-' + (asphalt ? 'road' : rain ? 'beads' : vehicle ? 'car' : 'world')
+    base + (packed ? '-scan-' : '-surface-') + (asphalt ? 'road' : rain ? 'beads' : vehicle ? 'car' : 'world')
   m.onBeforeCompile = (shader, renderer) => {
     original(shader, renderer)
     Object.assign(shader.uniforms, {
@@ -178,7 +192,7 @@ function finish(source: T.Material, mesh: T.Mesh, vehicle: boolean, outdoors: bo
       // including shared boundary pavement, with no extra texture sample.
       shader.fragmentShader =
         'uniform vec2 surfaceConditions;\n' +
-        shader.fragmentShader.replace(
+        shader.fragmentShader.replace('#include <normal_fragment_maps>', normalChunk).replace(
           '#include <roughnessmap_fragment>',
           `
         #include <roughnessmap_fragment>
@@ -213,7 +227,7 @@ function finish(source: T.Material, mesh: T.Mesh, vehicle: boolean, outdoors: bo
       shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `
-      #include <normal_fragment_maps>
+      ${normalChunk}
       ${rain ? 'vec3 beadOffset=vec3(0.); float beadFilm=0.;' : ''}
       float microRange=surfaceConditions.y;
       float microWeight=1.-smoothstep(9.,48.,vViewPosition.z);

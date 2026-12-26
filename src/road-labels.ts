@@ -8,6 +8,8 @@ import type { Road } from './world.ts'
 // Ek kontroller: https://www.haritamap.com/yer/227-sokak-karasu ve
 // https://www.haritamap.com/yer/233-sokak-karasu. Geometri mevcut OSM verisidir.
 const numbers = new Map<number, number>([
+  // The northern frontage of the two confirmed rows. See docs/66-EVLER.md.
+  [214781996, 174],
   // Barbaros Cd. → 224 → 234 → Ankara Cd.
   [1568725725, 223],
   [215072670, 223],

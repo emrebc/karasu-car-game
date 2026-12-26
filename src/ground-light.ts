@@ -1,6 +1,7 @@
 import { curbPaint } from './seafront'
 import * as T from 'three'
 import { wear } from './materials'
+import promenade from './promenade.json'
 
 type Point = [number, number]
 
@@ -16,7 +17,8 @@ export function groundLight(
   sandPattern: T.Texture,
 ) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
+  const resolution = 768
+  canvas.width = canvas.height = resolution
   const ctx = canvas.getContext('2d')!
   const texture = new T.CanvasTexture(canvas)
   texture.flipY = false
@@ -29,6 +31,19 @@ export function groundLight(
   for (const { points } of buildings) {
     points.forEach(([x, z], i) => (i ? buildingsPath.lineTo(x, z) : buildingsPath.moveTo(x, z)))
     buildingsPath.closePath()
+  }
+  // Sidewalk furniture shares the red contact channel with nearby roots.
+  const seats = new Path2D(),
+    legs = new Path2D()
+  for (const [x, z, yaw] of promenade.benches) {
+    const c = Math.cos(yaw),
+      d = Math.sin(yaw)
+    seats.moveTo(x - 0.64 * c, z - 0.64 * d)
+    seats.lineTo(x + 0.64 * c, z + 0.64 * d)
+    for (const u of [-0.73, 0.73]) {
+      legs.moveTo(x + c * u + 0.18 * d, z + d * u - 0.18 * c)
+      legs.lineTo(x + c * u - 0.17 * d, z + d * u + 0.17 * c)
+    }
   }
   for (const line of rims) {
     line.forEach(([x, z], i) => (i ? edges.lineTo(x, z) : edges.moveTo(x, z)))
@@ -52,13 +67,22 @@ export function groundLight(
 
   for (const ground of scene.children) {
     if (!(ground instanceof T.Mesh && ground.material instanceof T.MeshStandardMaterial)) continue
+    // Blades have their own instanced vertex deformation, not planar UVs.
+    if (ground.geometry instanceof T.InstancedBufferGeometry) continue
     // The park and median share a texture but need separate edge profiles.
     const lawn = ground.name === 'Yalı • sahil refüjü'
     const material = lawn ? ground.material.clone() : ground.material
     if (lawn) ground.material = material
     const road = ground.name === 'Yalı • asfalt'
     const curb = ground.name.startsWith('Yalı • bordür')
-    const paver = ground.name === 'Yalı • kaldırımlar' || ground.name === 'Yalı • patikalar'
+    const ramp = ground.name === 'Yalı • geçiş rampası'
+    const paver = [
+      'Yalı • kaldırımlar',
+      'Yalı • patikalar',
+      'Yalı • sahil yürüyüş yolu',
+      'Yalı • yürüyüş yolu kenarı',
+    ].includes(ground.name)
+    const repairs = ground.name === 'Yalı • rögar ve aşınma'
     const paint = ground.name === 'Yalı • şeritler'
     const soil = ground.name === 'Yalı • toprak'
     const sand = ground.name === 'Karasu • kumsal'
@@ -67,6 +91,7 @@ export function groundLight(
       ground.name === 'Yalı • toprak' ||
       ground.name === 'Yalı • sahil refüjü'
     material.onBeforeCompile = (shader) => {
+      if (road) shader.defines = { ...shader.defines, ROAD_SPLICE: 1 }
       Object.assign(shader.uniforms, {
         wearMap: { value: wear },
         contactMap: { value: texture },
@@ -83,6 +108,20 @@ export function groundLight(
           '#include <begin_vertex>',
           '#include <begin_vertex>\ngroundXZ=position.xz;',
         )
+      if (road || ground.name === 'Yalı • otopark') {
+        // A ~1.8 m scan tile keeps grains in the same size range as lane paint.
+        // Scale registered color and packed data together, before interpolation.
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <uv_vertex>',
+          `
+          #include <uv_vertex>
+          vMapUv*=2.;
+          #ifdef USE_NORMALMAP
+            vNormalMapUv*=2.;
+          #endif
+          `,
+        )
+      }
       shader.fragmentShader =
         (soil ? 'uniform sampler2D beachEdge; uniform sampler2D sandPattern;\n' : '') +
         'uniform sampler2D contactMap; uniform sampler2D wearMap; uniform vec2 contactCenter; varying vec2 groundXZ;\n' +
@@ -115,8 +154,28 @@ export function groundLight(
           vec3 meadow=diffuseColor.rgb*clamp(.58+dry*4.02,vec3(.58),vec3(1.31));
           meadow*=mix(vec3(.49,.84,.58),vec3(1.28,1.07,.77),smoothstep(.33,.66,patchValue));
           meadow*=mix(vec3(.74,.76,.72),vec3(1.21,1.3,1.),tufts);
+          ${
+            lawn
+              ? ''
+              : `
+          // Broad dry pockets and smaller grass clumps keep the open fields
+          // readable beyond the distance where single blades disappear.
+          vec2 turfUV=mat2(.077,-.047,.054,.09)*groundXZ+.16*field.gr+.04*wearMask.rg;
+          vec3 turf=texture2D(wearMap,turfUV,-.68).rgb;
+          float straw=smoothstep(.406,.615,.45*field.g+.27*patchValue+.18*turf.r+.1*field.b);
+          float clump=smoothstep(.361,.637,.43*turf.g+.29*field.b+.18*turf.b+.10*grains.r);
+          meadow*=mix(vec3(.60,.87,.75),vec3(1.25,1.07,.95),straw);
+          meadow*=mix(vec3(.76,.74,.69),vec3(1.16,1.22,1.05),clump);
+          float tips=smoothstep(.56,.72,turf.b*.53+grains.b*.32+clump*.15);
+          meadow+=vec3(.098,.083,.032)*tips*(.32+.68*straw);
+          dirt*=.45+.55*smoothstep(.24,.72,straw+.47*(turf.g-.5));
+          `
+          }
           diffuseColor.rgb=mix(meadow,loam,dirt*${lawn ? '.48' : '.78'});
-          diffuseColor.rgb*=(.74+grains.b*.51)*(.76+.45*field.r);
+          // Dry soil and pebbles collect along the planted side of a kerb.
+          float eroded=smoothstep(.51,.8,verge+.33*(grains.b-.5)+.2*(wearMask.g-.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,loam*.72,eroded*.75);
+          diffuseColor.rgb*=(.56+grains.b*.88)*(.66+.63*field.r);
         `
             : ''
         }
@@ -128,7 +187,7 @@ export function groundLight(
           float inlandDistance=groundXZ.y-rimZ;
           float windTrace=wearMask.g*4.1+grains.r*1.71+grains.b*1.12;
           float powder=1.-smoothstep(.13+windTrace*.16,windTrace+1.52,inlandDistance);
-          vec3 loose=texture2D(sandPattern,groundXZ/9.).rgb*vec3(.91,.89,.86);
+          vec3 loose=texture2D(sandPattern,groundXZ/9.).rgb*${sandPattern.name === 'sand' ? 'vec3(1.67,1.67,1.69)' : 'vec3(.91,.89,.86)'};
           loose*=(.73+.37*deposits+.14*grains.g)*(.9+.14*wearMask.g);
           diffuseColor.rgb=mix(diffuseColor.rgb,loose,powder);
         `
@@ -138,21 +197,42 @@ export function groundLight(
           road
             ? `
           // Aggregate, polished wheel tracks, patched areas, and silty edges.
-          float resurfaced=smoothstep(.594,.628,wearMask.r*.53+wearMask.g*.35+grains.g*.12);
-          diffuseColor.rgb*=.89+grains.b*.12+deposits*.27-.16*resurfaced;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.177,.137,.095),min(.59,contact.b*(.48+grains.b*.58)));
+          // Two offset samples share their phase with the packed normal/roughness.
+          // Fade irregularly between them without stretching the aggregate at seams.
+          vec2 secondUV=vMapUv+vec2(.371,.683);
+          float splice=smoothstep(.445,.564,dot(wearMask,vec3(.57,.26,.17))+.11*(grains.r-.5));
+          vec3 other=diffuse*texture2D(map,secondUV).rgb;
+          diffuseColor.rgb=mix(diffuseColor.rgb,other,splice);
+          // Separate mineral flecks from binder before shading the polished track.
+          float mineral=dot(diffuseColor.rgb,vec3(.28,.54,.18));
+          float stone=smoothstep(.028,.107,mineral);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(mineral),.26+.38*stone)*vec3(.93,1.01,1.14);
+          float resurfaced=smoothstep(.51,.65,wearMask.r*.53+wearMask.g*.35+grains.g*.12);
+          float tread=smoothstep(.06,.89,contact.g)*(.69+.62*grains.g);
+          float gritEdge=smoothstep(.35,.93,contact.b+.36*(grains.b-.5));
+          diffuseColor.rgb*=.66+grains.b*.22+deposits*.37+.103*stone-.13*resurfaced-.10*tread;
+          // Loose angular grains and a narrow damp line against the gutter.
+          vec3 gritNoise=texture2D(wearMap,groundXZ*.713).rgb;
+          float chips=smoothstep(.58,.71,dot(gritNoise,vec3(.26,.14,.60)));
+          vec3 dust=vec3(.158,.122,.088)*(.37+.93*grains.r+chips);
+          diffuseColor.rgb=mix(diffuseColor.rgb,dust,gritEdge*(.15+.37*wearMask.g+.33*chips));
+          diffuseColor.rgb*=1.-.33*smoothstep(.77,.94,contact.b);
         `
             : ''
         }
         ${
-          curb
+          curb || ramp
             ? `
           float abrasion=smoothstep(.57,.74,grains.r*.31+grains.b*.46+wearMask.g*.23);
           float silt=smoothstep(.34,.7,grains.g*.48+wearMask.g*.52)*contact.b;
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.192,.166),abrasion*.72);
           diffuseColor.rgb*=1.-silt*vec3(.31,.38,.45);
           float spall=smoothstep(.58,.69,grains.g*.62+wearMask.r*.38);
-          diffuseColor.rgb*=1.-spall*.45;
+          vec3 pits=texture2D(wearMap,groundXZ*vec2(.79,1.12)).rgb;
+          float flake=smoothstep(.54,.71,pits.g*.42+pits.b*.35+grains.b*.23);
+          diffuseColor.rgb*=(1.-spall*.34)*(1.-flake*.39);
+          ${ramp ? 'diffuseColor.rgb*=(.64+.42*grains.g+.18*(grains.b-.5))*(1.-.30*contact.g);' : ''}
+          ${ground.name === 'Yalı • bordür yanları' ? 'diffuseColor.rgb*=1.-.42*smoothstep(.35,.94,vMapUv.y);' : ''}
         `
             : ''
         }
@@ -160,17 +240,23 @@ export function groundLight(
           paver
             ? `
           diffuseColor.rgb*=mix(vec3(.82,.74,.68),vec3(1.26,1.22,1.04),deposits);
-          diffuseColor.rgb*=1.0-.21*contact.r-.15*contact.b*grains.g;
+          float joint=1.-smoothstep(.037,.132,dot(diffuseColor.rgb,vec3(.29,.58,.13)));
+          diffuseColor.rgb*=1.0-.21*contact.r-.19*contact.b*grains.g-.34*joint;
+          // Slightly stained joints retain fines, especially near the road.
+          float sediment=joint*smoothstep(.43,.69,.50*deposits+.29*grains.g+.21*contact.b);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.72,.5),sediment);
+          diffuseColor.rgb*=.75+.47*grains.r;
         `
             : ''
         }
         ${
           paint
             ? `
-          float chipped=smoothstep(.335,.44,grains.b*.59+wearMask.g*.41);
-          float missing=1.-smoothstep(.29,.48,grains.r*.56+wearMask.r*.44);
-          diffuseColor.rgb*=mix(.19,1.,chipped)*(.75+.42*wearMask.r);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.079,.081,.085),missing*.82);
+          float flakes=texture2D(wearMap,groundXZ*.85).b;
+          float chipped=smoothstep(.334,.437,grains.b*.41+wearMask.g*.24+flakes*.35);
+          float missing=1.-smoothstep(.29,.45,grains.r*.56+wearMask.r*.44);
+          diffuseColor.rgb*=mix(.21,1.,chipped)*(.91+.46*wearMask.r);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.076,.085),missing*.8);
         `
             : ''
         }
@@ -192,16 +278,49 @@ export function groundLight(
             '#include <roughnessmap_fragment>',
             `
         #include <roughnessmap_fragment>
+        ${road ? 'roughnessFactor+=.049*gritEdge+.048*resurfaced-.023*tread+(.088-.032*stone)*(1.-surfaceConditions.x);' : ''}
         ${grass ? 'roughnessFactor-=.055*dirt+.105*verge*grains.r;' : ''}
         ${sand ? 'roughnessFactor-=.12*(1.-drift);' : ''}
-        ${curb ? 'roughnessFactor+=.088*abrasion-.14*silt;' : ''}
+        ${curb || ramp ? 'roughnessFactor+=.088*abrasion-.14*silt;' : ''}
         `,
+          )
+          .replace(
+            '#include <metalnessmap_fragment>',
+            repairs
+              ? `
+            #include <metalnessmap_fragment>
+            // The cast iron occupies the top-left tile in the road atlas.
+            if(vMapUv.x<.5 && vMapUv.y>.5) {
+              float raised=smoothstep(.038,.125,diffuseColor.g);
+              metalnessFactor=mix(.31,.79,raised);
+              roughnessFactor-=.095+.174*raised;
+            }
+            `
+              : '#include <metalnessmap_fragment>',
+          )
+          .replace(
+            '#include <lights_physical_fragment>',
+            `
+            #include <lights_physical_fragment>
+            ${
+              road
+                ? `
+            // Dry, porous binder scatters light between aggregate grains.
+            // Damp tracks retain their grazing reflection under the film.
+            float dryScatter=1.-(1.-surfaceConditions.x)*(.32-.045*tread-.055*stone);
+            material.specularColor*=dryScatter;
+            material.specularColorBlended*=dryScatter;
+            material.specularF90*=dryScatter;
+            `
+                : ''
+            }
+            `,
           )
           .replace(
             '#include <opaque_fragment>',
             `
         outgoingLight*=1.-.67*contact.r-.22*contact.b;
-        ${road ? 'outgoingLight*=1.-.19*contact.g;' : ''}
+        ${road ? 'outgoingLight*=1.-.158*tread-.054*resurfaced;' : ''}
         #include <opaque_fragment>
         `,
           )
@@ -219,8 +338,9 @@ export function groundLight(
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = 'source-over'
     ctx.fillStyle = 'black'
-    ctx.fillRect(0, 0, 512, 512)
-    ctx.setTransform(4, 0, 0, 4, 256 - center.x * 4, 256 - center.y * 4)
+    ctx.fillRect(0, 0, resolution, resolution)
+    const scale = resolution / 128
+    ctx.setTransform(scale, 0, 0, scale, (64 - center.x) * scale, (64 - center.y) * scale)
     ctx.globalCompositeOperation = 'lighter'
     ctx.lineCap = ctx.lineJoin = 'round'
     for (const radius of [0.28, 0.66, 1.4, 2.6, 4.5, 7.6, 12]) {
@@ -228,12 +348,17 @@ export function groundLight(
     }
     for (const radius of [0.24, 0.39, 0.55, 0.8, 1.2]) stroke(paths, radius, '#002c00')
     for (const radius of [0.47, 0.87, 1.23, 2.1, 3.2]) stroke(edges, radius, '#00002b')
+    stroke(seats, 1.13, '#240000')
+    stroke(seats, 0.71, '#3c0000')
+    stroke(legs, 0.41, '#3a0000')
+    stroke(legs, 0.23, '#670000')
     for (const root of roots) {
       if (Math.abs(root.x - center.x) > 67 || Math.abs(root.z - center.y) > 67) continue
       const radius = root.kind === 'tree' ? 3.1 : 1.6
       const shade = ctx.createRadialGradient(root.x, root.z, 0, root.x, root.z, radius)
       shade.addColorStop(0, '#ff0000')
-      shade.addColorStop(0.12, '#e60000')
+      shade.addColorStop(0.11, '#ff0000')
+      shade.addColorStop(0.25, '#b60000')
       shade.addColorStop(0.41, '#8a0000')
       shade.addColorStop(1, '#000000')
       ctx.fillStyle = shade

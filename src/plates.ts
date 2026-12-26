@@ -1,3 +1,4 @@
+import { defaultPlate, plateLayout } from './registration.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -38,8 +39,7 @@ function socket(mesh: T.Mesh, toBody: T.Matrix4, sign: number): Seat {
 // and must never inherit subpixel shifts from the surrounding TAA samples.
 export const plateJitter = { value: new T.Vector2() }
 
-function registration() {
-  const canvas = document.createElement('canvas')
+export function drawPlate(canvas: HTMLCanvasElement, text: string) {
   canvas.width = 1040
   canvas.height = 220
   const g = canvas.getContext('2d')!
@@ -58,20 +58,52 @@ function registration() {
   g.stroke()
   // Condensed stamped letters, identical metrics on WebKit and Chromium.
   const dies: Record<string, string> = {
+    '1': 'M9 28L44 0V144M12 144H76',
+    '2': 'M3 29Q7 0 42 0Q82 0 82 34Q82 53 63 76L3 144H82',
+    '3': 'M4 17Q12 0 41 0Q80 0 80 35Q80 70 44 70H32M44 70Q82 70 82 106Q82 144 41 144Q10 144 3 123',
+    '6': 'M76 11Q64 0 44 0Q3 0 3 45V108Q3 144 42 144Q82 144 82 103Q82 63 44 63Q19 63 3 82',
+    '7': 'M2 0H82L27 144',
+    '8': 'M42 69C-9 69 -9 0 42 0C93 0 93 69 42 69C-12 69 -12 144 42 144C96 144 96 69 42 69',
+    '9': 'M8 133Q20 144 40 144Q81 144 81 99V36Q81 0 42 0Q2 0 2 41Q2 81 40 81Q65 81 81 62',
+    A: 'M1 144L40 0H44L83 144M14 102H70',
+    B: 'M4 0H44Q79 0 79 34Q79 69 44 69H4M44 69Q83 69 83 107Q83 144 44 144H4V0',
+    C: 'M81 30Q79 0 43 0Q3 0 3 36V108Q3 144 43 144Q79 144 81 114',
+    D: 'M4 0H38Q81 0 81 42V102Q81 144 38 144H4Z',
+    E: 'M81 0H5V144H81M5 70H65',
+    F: 'M81 0H5V144M5 70H65',
+    G: 'M80 24Q74 0 43 0Q3 0 3 36V108Q3 144 43 144Q81 144 81 110V79H51',
+    H: 'M4 0V144M80 0V144M4 70H80',
+    I: 'M12 0H72M42 0V144M12 144H72',
+    J: 'M80 0V108Q80 144 42 144Q4 144 4 110',
+    K: 'M4 0V144M80 0L4 85M37 49L81 144',
+    M: 'M2 144V0L42 88L82 0V144',
+    N: 'M3 144V0L81 144V0',
+    O: 'M2 46Q2 0 42 0Q82 0 82 46V98Q82 144 42 144Q2 144 2 98Z',
+    P: 'M4 144V0H43Q82 0 82 38Q82 77 43 77H4',
+    Q: 'M3 36Q3 0 42 0Q81 0 81 36V103Q81 140 42 140Q3 140 3 103ZM51 110L82 144',
+    R: 'M4 144V0H43Q82 0 82 38Q82 77 43 77H4M44 77L82 144',
+    S: 'M79 22Q73 0 42 0Q4 0 4 33Q4 57 42 71Q80 85 80 110Q80 144 42 144Q9 144 4 120',
+    T: 'M1 0H83M42 0V144',
+    U: 'M3 0V107Q3 144 42 144Q81 144 81 107V0',
+    V: 'M1 0L42 144L83 0',
+    W: 'M0 0L15 144L42 61L69 144L84 0',
+    X: 'M3 0L81 144M81 0L3 144',
+    Z: 'M3 0H81L3 144H81',
     '5': 'M82 0H6L3 65Q18 55 42 55Q82 55 82 89V109Q82 144 42 144Q2 144 2 114',
     '4': 'M66 145V0H60L0 98H89',
-    '0': 'M3 36Q3 0 43 0Q82 0 82 36V108Q82 144 43 144Q3 144 3 108Z',
+    '0': 'M42 72h0M3 36Q3 0 43 0Q82 0 82 36V108Q82 144 43 144Q3 144 3 108Z',
     Y: 'M0 0L41 76L82 0M41 76V144',
     L: 'M5 0V144H82',
   }
-  g.lineCap = 'square'
+  g.lineCap = 'round'
   g.lineJoin = 'round'
-  g.lineWidth = 28
-  for (const [i, x] of [151, 264, 423, 534, 690, 801, 912].entries()) {
+  g.lineWidth = 24
+  const { letters, scale } = plateLayout(text)
+  for (const { ch, center } of letters) {
     g.save()
-    g.translate(x, 42)
-    g.scale(0.86, 0.94)
-    const path = new Path2D(dies['54YL054'[i]])
+    g.translate(center - 42 * scale, 42)
+    g.scale(scale, 0.94)
+    const path = new Path2D(dies[ch])
     g.strokeStyle = '#a6a8a4'
     g.translate(0, 3)
     g.stroke(path)
@@ -80,14 +112,30 @@ function registration() {
     g.stroke(path)
     g.restore()
   }
-  // Registration seal in the space between province and series.
-  g.strokeStyle = '#737d83'
-  g.lineWidth = 2
-  for (const radius of [20, 16, 5]) {
-    g.beginPath()
-    g.arc(381, 111, radius, 0, 2 * Math.PI)
-    g.stroke()
+  if (text === defaultPlate) {
+    g.strokeStyle = '#737d83'
+    g.lineWidth = 2
+    for (const radius of [18, 14, 5]) {
+      g.beginPath()
+      g.arc((letters[1].center + letters[2].center) / 2, 111, radius, 0, 2 * Math.PI)
+      g.stroke()
+    }
   }
+}
+
+export function setPlate(root: T.Group, text = defaultPlate) {
+  const plate = root.getObjectByName('TR plaka') as
+    T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | undefined
+  if (!plate || plate.userData.registration === text) return
+  const map = plate.material.map!
+  drawPlate(map.image as HTMLCanvasElement, text)
+  map.needsUpdate = true
+  plate.userData.registration = text
+}
+
+function registration() {
+  const canvas = document.createElement('canvas')
+  drawPlate(canvas, defaultPlate)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
@@ -130,7 +178,7 @@ export function mountPlates(body: T.Group, id: string) {
       for (const x of [-0.087, 0.087])
         solid(new T.BoxGeometry(0.032, 0.022, bracket).translate(x, 0, -bracket / 2 - 0.008), 0x1a1b20)
     faces.push(place(new T.PlaneGeometry(0.52, 0.11)))
-    for (const x of [-0.202, 0.064]) {
+    for (const x of [-0.202, 0.242]) {
       solid(
         new T.CylinderGeometry(0.0057, 0.0057, 0.0015, 12).rotateX(Math.PI / 2).translate(x, 0, 0.0008),
         0x282a2b,
@@ -175,6 +223,7 @@ export function mountPlates(body: T.Group, id: string) {
     }
   }
   frame.name = 'Plaka çerçeveleri ve vidalar'
-  plate.name = 'TR • 54 YL 054'
+  plate.name = 'TR plaka'
+  plate.userData.registration = defaultPlate
   body.add(frame, plate)
 }

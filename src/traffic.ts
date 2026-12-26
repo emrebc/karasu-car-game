@@ -388,9 +388,9 @@ export async function createTraffic(scene: T.Scene, world: Network) {
       x = player.x
       z = player.z
     },
-    render(weather: number) {
-      lamps.value = weather === 3 ? 1 : weather === 2 ? 0.55 : 0
-      lights.visible = weather === 3
+    render(weather: number, night: boolean) {
+      lamps.value = night ? 1 : weather === 2 ? 0.55 : 0
+      lights.visible = night
       shadow.count = lights.count = 0
       for (const b of batches) b.mesh.count = 0
       for (const a of flow.cars) add(a)
