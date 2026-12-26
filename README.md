@@ -55,15 +55,4 @@ npm run dev
 - `npm run verify:car` araç ölçülerini denetler. Her araç için 11 perspektif ve metre başına 250 piksellik dört dik izdüşüm üretir. İzdüşümler `test-results/car/ortho/` klasöründedir.
 - Tam denetim için Chrome, Playwright WebKit (`npx playwright install webkit`) ve glslangValidator gerekir. `npm run verify` üretim derlemesi, çevrimdışı sürüş, WebKit, shader ve araç stüdyosu dahil tüm kontrolleri çalıştırır. Ekran görüntüleri `test-results/` altındadır. Bu klasör Git'e girmez.
 
-## Veri, modeller ve doğruluk
-
-Yedinci araç [Tesla Model Y Juniper](art/juniper/README.md). BloxBloger'ın dış modeli ve uyarlaması [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) kapsamında yalnızca ticari olmayan kullanım içindir. Bu aracı içeren sürümün ticari kullanımı için ayrıca izin gerekir. [Atıflar](public/NOTICE.txt) çevrimdışı HTML dosyasına da eklenir.
-
-Kaynak haritada 495 yol parçası ve 2.481 bina izi bulunur. Oyunda Batı ve Doğu Karadeniz caddelerinin deniz tarafındaki 76 bina kaldırıldı. Sahil Park içindeki yapılar korundu. Limanın 17 yapısı ayrıca çiziliyor. Haritada Karasu Limanı aramasıyla yakınına gidilebilir. Sahildeki yeni duraklar, oturma alanları, plaj donatıları, oyun grupları, amfi ve bahçeler oyun için tasarlandı. Yerel aramada [Karasu Belediyesi adres listesindeki](https://www.turkiye.gov.tr/karasu-belediyesi-arsa-rayic-degeri-sorgulama-v2) 250 adın 71'i yol çizgisiyle eşleşiyor. Eşleşmeyenler haritaya yerleştirilmedi. [Yalı araştırmasında](docs/YERLER.md) 287 yerin 214’ü yaklaşık konumla gösteriliyor. 45 kayıt 41 binaya bağlandı. [66 Evler ve 184. Sokak](docs/66-EVLER.md) için iki sıra, 11 giriş ve çevredeki yapı izleri işlendi. Beş ek yapı ile toplam 2.410 oyun binası var. Site girişine gitmek için haritaya “66 Evler” yazıp **Işınlan** seç. SATSO kaynaklı 64 firma ve şube kaydı ayrıca aranabilir. Bunlar konum oluşturmadan oda sayfasına bağlanır. Haritada “Koç Otel”, “Filizfidanoğlu İnşaat Merkez Ofis” veya “Little Caesars” arayarak güncellenen cephelerin yakınına gidebilirsin. Bir işletmenin listelenmesi güncel faaliyetini doğrulamaz.
-
-Yalnızca dokuz binanın kat veya yükseklik etiketi var. Kaynak kesitte yüksekliklerin 2.117'si GBHM uydu modelinden, 349'u taban alanı ve yapı türünden, altısı sokak görüntülerinden tahmin edildi. Oyunda Koç Otel için ayrıca fotoğrafta görünen beş kat kullanılıyor. Kaynak kesitte 13 cephe rengi görsel tahmin. 1.201 çatı için Sentinel-2 renk sınıfı kullanılıyor. OSM sürüş yollarında genişlik vermediğinden şeritler, geçitler, yol tipi ve bina mesafeleri kullanıldı. [Çevre referansları](art/city/visual-references.md) hangi ayrıntıların doğrulanabildiğini gösterir. Diğer cepheler, girişler ve ağaçlar temsili. Park edilmiş örnek araçlar kaldırıldı. Bu sürüm navigasyon için uygun değildir.
-
-- [Panorama deneyi ve kaynak kapsamı](tools/panorama/README.md)
-- [Harita verisi ve üretim](tools/gis/README.md) · [Atıflar](public/world/ATTRIBUTION.txt) · [HDRI, Three.js ve yazı tipleri](public/NOTICE.txt)
-- [Oyun tasarımı](docs/GDD.md) · [Mimari](docs/ARCHITECTURE.md) · [Dünya](docs/WORLD.md) · [Grafikler](docs/GRAPHICS.md) · [Yol haritası](docs/ROADMAP.md)
-- [Geliştirme kuralları](AGENTS.md) · [Referans sürümleri](docs/references.lock)
+Karasu Car Game ticari amaç taşımayan bir projedir.
