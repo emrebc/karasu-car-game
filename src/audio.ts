@@ -1,3 +1,4 @@
+import { collisionMixer, impactBus } from './impacts/mix.ts'
 import { effects, Overrun, type Effect, type TrafficHorn } from './motor-effects.ts'
 import type { Drive } from './drive'
 
@@ -74,7 +75,8 @@ function engineGraph(c: AudioContext) {
   const engage = relaySample(c, true)
   const release = relaySample(c, false)
   const master = c.createGain()
-  master.gain.value = 0
+  const volume = c.createGain()
+  volume.gain.value = 0
   const hp = c.createBiquadFilter()
   hp.type = 'highpass'
   hp.frequency.value = 30
@@ -89,7 +91,9 @@ function engineGraph(c: AudioContext) {
   cabin.type = 'lowpass'
   cabin.Q.value = -3
   cabin.frequency.value = 17000
-  master.connect(cabin).connect(hp).connect(limiter).connect(c.destination)
+  master.connect(cabin).connect(volume).connect(hp).connect(limiter).connect(c.destination)
+  const bodywork = impactBus(c, volume)
+  const crashes = collisionMixer(c, bodywork.input)
   const play = effects(c)
   const traction = c.createOscillator()
   const inverter = c.createGain()
@@ -192,9 +196,12 @@ function engineGraph(c: AudioContext) {
     rear: number,
     pop: number,
     horn?: TrafficHorn,
+    orbit = 0,
   ) {
     const t = c.currentTime
-    master.gain.setTargetAtTime(playing ? 0.555 : 0, t, playing ? 0.056 : 0.023)
+    crashes(s.contacts, playing && c.state === 'running', rear, orbit)
+    bodywork.camera(interior, t)
+    volume.gain.setTargetAtTime(playing ? 0.555 : 0, t, playing ? 0.056 : 0.023)
     if (!playing) {
       previousGear = 0
       previousGas = 0
@@ -409,6 +416,7 @@ export class Motor {
     horn?: TrafficHorn,
     rear = 1,
     brake = 0,
+    orbit = 0,
   ) {
     // Consume the visual edge even when silent so resuming cannot replay it.
     const edge = this.previousLamp === this.lamp ? undefined : this.lamp
@@ -435,6 +443,8 @@ export class Motor {
       rear,
       event,
       fresh,
+      orbit,
     )
+    s.contacts?.clear()
   }
 }

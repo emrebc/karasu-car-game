@@ -22,6 +22,9 @@ export type Agent = Body & {
   brake: number
   hold: number
   waiting: number
+  pedestrianRoom?: number
+  pedestrianSpeed?: number
+  pedestrianBehind?: boolean
   yieldFor: number
   previous?: { lane: Lane; turn: Turn }
 }
@@ -138,6 +141,9 @@ export function contact(player: Drive, spec: Dimensions, a: Agent) {
   const normal = nx * a.dx + nz * a.dz
   const closing =
     front * player.speed + right * player.lateralSpeed + arm * player.turnRate - normal * a.speed
+  const relativeFront = player.speed - a.speed * (dx * a.dx + dz * a.dz)
+  const relativeSide = player.lateralSpeed + player.turnRate * lever - a.speed * (dx * a.dz - dz * a.dx)
+  player.contacts.collect(-closing, Math.abs(front * relativeSide - right * relativeFront), -right, -front, true)
   if (closing < 0) {
     const impulse = (-1.1 * closing) / (1 + (arm * arm) / 1.64 + normal * normal)
     player.speed += impulse * front
@@ -453,16 +459,22 @@ export function trafficFlow(world: Network) {
       timer = 0.08
     }
     for (const a of cars) {
-      const delta = (a.hold > 0 ? 0 : a.target) - a.speed
+      const delta = (a.hold > 0 ? 0 : min(a.target, a.pedestrianSpeed ?? Infinity)) - a.speed
       a.speed += min(2.2 * dt, max(-7.8 * dt, delta))
       a.brake = delta < -0.8 || a.speed < 0.3 ? 0.26 : max(0, a.brake - dt)
       a.hold = max(0, a.hold - dt)
       a.waiting = a.speed < 0.3 ? a.waiting + dt : 0
       a.yieldFor = max(0, a.yieldFor - dt)
       let advance = a.speed * dt
+      // A late turn into an occupied crossing must still leave a walkable gap.
+      if (a.pedestrianRoom !== undefined && advance > a.pedestrianRoom) {
+        advance = a.pedestrianRoom
+        a.speed = 0
+        a.brake = 0.35
+      }
       if (a.yieldFor > 0) {
         a.speed = 0
-        advance = a.yieldFor > 0.7 ? -min(dt * 1.15, a.previous ? 2 : a.distance) : 0
+        advance = !a.pedestrianBehind && a.yieldFor > 0.7 ? -min(dt * 1.15, a.previous ? 2 : a.distance) : 0
       }
       if (
         advance < 0 &&

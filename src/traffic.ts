@@ -1,7 +1,7 @@
 import { mobileRender } from './mobile-render'
 import { trafficAwareness } from './traffic/awareness'
 import { rearGuides } from './traffic/lamps'
-import { plateJitter } from './plates'
+import { trafficJitter } from './plates'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -143,7 +143,6 @@ function batch(root: T.Object3D, model: (typeof fleet)[number], far: boolean, ma
   g.setAttribute('rolling', motion)
   const mesh = new T.InstancedMesh(g, material, capacity)
   mesh.name = model.name + (far ? ' • uzak' : ' • yakın')
-  mesh.frustumCulled = false
   mesh.castShadow = !far
   mesh.receiveShadow = !far
   mesh.count = 0
@@ -163,7 +162,7 @@ function trafficMaterial() {
   const plates = plateAtlas()
   const guides = rearGuides(fleet)
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.plateJitter = plateJitter
+    shader.uniforms.trafficJitter = trafficJitter
     shader.uniforms.trafficPlates = { value: plates }
     shader.uniforms.trafficLights = lamps
     shader.uniforms.trafficGuides = { value: guides }
@@ -171,7 +170,7 @@ function trafficMaterial() {
       'varying vec3 trafficColor,glassPoint,glassRay; varying vec4 trafficPBR; varying float trafficOpacity,trafficRow,turnLamp;\n'
     shader.vertexShader =
       vars +
-      'uniform vec2 plateJitter; attribute vec4 finish,pigment; attribute vec4 carColor; attribute vec4 rolling;\n' +
+      '#define YALI_TRAFFIC\nuniform vec2 trafficJitter; attribute vec4 finish,pigment; attribute vec4 carColor; attribute vec4 rolling;\n' +
       shader.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
@@ -204,7 +203,7 @@ function trafficMaterial() {
         )
         .replace(
           '#include <project_vertex>',
-          '#include <project_vertex>\nif(finish.z<0.)gl_Position.xy-=2.*plateJitter*gl_Position.w;',
+          '#include <project_vertex>\ngl_Position.xy-=2.*trafficJitter*gl_Position.w;',
         )
     shader.fragmentShader =
       vars +
@@ -382,6 +381,7 @@ export async function createTraffic(scene: T.Scene, world: Network) {
     }
   }
   return {
+    agents: flow.cars,
     stats: flow.stats,
     horn: awareness.horn,
     reset: flow.reset,
@@ -401,10 +401,10 @@ export async function createTraffic(scene: T.Scene, world: Network) {
         mesh.visible = mesh.count > 0
         if (mesh.visible) {
           mesh.instanceMatrix.needsUpdate = motion.needsUpdate = paint.needsUpdate = true
-          if (mobileRender) {
-            mesh.frustumCulled = true
-            mesh.computeBoundingSphere()
-          }
+          // Use current instance transforms for every view, including cube
+          // faces. Leave room for wheel travel and the local terrain offset.
+          mesh.computeBoundingSphere()
+          mesh.boundingSphere!.radius += 3
         }
       }
       shadeWeight.needsUpdate = lightWeight.needsUpdate = true

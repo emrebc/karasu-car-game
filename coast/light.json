@@ -1,0 +1,80 @@
+[
+  {
+    "nameEn": "Golden Dusk",
+    "sunColor": "#FF6F3D",
+    "sunElevationDeg": 6.5,
+    "sunIntensity": 4.5,
+    "ambientColor": "#9F8DB9",
+    "groundColor": "#C09587",
+    "ambientIntensity": 1,
+    "fogColor": "#D27F72",
+    "fogDensity": 0.023,
+    "cloudCover": 0.47,
+    "skyHorizon": "#FF9062"
+  },
+  {
+    "nameEn": "High Noon",
+    "sunColor": "#FFF3D8",
+    "sunElevationDeg": 66,
+    "sunIntensity": 4.4,
+    "ambientColor": "#ACD8FF",
+    "groundColor": "#D8BB98",
+    "ambientIntensity": 1.62,
+    "fogColor": "#CCE4EF",
+    "fogDensity": 0.014,
+    "cloudCover": 0.46,
+    "skyHorizon": "#D6EFFF"
+  },
+  {
+    "nameEn": "Winter Overcast",
+    "sunColor": "#E2EAFF",
+    "sunElevationDeg": 32,
+    "sunIntensity": 0.66,
+    "ambientColor": "#D3E1F2",
+    "groundColor": "#D0D5DB",
+    "ambientIntensity": 2.22,
+    "fogColor": "#C6D4E0",
+    "fogDensity": 0.037,
+    "cloudCover": 0.96,
+    "skyHorizon": "#E3E9EE"
+  },
+  {
+    "nameEn": "Blue Hour",
+    "sunColor": "#988EEB",
+    "sunElevationDeg": 9,
+    "sunIntensity": 0.54,
+    "ambientColor": "#839DFF",
+    "groundColor": "#AC83B3",
+    "ambientIntensity": 1.13,
+    "fogColor": "#7F93D1",
+    "fogDensity": 0.034,
+    "cloudCover": 0.29,
+    "skyHorizon": "#F09293"
+  },
+  {
+    "nameEn": "Moonlit Blue",
+    "sunColor": "#A4CEFF",
+    "sunElevationDeg": 19,
+    "sunIntensity": 1.49,
+    "ambientColor": "#6B90D5",
+    "groundColor": "#52698B",
+    "ambientIntensity": 0.54,
+    "fogColor": "#314E7B",
+    "fogDensity": 0.024,
+    "cloudCover": 0.23,
+    "skyHorizon": "#4175AD"
+  },
+  {
+    "nameEn": "Neon Rain",
+    "sunColor": "#78CBFF",
+    "sunElevationDeg": 38,
+    "sunIntensity": 0.84,
+    "ambientColor": "#4278B5",
+    "groundColor": "#685BA4",
+    "ambientIntensity": 0.72,
+    "fogColor": "#28567B",
+    "fogDensity": 0.049,
+    "cloudCover": 0.72,
+    "skyHorizon": "#22537A"
+  }
+]

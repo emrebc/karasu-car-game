@@ -1,3 +1,4 @@
+import { fadeAtDistance } from './stream-fade.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -154,6 +155,16 @@ export async function loadLandmarks(scene: T.Scene, buildings: Building[]) {
         }
       })
       if (crowns.length) root.add(sprays(crowns))
+      const seen = new Set<T.MeshStandardMaterial>()
+      root.traverse((child) => {
+        if (!(child instanceof T.Mesh)) return
+        const m = child.material
+        if (!(m instanceof T.MeshStandardMaterial) || seen.has(m)) return
+        seen.add(m)
+        if (m.name === 'Sprays') fadeAtDistance(m, 65, 91)
+        else if (['Foliage', 'Metal', 'RailGlass'].includes(m.name)) fadeAtDistance(m, 175, 221)
+        else fadeAtDistance(m, 540, 625)
+      })
       loaded.set(id, root)
       scene.add(root)
     }),
@@ -167,15 +178,15 @@ export async function loadLandmarks(scene: T.Scene, buildings: Building[]) {
         m.emissiveIntensity = m.name === 'Neon' ? (night.value ? 6.1 : 0.65) : night.value ? 7 : 0.78
       for (const root of loaded.values()) {
         const distance = Math.hypot(root.position.x - x, root.position.z - z)
-        root.visible = distance < 630
+        root.visible = distance < 675
         if (root.visible)
           root.traverse((child) => {
             if (child instanceof T.Mesh) {
               child.castShadow = distance < 115 && !child.material.transparent
               child.visible =
                 child.material.name === 'Sprays'
-                  ? distance < 65
-                  : distance < 175 || !['Foliage', 'Metal', 'RailGlass'].includes(child.material.name)
+                  ? distance < 127
+                  : distance < 262 || !['Foliage', 'Metal', 'RailGlass'].includes(child.material.name)
             }
           })
       }

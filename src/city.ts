@@ -1,3 +1,7 @@
+import { tileBytes, tileUploader } from './tile-upload'
+import { stopped, pathDistance } from './lookahead'
+import { plantTransition } from './stream-fade'
+import { wall as perforate, opening, casement, portal } from './facades/openings.ts'
 import { mobileRender } from './mobile-render'
 import { buildSite66, west66, rowPlan, siteTrees, teachersSource } from './site66'
 import { buildCampus } from './campus'
@@ -639,7 +643,7 @@ export function facade(
     if (room < 1.56) {
       u = Math.max(-0.055, Math.min(span + 0.055, u))
       d = d > 0.22 ? 0.22 + (d - 0.22) * extension : d
-      if (room < 0.22) d *= room / 0.22
+      if (d > 0 && room < 0.22) d *= room / 0.22
     }
     return [x + u * tx - d * tz, y, z + u * tz + d * tx]
   }
@@ -1815,7 +1819,8 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           l.solid.quad(at(a, -0.06, 0), at(a, -0.06, deep), at(a, base, deep), at(a, base, 0), 0x948d86)
       }
     }
-    // Give buildings a sloped contact shadow and a continuous masonry base.
+    const entrance = Math.floor((count - 1) / 2)
+    // Continue the masonry base up to the edges of the entrance threshold.
     if (close) {
       const depth = Math.min(1.45, w * 0.25)
       const contact = yard?.drive ? 0.015 : 0.124
@@ -1827,9 +1832,21 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
         white,
         SHADOW,
       )
-      box(-0.028, -0.11, -0.015, w + 0.056, 0.42, 0.11, 0x6c6964, true)
+      const walkIn = main && !shopSigns.length && !mosque && !anonymousShop(house.id)
+      const plinthEdge = (entrance + 0.17) * bay
+      const plinth = (left: number, right: number) => {
+        box(left, -0.11, -0.015, right - left, 0.42, 0.11, 0x6c6964, true)
+        box(left, 0.3, 0.09, right - left, 0.057, 0.052, 0xd8d3ca, true)
+      }
+      if (walkIn) {
+        plinth(-0.028, plinthEdge)
+        plinth(plinthEdge + bay * 0.66, w + 0.028)
+      } else plinth(-0.028, w + 0.028)
       for (let m = 0; m < count; m++) {
-        panel(m * bay, -0.03, 0.1, bay, 0.34, white, modern || institutional ? 19 : 59)
+        if (walkIn && m === entrance) {
+          for (const dx of [0, 0.83])
+            panel((m + dx) * bay, -0.03, 0.1, bay * 0.17, 0.34, white, modern || institutional ? 19 : 59)
+        } else panel(m * bay, -0.03, 0.1, bay, 0.34, white, modern || institutional ? 19 : 59)
         if (
           !(yard?.drive && m === Math.floor((count - 1) * 0.5) + 1) &&
           !glazedBase &&
@@ -1841,9 +1858,7 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           panel(m * bay + 0.05, -0.04, 0.27, bay - 0.16, 0.29, 0xc7cba3, 63, l.leaves)
         }
       }
-      box(-0.02, 0.3, 0.09, w + 0.04, 0.057, 0.052, 0xd8d3ca, true)
     }
-    const entrance = Math.floor((count - 1) / 2)
     if (plan && (main || seaFacing || wide) && room > 0.24 && w > 3.2 && h > 2.15)
       elevation({ at, box, panel }, plan, w, h, floorCount, count, accent, wall, close, !house.roofShape)
     if (home && (main || wide || seaFacing))
@@ -1962,7 +1977,21 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           const top = headquarters ? h - 0.97 : Math.min(h - (tenants.length ? 0.72 : 0.52), 2.48),
             left = u + bay * 0.17
           const recess = close && retail && tenants.length ? Math.min(0.86, bay * 0.246) : 0
-          if (!recess) panel(u, y, 0, bay, h, accent, 30)
+          const entranceCut = opening(left, 0.22, bay * 0.66, top - 0.22)
+          const displayCut = opening(u + 0.08, 0.09, bay - 0.16, top - 0.09)
+          const insetShop =
+            close && retail && !tenants.length && !(profile?.rollups && (i === 1 || i === count - 2))
+          if (close && (entry || insetShop))
+            perforate(
+              l,
+              { at, box, panel },
+              opening(u, y, bay, h),
+              [entry ? entranceCut : displayCut],
+              0,
+              accent,
+              30,
+            )
+          else if (!recess) panel(u, y, 0, bay, h, accent, 30)
           else {
             // Solid returns, ceiling and floor behind the mullions. Shop
             // textures form the back wall, with real parallax at the window.
@@ -2073,10 +2102,12 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
               }
             } else if (shutter)
               panel(u + 0.08, 0.09, 0.042, bay - 0.16, top - 0.09, i === 1 ? 0xada8a1 : 0x89665d, 54)
+            else if (insetShop)
+              casement(l, { at, box, panel }, displayCut, casementSeed, i, 21, 3, 0x495052, true, false)
             else panel(u + 0.08, 0.09, 0.041, bay - 0.16, top - 0.09, white, 21, l.glass)
             box(u, 0.05, 0, 0.12, top, 0.14, 0x282f31, true)
             if (close) {
-              if (!shutter) {
+              if (!shutter && !insetShop) {
                 for (const v of shop && i === entrance ? [] : [0.333, 0.666])
                   box(u + bay * v - 0.024, 0.133, 0.042, 0.048, top - 0.13, 0.064, 0x464a48, true)
                 panel(u + 0.1, top - 0.54, 0.105, bay - 0.16, 0.041, 0x283035)
@@ -2093,17 +2124,24 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
               panel(u + bay * 0.31, 0.07, 0.12, bay * 0.38, top - 0.12, white, 17, l.glass)
           } else {
             const dw = bay * 0.66
-            panel(left, 0.22, 0.03, dw, top - 0.22, white, 17, l.glass)
+            if (!close) panel(left, 0.22, 0.03, dw, top - 0.22, white, 17, l.glass)
             if (close) {
-              panel(u + 0.029, 0.31, 0.012, bay - 0.058, top - 0.22, white, modern ? 18 : 59, l.solid, 0.79)
-              box(left + dw * 0.5 - 0.026, 0.225, 0.037, 0.052, top - 0.229, 0.062, 0x8e8a7e, true)
-              for (const dir of [-1, 1])
-                box(left + dw * 0.5 + dir * 0.093 - 0.013, 1.04, 0.098, 0.026, 0.39, 0.048, 0xe6d9ba, true)
+              portal(l, { at, box, panel }, entranceCut, casementSeed)
+              perforate(
+                l,
+                { at, box, panel },
+                opening(u + 0.029, 0.31, bay - 0.058, top - 0.22),
+                [entranceCut],
+                0.012,
+                white,
+                modern ? 18 : 59,
+                0.79,
+              )
               for (const edge of [left - 0.13, left + dw])
                 box(edge, 0.18, 0.02, 0.13, top - 0.18, 0.16, 0xa69c8d, true)
               box(left - 0.23, top, 0.02, dw + 0.46, 0.105, 0.87, 0x33393b, true)
               box(left - 0.2, 0.03, 0.02, dw + 0.4, 0.11, 0.7, 0xc8c4bd, true)
-              box(left - 0.13, 0.14, 0.02, dw + 0.26, 0.097, 0.38, 0xb7b3a9, true)
+              box(left - 0.13, 0.14, 0, dw + 0.26, 0.097, 0.4, 0xb7b3a9, true)
               box(left - 0.258, 1.21, 0.02, 0.116, 0.31, 0.06, 0x323934, true)
               panel(left - 0.242, 1.422, 0.083, 0.084, 0.068, 0x86bbbb)
               for (let k = 0; k < 4; k++) panel(left - 0.24, 1.237 + k * 0.041, 0.083, 0.081, 0.015, 0xd4c6a9)
@@ -2117,7 +2155,7 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
                   panel(a + 0.028, 0.883 + k * 0.136, 0.156, 0.086, 0.022, 0xe7dbcd)
                 }
                 if (casementSeed % 3 === 1)
-                  for (const a of [left, left + dw - 0.076])
+                  for (const a of [left - 0.077, left + dw])
                     box(a, 0.23, 0.052, 0.076, top - 0.23, 0.094, colour, true)
                 if (casementSeed % 3 === 2)
                   for (let k = 0; k < 3; k++)
@@ -2199,7 +2237,8 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           const offset = wing ? 0.286 : 0
           const skin = wing ? facade(l.solid, x - tz * offset, z + tx * offset, tx, tz) : { box, panel, at }
           if (wing) {
-            box(u, y + 0.018, 0, bay, h - 0.018, offset - 0.003, wall, true)
+            for (const k of [u, u + bay])
+              l.solid.quad(at(k, y, 0), at(k, y, offset), at(k, y + h, offset), at(k, y + h, 0), wall)
             box(u, y + 0.012, 0.016, bay, 0.133, offset + 0.087, accent, true)
             if (f === floorCount - 1) box(u, roofY - 0.13, 0.02, bay, 0.19, offset + 0.094, accent, true)
           }
@@ -2210,34 +2249,23 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           const start = (casementSeed + f * 7 + j * 3) % 11
           const option = (start + i * (f % 2 ? 3 : 5)) % 11
           const code = shoreHut ? 56 : stair ? 16 : office ? 21 : 40 + (highDoor ? option % 9 : option)
-          // Projected wall skin, deep aluminium reveals and glazed recessed panes.
-          skin.panel(
-            u,
-            y,
-            0,
-            bay,
-            h,
-            faceColor,
-            brickBase ? 65 : clad ? plan.tile : stair && !profile ? 31 : cladding,
-            l.solid,
-            f === 0 ? 0.86 : 0.99,
-          )
-          if (insetBands && !stair && !balcony && !profile) {
-            skin.panel(left - 0.185, y + 0.01, 0.016, winW + 0.37, h - 0.02, accent, modern ? 30 : 53)
+          const cut = opening(left, low, winW, winH)
+          const finishTile = brickBase ? 65 : clad ? plan.tile : stair && !profile ? 31 : cladding
+          perforate(l, skin, opening(u, y, bay, h), [cut], 0, faceColor, finishTile, f === 0 ? 0.86 : 0.99)
+          const band = insetBands && !stair && !balcony && !profile
+          if (band) {
+            perforate(
+              l,
+              skin,
+              opening(left - 0.185, y + 0.01, winW + 0.37, h - 0.02),
+              [cut],
+              0.016,
+              accent,
+              modern ? 30 : 53,
+            )
             skin.panel(left - 0.235, y + 0.01, 0.026, 0.05, h - 0.02, 0xdedbd3)
             skin.panel(left + winW + 0.185, y + 0.01, 0.026, 0.05, h - 0.02, 0xdedbd3)
           }
-          skin.panel(
-            left,
-            low,
-            0.039,
-            winW,
-            winH,
-            white,
-            code,
-            l.glass,
-            highDoor ? 0.77 : 0.86 + option * 0.018,
-          )
           if (plan?.kind === 'brick' && !highDoor && !stair && winW > 1 && room > 0.29) {
             skin.box(left - 0.138, low + winH + 0.05, 0.031, winW + 0.276, 0.117, 0.16, 0xe9dcc4, true)
             if (f > 0 && (i + f + casementSeed) % 3 === 0) {
@@ -2248,22 +2276,19 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
           if (plan?.kind === 'arcade' && !stair && !highDoor && room > 0.24 && winW > 1.05 && h > 2.48)
             arch(l, skin, left - 0.082, low + winH + 0.059, winW + 0.164, 0.153, accent)
           const panes = plan?.kind === 'ribbon' ? 4 : plan?.kind === 'garden' ? 2 : code % 2 === 0 ? 2 : 3
-          if (!stair && !office) {
-            for (let k = 1; k < panes; k++)
-              skin.panel(left + (winW * k) / panes - 0.026, low, 0.063, 0.052, winH, casing)
-            if (wing || school || (modern && f === 0))
-              skin.panel(left, low + winH * 0.76, 0.065, winW, 0.054, casing)
-          }
-          for (const edge of [left, left + winW]) {
-            const proj = skin.at
-            l.solid.quad(
-              proj(edge, low, 0.038),
-              proj(edge, low, 0.123),
-              proj(edge, low + winH, 0.123),
-              proj(edge, low + winH, 0.038),
-              0x908b7e,
-            )
-          }
+          casement(
+            l,
+            skin,
+            cut,
+            casementSeed,
+            f * 4096 + j * 128 + i,
+            code,
+            stair ? 2 : panes,
+            casing,
+            wing || school || (modern && f === 0),
+            !stair && !balcony && !office && !french && exposed && f > 0,
+            band ? 0.016 : 0,
+          )
           if (close && f > 0 && !stair && !balcony && !french && exposed && room > 0.55) {
             if ((plan?.style ?? finish?.style) === 'shutters' && bay - winW > 0.62) {
               const leaf = Math.min(0.42, (bay - winW) * 0.5 - 0.1)
@@ -2289,20 +2314,7 @@ function buildHouse(l: Layers, front: Frontage, detail: number) {
             box(u, y, 0, 0.186, h, 0.164, 0xddd7cd, true)
             for (const off of [0.03, 0.117]) panel(u + off, y, 0.169, 0.036, h, 0xb4a99c)
           }
-          const lip = 0.062
-          for (const d of [left - lip, left + winW]) skin.panel(d, low - 0.05, 0.122, lip, winH + 0.1, casing)
-          skin.panel(left - lip, low + winH, 0.122, winW + 2 * lip, 0.075, casing)
-          l.solid.quad(
-            skin.at(left, low + winH, 0.033),
-            skin.at(left + winW, low + winH, 0.033),
-            skin.at(left + winW, low + winH, 0.123),
-            skin.at(left, low + winH, 0.123),
-            0x979284,
-          )
-          skin.box(left - 0.12, low - 0.075, 0, winW + 0.24, 0.084, 0.197, casing, true)
-          if (tall && winW > 2 && panes === 2)
-            skin.box(left + winW * 0.5 - 0.035, low, 0.036, 0.07, winH, 0.05, casing, true)
-          if (strong && !stair) panel(u + 0.011, y, 0.024, 0.125, h, white, 18)
+          if (strong && !stair) box(u + 0.011, y, 0, 0.125, h, 0.086, casing, true)
           if (stair && modern) panel(u + 0.06, y, 0.03, 0.25, h, white, 18)
         }
         if (highDoor) {
@@ -3820,10 +3832,14 @@ export function createCity(
   }
   const active = new Set<Tile>()
   const retiring = new Map<T.Group, number>()
+  const plantStamps = new WeakMap<T.Group, { value: number }>()
   function release(group: T.Group) {
     scene.remove(group)
     group.traverse((child) => {
-      if (child instanceof T.InstancedMesh) child.dispose()
+      if (child instanceof T.InstancedMesh) {
+        child.dispose()
+        if (plantStamps.has(group)) (child.material as T.Material).dispose()
+      }
       else if (child.parent === group && child instanceof T.Mesh) child.geometry.dispose()
     })
   }
@@ -3838,7 +3854,17 @@ export function createCity(
         }
         attr.array.fill(t)
         attr.needsUpdate = true
-      } else if (t < 0) child.visible = false
+      } else {
+        let stamp = plantStamps.get(g)
+        if (!stamp) {
+          stamp = { value: t }
+          plantStamps.set(g, stamp)
+          for (const plant of child.children)
+            if (plant instanceof T.InstancedMesh)
+              plant.material = plantTransition(plant.material as T.Material, now, stamp, duration)
+        }
+        stamp.value = t
+      }
     }
   }
   function remove(t: Tile, blend = false) {
@@ -3852,7 +3878,7 @@ export function createCity(
     active.delete(t)
   }
   // Keep the old tile live until the replacement is completely built.
-  function* build(t: Tile, detail: number) {
+  function* assemble(t: Tile, detail: number, initial: boolean): Generator<void, T.Group> {
     const g = new T.Group()
     g.name = 'Yalı ' + t.i + '/' + t.j
     const l: Layers = {
@@ -3869,69 +3895,150 @@ export function createCity(
     for (const b of t.buildings) {
       if (b.house.id && landmarks.has(b.house.id)) continue
       buildHouse(l, b, b.background ? Math.min(detail, 1) : detail)
-      if (mobileRender) yield
+      if (!initial) yield
     }
+    let batch = 0
     for (const p of t.props) {
       streetProp(l, p, detail)
-      if (mobileRender) yield
+      if (!initial && (mobileRender || ++batch % 10 === 0)) yield
     }
     if (t.plants.length && addTrees) {
       const planting = new T.Group()
       g.add(planting)
       // Root occlusion follows each receiving surface in groundLight.
       addTrees(planting, t.plants, detail)
+      if (!initial) yield
     }
     l.labels.mesh(signage, g, false)
     l.fabric.mesh(cloth, g, detail === 2)
     l.displays.mesh(shopGlass, g, false)
-    if (mobileRender) yield
+    if (!initial) yield
     l.solid.mesh(solid, g, detail === 2)
-    if (mobileRender) yield
+    if (!initial) yield
     l.glass.mesh(glass, g, false, true)
     l.cutout.mesh(cutout, g, false)
     l.leaves.mesh(leaves, g, detail === 2)
     l.shade.mesh(shade, g, false)
-    const blend = !!t.group
-    remove(t, blend)
-    transition(g, blend ? now.value : 1)
+    return g
+  }
+  // Reserve only the heaviest blocks along the initial heading. Position,
+  // visibility and fade distances stay under the regular streaming scheduler.
+  const reserve = new Map<Tile, T.Group>()
+  const startup = { warmed: 0, hits: 0, bytes: 0, ms: 0 }
+  async function prewarm(renderer: T.WebGLRenderer) {
+    if (mobileRender || startup.warmed) return
+    const started = performance.now()
+    const { x, z, yaw } = world.spawn
+    const sin = Math.sin(yaw), cos = Math.cos(yaw)
+    const candidates: { tile: Tile; score: number }[] = []
+    for (const tile of tiles.values()) {
+      if (tile.lod === 2 || !tile.buildings.length) continue
+      const dx = (tile.i + 0.5) * CELL - x, dz = (tile.j + 0.5) * CELL - z
+      const along = -dx * sin - dz * cos
+      if (along < 0 || along > 2000 || Math.abs(dx * cos - dz * sin) > near + 32) continue
+      const score = tile.buildings.reduce((n, b) => n + (b.background ? 0 : b.house.height), 0)
+      if (score > 0) candidates.push({ tile, score })
+    }
+    candidates.sort((a, b) => b.score - a.score)
+    const stage = tileUploader(renderer)
+    const budget = 112 * 1024 * 1024
+    try {
+      for (const { tile } of candidates.slice(0, 16)) {
+        if (budget - startup.bytes < 4 * 1024 * 1024) break
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        const group = assemble(tile, 2, true).next().value!
+        transition(group, 1)
+        const bytes = tileBytes(group)
+        if (startup.bytes + bytes > budget) {
+          release(group)
+          continue
+        }
+        stage.upload(group)
+        reserve.set(tile, group)
+        startup.bytes += bytes
+        startup.warmed++
+      }
+    } finally {
+      stage.dispose()
+      startup.ms = Math.round(performance.now() - started)
+    }
+  }
+  function* build(t: Tile, detail: number, initial: boolean) {
+    let g = detail === 2 ? reserve.get(t) : undefined
+    if (g) {
+      reserve.delete(t)
+      startup.hits++
+    } else {
+      g = yield* assemble(t, detail, initial)
+    }
+    if (initial) install(t, g, detail, true)
+    else prepared.set(t, { group: g, detail })
+  }
+  // CPU construction follows the predicted path. A second, shorter lead
+  // covers the fade and GPU upload, keeping distant detail off the draw list.
+  const prepared = new Map<Tile, { group: T.Group; detail: number }>()
+  const near = mobileRender ? 112 : 154
+  const middle = mobileRender ? 210 : 284
+  const horizon = mobileRender ? 380 : 610
+  function install(t: Tile, g: T.Group, detail: number, initial: boolean) {
+    if (!initial && detail > t.lod) {
+      const d = Math.hypot((t.i + 0.5) * CELL - lastX, (t.j + 0.5) * CELL - lastZ)
+      if (detail === 2) stats.nearAt = Math.round(d)
+      if (detail === 1) stats.midAt = Math.round(d)
+      if (t.lod < 0) stats.firstAt = Math.round(d)
+    }
+    remove(t, !initial)
+    transition(g, initial ? 1 : now.value)
     t.lod = detail
     t.group = g
     scene.add(g)
     active.add(t)
   }
-  let lastX = Infinity,
-    lastZ = Infinity
+  let lastX = Infinity, lastZ = Infinity, lastPath = stopped
+  const stats = { nearAt: 0, midAt: 0, firstAt: 0 }
   const queue: { tile: Tile; level: number; distance: number }[] = []
   let pending: { tile: Tile; level: number; work: Generator } | undefined
-  function update(x: number, z: number, initial = false) {
+  function update(x: number, z: number, initial = false, ahead = stopped) {
     now.value = 2 + performance.now() * 0.001
     for (const [g, end] of retiring)
-      if (now.value >= end) {
+      if (initial || now.value >= end) {
         release(g)
         retiring.delete(g)
       }
-    if (Math.hypot(lastX - x, lastZ - z) > 7) {
+    if (initial || Math.hypot(lastX - x, lastZ - z) >= 5 ||
+        Math.hypot(lastPath.dx - ahead.dx, lastPath.dz - ahead.dz) >= 9) {
+      lastPath = ahead
       queue.length = 0
       lastX = x
       lastZ = z
-      const dist = (t: Tile) => Math.hypot((t.i + 0.5) * CELL - x, (t.j + 0.5) * CELL - z)
-      const horizon = mobileRender ? 380 : 610
-      const near = mobileRender ? 112 : 154
-      const middle = mobileRender ? 210 : 284
+      const dist = (t: Tile) => pathDistance((t.i + 0.5) * CELL - x, (t.j + 0.5) * CELL - z, ahead)
+      for (const [tile, item] of prepared) {
+        if (!initial && dist(tile) <= horizon) continue
+        release(item.group)
+        prepared.delete(tile)
+      }
+      if (initial) pending = undefined
       if (pending && dist(pending.tile) > horizon) pending = undefined
       for (const t of active) if (dist(t) > horizon + 40) remove(t)
-      for (let i = Math.floor(x / CELL) - 7; i <= Math.floor(x / CELL) + 7; i++)
-        for (let j = Math.floor(z / CELL) - 7; j <= Math.floor(z / CELL) + 7; j++) {
+      const span = Math.ceil((horizon + ahead.length) / CELL)
+      for (let i = Math.floor(x / CELL) - span; i <= Math.floor(x / CELL) + span; i++)
+        for (let j = Math.floor(z / CELL) - span; j <= Math.floor(z / CELL) + span; j++) {
           const t = tiles.get(id(i, j))
           if (!t) continue
           const d = dist(t)
           if (d > horizon) continue
           const detail = d < near + (t.lod === 2 ? 38 : 0) ? 2 : d < middle + (t.lod >= 1 ? 38 : 0) ? 1 : 0
+          const item = prepared.get(t)
+          if (item) {
+            if (item.detail === detail) continue
+            release(item.group)
+            prepared.delete(t)
+          }
           if (pending?.tile === t) {
             if (pending.level === detail) continue
             pending = undefined
           }
-          if (detail !== t.lod) queue.push({ tile: t, level: detail, distance: d })
+          if (detail !== t.lod) queue.push({ tile: t, level: detail, distance: d + (detail < t.lod ? horizon : 0) })
         }
       queue.sort((a, b) => b.distance - a.distance)
     }
@@ -3939,14 +4046,36 @@ export function createCity(
     while (pending || queue.length) {
       if (!pending) {
         const { tile, level } = queue.pop()!
-        pending = { tile, level, work: build(tile, level) }
+        pending = { tile, level, work: build(tile, level, initial) }
       }
-      if (pending.work.next().done) pending = undefined
+      if (pending.work.next().done) {
+        pending = undefined
+        // Avoid uploading multiple dense replacement blocks in one drive frame.
+        if (!initial) break
+      }
       if (!initial && performance.now() >= deadline) break
+    }
+    let next: Tile | undefined
+    let priority = Infinity
+    const lead = Math.min(mobileRender ? 16 : 28, ahead.length * 0.35)
+    for (const [tile, item] of prepared) {
+      const d = Math.hypot((tile.i + 0.5) * CELL - x, (tile.j + 0.5) * CELL - z)
+      const limit = item.detail === 2 ? near : item.detail === 1 ? middle : horizon
+      if (d > limit + lead && item.detail > tile.lod) continue
+      if (d < priority) {
+        next = tile
+        priority = d
+      }
+    }
+    if (next) {
+      const { group, detail } = prepared.get(next)!
+      prepared.delete(next)
+      install(next, group, detail, false)
     }
   }
   update(world.spawn.x, world.spawn.z, true)
-  return { update, obstacles, plantRoots: plantRoots as readonly CityPlant[] }
+  const streaming = () => ({ ...stats, startup: { ...startup }, prepared: prepared.size, ahead: lastPath.length, waiting: queue.length + Number(!!pending), blending: retiring.size })
+  return { update, obstacles, streaming, prewarm, plantRoots: plantRoots as readonly CityPlant[] }
 }
 
 // Roof equipment represents regional building types, not surveyed appliances.

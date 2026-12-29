@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Karasu · Yalı Mahallesi</title>
+<style>
+:root{color-scheme:dark;--fg:#faf9f1;--sea:#95e7cc;--dim:#abbdb9;--bg:#0c1619}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;height:100dvh;min-height:445px;overflow:hidden}
+button,a{appearance:none;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:none;transition:color .16s,background .16s;white-space:nowrap}
+button:focus-visible,a:focus-visible{outline:2px solid var(--sea);outline-offset:-2px}
+header,footer,.line,.brand,nav,.actions{display:flex;align-items:center}
+header{justify-content:space-between;padding:16px 3vw;border-bottom:1px solid #273538;gap:12px}
+.brand{font-size:19px;letter-spacing:-.5px;font-weight:660;gap:12px}
+.brand svg{color:var(--sea);width:36px;height:36px}
+.brand small{font-size:10px;letter-spacing:2.8px;color:var(--sea);display:block;margin-bottom:2px;font-weight:600}
+nav{gap:2px}
+nav button,.actions a,.actions button{border-radius:999px;padding:10px 15px;font-size:13px;font-weight:560}
+nav button{color:var(--dim)}
+nav button[aria-pressed="true"]{background:#253739;color:var(--sea)}
+nav button:hover,.actions button:hover{background:#1c2a2e;color:white}
+.actions{gap:4px}
+.actions a{display:flex;align-items:center;gap:7px;background:var(--sea);color:#071c1a}
+.actions a:hover{background:#b5f7e2}
+main{position:relative;display:grid;place-items:center;background:#070c0f;overflow:hidden;touch-action:pan-y;isolation:isolate}
+#shot{position:absolute;width:100%;height:100%;object-fit:contain;z-index:-1;cursor:zoom-in}
+main.large{position:fixed;z-index:3;inset:0;background:#030506}
+main.large #shot{cursor:zoom-out}
+.move,#close{position:absolute;background:#10191ca6;border:1px solid #ffffff45;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;padding:0;color:#fff;backdrop-filter:blur(9px)}
+.move:hover,#close:hover{background:var(--sea);color:var(--bg)}
+#prev{left:2%}#next{right:2%}
+#close{top:16px;right:16px;display:none;font-size:23px}
+main.large #close{display:block}
+.line{padding:14px 3vw 12px;gap:16px}
+#counter{color:var(--sea);font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap;letter-spacing:1px}
+h1{margin:0;letter-spacing:-.4px;font-weight:520;font-size:19px}
+#extra{margin-left:auto;font-size:13px;color:var(--dim);display:flex;align-items:center;gap:12px}
+#swatch{border:1px solid #ffffff5c;border-radius:6px;width:36px;height:36px}
+#swatch[hidden]{display:none}
+#list{display:flex;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#38494c transparent;gap:8px;padding:0 3vw 7px}
+#list button{padding:0;flex:none;border:2px solid transparent;border-radius:6px;overflow:hidden;width:122px;height:70px;opacity:.64}
+#list button:hover{opacity:1}
+#list button[aria-current=true]{border-color:var(--sea);opacity:1}
+#list img{width:100%;height:100%;object-fit:cover;display:block}
+footer{font-size:10.5px;justify-content:space-between;letter-spacing:.11px;line-height:1.4;color:#91a3a5;padding:6px 3vw 12px;gap:16px}
+footer a{text-decoration:underline;text-underline-offset:2px}
+footer button{color:var(--sea);padding:4px}
+#sample{padding:0;display:flex;align-items:center;gap:6px;color:var(--sea);font-size:12px}#sample[hidden]{display:none}#material{width:min(360px,94vw)}#pattern{width:100%;border-radius:8px;margin:18px 0 4px}#material h2{font-size:17px}dialog{width:min(580px,94vw);border:1px solid #465c60;border-radius:16px;padding:24px;background:#152327;color:var(--fg);font-size:14px;line-height:1.6}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0}
+dialog a{color:var(--sea);text-decoration:underline}
+dialog button{float:right;background:var(--sea);border-radius:18px;padding:6px 18px;color:var(--bg)}
+@media(max-width:940px){header{flex-wrap:wrap;padding:11px 3vw 6px;gap:7px}nav{order:3;width:100%;overflow:auto;scrollbar-width:none}nav button{padding:9px 13px}h1{font-size:16px}.line{gap:8px;flex-wrap:wrap}#extra{font-size:12px}.brand{font-size:16px;gap:8px}.brand svg{width:28px}.actions a{font-size:12px;padding:8px 12px}.actions button{padding:8px}.move{width:34px;height:34px}#list button{width:97px;height:56px}footer{font-size:9px}}
+@media(max-width:610px){#extra{width:100%;margin-left:0}.line{padding:10px 3vw}#counter{margin-right:4px}h1{font-size:15px}#swatch{width:23px;height:23px}.brand small{font-size:9px}nav button{font-size:12px;padding:8px 10px}.actions button{font-size:12px}#list{padding-bottom:4px}#shot{object-fit:contain}main:not(.large){background:linear-gradient(#142024,#030608)}main:not(.large) .move{bottom:5%;width:38px;height:38px}main:not(.large) #prev{left:36%}main:not(.large) #next{right:36%}}
+@media(max-height:560px){header{padding:5px 2vw;flex-wrap:nowrap}nav{order:0;width:auto}.brand svg,.brand small,footer,#extra{display:none}body{grid-template-rows:auto 1fr auto;min-height:240px}.line{padding:5px 3vw}#list button{width:72px;height:42px}}
+header,main,section,footer{min-width:0}
+@media(max-width:610px) and (min-height:561px){
+ body{grid-template-rows:auto calc(56.25vw + 58px) minmax(0,1fr) auto}
+ main:not(.large) #shot{top:0;height:56.25vw}
+ main:not(.large) .move{bottom:9px}
+ section{display:flex;flex-direction:column;min-height:0}
+ #list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:5px;overflow-y:auto}
+ #list button{width:100%;height:auto;aspect-ratio:16/9}
+ #extra{justify-content:space-between}
+ #detail{text-align:right}
+ footer{gap:5px}
+}
+@media(max-width:360px){.brand svg{display:none}.brand{font-size:14px}nav button{padding:7px}#extra{font-size:10px}}
+</style>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 24V10l9-5 11 5 10-5v17l-10 5-11-5-9 5v-3m9-19v17m11-12v17M3 18l9-5 11 5 10-5M3 32l9-5 11 5 10-5"/></svg><div><small>KARASU</small>Yalı Mahallesi</div></div>
+<nav aria-label="Görünüm"></nav>
+<div class="actions"><button id="large">Büyüt</button><a id="save" download><svg viewBox="0 0 16 16" fill="none" width="15" stroke="currentColor" stroke-width="1.6"><path d="M8 1v10M4 7l4 4 4-4M2 11v3h12v-3"/></svg><span id="res">JPG</span></a></div>
+</header>
+<main>
+<img id="shot" alt="">
+<button class="move" id="prev" aria-label="Önceki kare"><svg width="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="move" id="next" aria-label="Sonraki kare"><svg width="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M9 5l7 7-7 7"/></svg></button>
+<button id="close" aria-label="Küçült">×</button>
+</main>
+<section>
+<div class="line"><span id="counter"></span><h1 aria-live="polite"></h1><div id="extra"><button id="sample" hidden><img id="swatch" alt="">Dokuya bak</button><span id="detail"></span></div></div>
+<div id="list" aria-label="Kareler"></div>
+</section>
+<footer><span>OpenCities · © OpenStreetMap contributors · Overture Maps · ODbL · WRI / Meta · Copernicus · Poly Haven</span><button id="about">Katmanlar ve kaynaklar</button></footer>
+<dialog id="material"><form method="dialog"><button>Kapat</button></form><h2></h2><img id="pattern" alt="Malzemenin renk dokusu"><b id="count"></b><div id="author"></div><small>Poly Haven · CC0 · Renk ve ışık uygulanmadan önceki doku</small></dialog>
+<dialog id="details"><form method="dialog"><button>Kapat</button></form>
+<h2>Yalı Mahallesi</h2>
+<p><b>Yerleşim</b> · 27 Aralık 2026 tarihli OpenStreetMap kesiti ve 16 Aralık tarihli Overture verisinden OpenCities ile 2.959 yapı izi işlendi. Sürüş sahnesinde 2.942 iz var. 17 tahmini iz yol çakışması nedeniyle dışarıda tutuldu.</p>
+<p><b>Cepheler</b> · 12 Poly Haven duvar yüzeyi ile dört çatı dokusu, renk, kabartma ve pürüzlülük katmanlarıyla işlendi. 2.727 binaya toplam 2.605 farklı ana renk, vurgu rengi ve malzeme kombinasyonu atandı. Camın arkasındaki odalar ve dış donatılar temsili. Doku örneği ana duvar malzemesini gösterir. Aynı binanın farklı bölümlerinde ek kaplamalar bulunabilir.</p>
+<p><b>Arazi ve bitki örtüsü</b> · Copernicus GLO-30 üzerinden filtrelenmiş zemin, GBHM yükseklik tahminleri, Sentinel-2 çatı sınıfları ve WRI / Meta ağaç tepeleri kullanıldı. Karakter ve donatıların yerleri tasarımdır.</p>
+<p><b>Görsel üretim</b> · Three.js, Jetpack City su modelinden uyarlanan yansımalar, MapSynth, JakSim, three-fenestra, three-hex-tiling, N8AO ve chroma.js. Görüntüler oyun motorundan alındı.</p>
+<a href="./KAYNAKLAR.txt">Kaynaklar ve lisanslar</a>
+</dialog>
+<script>
+const album=/*ALBUM*/,groups=/*GROUPS*/
+const $=s=>document.querySelector(s),main=$('main'),shot=$('#shot'),strip=$('#list'),dialog=$('#details'),material=$('#material')
+let group='Seçki',rows=[],i=0
+function view(index){
+ if(!rows.length)return
+ i=(index+rows.length)%rows.length
+ const f=rows[i]
+ shot.src=main.classList.contains("large")?f.big:f.src;shot.alt=f.label
+ $('h1').textContent=f.label
+ $('#detail').textContent=f.info
+ $('#counter').textContent=String(i+1).padStart(2,'0')+' / '+String(rows.length).padStart(2,'0')
+ $('#sample').hidden=!f.texture
+ if(f.texture)$('#swatch').src=f.texture
+ $('#save').href=f.big||f.src;$('#save').download=f.id+'.jpg';$('#res').textContent=f.big?'4K JPG':'JPG'
+ Array.from(strip.children).forEach((b,j)=>b.setAttribute('aria-current',String(j===i)))
+ strip.children[i].scrollIntoView({block:'nearest',inline:'center'})
+}
+function category(name){
+ group=name
+ for(let btn of $('nav').children)btn.setAttribute('aria-pressed',String(btn.textContent===group))
+ rows=groups[name].map(id=>album.find(f=>f.id===id))
+ strip.replaceChildren(...rows.map((f,j)=>{
+ const b=document.createElement('button'),img=new Image()
+ b.title=f.label;b.setAttribute('aria-label',f.label);img.alt='';img.src=f.thumb;b.append(img)
+ b.onclick=()=>view(j);return b
+ }))
+ view(0)
+}
+for(const tag of Object.keys(groups)){
+ const b=document.createElement('button');b.textContent=tag;b.onclick=()=>category(tag);$('nav').append(b)
+}
+category(location.hash==='#cepheler'?'Cepheler':'Seçki')
+$('#next').onclick=()=>view(i+1);$('#prev').onclick=()=>view(i-1)
+$('#large').onclick=shot.onclick=$('#close').onclick=()=>{main.classList.toggle('large');view(i)}
+$('#about').onclick=()=>dialog.showModal()
+$('#sample').onclick=()=>{
+ const f=rows[i]
+ $('#material h2').textContent=f.label.split(' · ')[0]
+ $('#pattern').src=f.texture
+ $('#count').textContent='Modelde '+f.buildings+' binaya atandı.'
+ $('#author').textContent=f.creator
+ material.showModal()
+}
+document.addEventListener('keydown',e=>{
+ if(dialog.open||material.open)return
+ if(e.key==='Escape'&&main.classList.contains('large'))$('#close').click()
+ if(e.key==='ArrowRight')view(i+1)
+ if(e.key==='ArrowLeft')view(i-1)
+})
+let sx,swiped=false
+main.addEventListener('touchstart',e=>{sx=e.changedTouches[0].screenX;swiped=false},{passive:true})
+main.addEventListener('touchend',e=>{const d=e.changedTouches[0].screenX-sx;if(Math.abs(d)>55){swiped=true;view(i-Math.sign(d))}})
+main.addEventListener('click',e=>{if(swiped){e.stopPropagation();swiped=false}},true)
+</script></html>

@@ -107,6 +107,8 @@ try {
     assert.equal(active.paint, pick)
     await page.keyboard.down('w')
     await page.waitForFunction(() => window.inspectDrive().speed > 2)
+    const mount = await page.evaluate(() => window.inspectMount())
+    assert(mount.fixed, id + ' plaka ve çerçeve gövdeden ayrıldı')
     await page.keyboard.up('w')
     await shot(id + '-drive')
     await press('r')

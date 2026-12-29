@@ -1,0 +1,58 @@
+Yalı Mahallesi | Yayalar ve günlük yaşam
+
+Karakterler, hareketler ve giysi dokuları
+Microsoft Rocketbox Avatar Library
+https://github.com/microsoft/Microsoft-Rocketbox
+https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9
+Orijinal avatar üretimi Markus Wojcik ve Rocketbox ekibi
+Dağıtım Microsoft, MIT License
+
+Assets/Avatars içindeki 16 modelden yararlanıldı.
+
+Adults
+Female_Adult_01, Female_Adult_06, Female_Adult_08, Female_Adult_09,
+Female_Adult_17, Male_Adult_01, Male_Adult_03, Male_Adult_12,
+Male_Adult_14, Male_Adult_16
+
+Professions
+Sports_Female_02, Sports_Male_04
+
+Children
+Female_Child_01, Female_Child_02, Male_Child_01, Male_Child_02
+
+Assets/Animations içindeki 24 hareket kullanıldı. Aşağıdaki 11 klibin
+hem f hem m sürümleri alındı.
+walk_neutral_01, walk_stroll_01, walk_fast_01, run_slow_01,
+run_neutral_01, wave_01, idle_neutral_01, cell_phone_textmessage,
+gestic_talk_neutral_01, sit_chair_breathe_01, umbrella_idle_01
+Elde taşıma hareketleri f_hold_bag_idle_01 ve m_hold_bag_idle kliplerinden
+uyarlandı.
+
+Geometri üç ayrıntı düzeyine, dokular ortak bir atlas görseline dönüştürüldü.
+Dört iskeletin kemik ağırlıkları sadeleştirildi. Hareketler yeniden örneklenip
+sürüşteki yön, hız ve bakışa uyarlandı. Giysi renkleri, saç ve kumaş hareketleri
+değiştirildi. Bisiklet pozları, el ve ayak konumları bu proje için hesaplandı.
+Şemsiye, gözlük, şapka, çanta ve telefon proje için üretilen modellerdir.
+Görüntülenen kişiler ve davranışları kurgusaldır.
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

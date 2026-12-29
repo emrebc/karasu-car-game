@@ -1,0 +1,116 @@
+Karasu · Yalı Mahallesi / Kıyı
+
+OpenCities Atlas verisi ve kaynakları korunmuştur. Cepheler, bitki türü dağılımı, güneş açıları ve dalga profili temsili görselleştirmedir. Dalga çözümünde kıyıya uzaklık ve tahmini 0,066 eğim kullanılır. Su derinliği ölçümü değildir.
+Mapillary üzerinden görsel inceleme, yercizenler (29.09.2019) https://www.mapillary.com/app/?pKey=936720070427232 ve boracasli (04.06.2020) https://www.mapillary.com/app/?pKey=505365423934531 . Görüntü dosyası dağıtılmamıştır. Sahil cephesindeki tente, balkon kapaması ve doğrama türleri bölgesel referanstır. Tekil bina veya 184. Sokak çekimi olarak yorumlanmamalıdır.
+
+Lumio Lighting · Altı ışık düzeninden uyarlama.
+Takram Three Atmosphere 0.19.1 · Atmosferik saçılma hesabından üç gökyüzü tablosu.
+Tidewater · ShoreWaves.js kaynaklı sığ su ve köpük hesabının sadeleştirilmiş GLSL uyarlaması.
+Synth-6K · ntc-4k red_brick, pebbles malzemelerinden WebGPU ile çözülen renk, normal ve pürüzlülük verisi.
+
+https://github.com/LumioGames/lumio-lighting.git
+40c56f20878c61d24b7f21fbc07e649614f3608c
+MIT License
+
+Copyright (c) 2026 Lumio Games
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+https://github.com/takram-design-engineering/three-geospatial.git
+b012ad06d858fc035d88aacfd73f092f93c994e4
+The MIT License (MIT)
+
+Copyright (c) 2024 Shota Matsuda
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+https://github.com/nyhxiaoning/tidewater-threejs.git
+4811ba48d795197de5621985f404e765c0b7c0ef
+MIT License
+
+Copyright (c) 2026 DRG Software Solutions LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+https://github.com/IanCadle/synth-6k.git
+c3bd764e9b9a18cf568a855a601a5259a0316e6a
+MIT License
+
+Copyright (c) 2026 Ian Cadle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Synth-6K veri bildirimi
+https://github.com/IanCadle/synth-6k/blob/c3bd764e9b9a18cf568a855a601a5259a0316e6a/datasets/pbr-bench/manifest.json
+Rob Tuytel · Castle Brick 02 Red · https://polyhaven.com/a/castle_brick_02_red · CC0 1.0
+Amal Kumar · Dry River Pebbles · https://polyhaven.com/a/dry_river_pebbles · CC0 1.0
+
+Sarı-beyaz refüj kaplaması, tek kollu lamba direkleri arasındaki hatlar ve balkon düzenleri tahminidir. Yeni donatılar yol ağını veya bina konumlarını değiştirmez.

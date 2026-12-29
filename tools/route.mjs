@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import { inside, streets } from '../src/navigation.ts'
 import { verifyClearance } from './gis/check-clearance.mjs'
 import { Drive } from '../src/drive.ts'
-const read = (name) => JSON.parse(readFileSync(new URL('../public/world/' + name + '.json', import.meta.url)))
+const location = process.argv.includes('--coast')
+  ? '../.local/coast/portable/world/'
+  : process.argv.includes('--atlas') ? '../.local/atlas/world/' : '../public/world/'
+const read = (name) => JSON.parse(readFileSync(new URL(location + name + '.json', import.meta.url)))
 const { roads, buildings, spawn, boundary, coast } = read('yali')
 const surface = read('surfaces')
 const near = streets(roads)
@@ -44,7 +47,7 @@ console.log({
   roadSegments: roads.length,
   km: meters / 1000,
   buildings: buildings.length,
-  microsoft: buildings.filter((b) => b.source === 'Microsoft').length,
+  microsoft: buildings.filter((b) => b.source?.endsWith('Microsoft')).length,
   estimated: buildings.filter((b) => b.estimated).length,
   spawn: near(spawn.x, spawn.z, spawn.yaw),
 })

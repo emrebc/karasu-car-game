@@ -93,17 +93,11 @@ const detailMap = { value: makeDetailMap() }
 const beads = { value: makeBeads() }
 const rainTime = { value: 0 }
 const studioConditions = { value: new T.Vector2(0, 1) }
-let lastSurfaceTime = 0
 const conditions = { value: new T.Vector2(0.68, 1) }
-export function setSurfaceConditions(weather: number, quality: number, slow: boolean, t = 0) {
+export function setSurfaceConditions(weather: number, quality: number, t = 0) {
   rainTime.value = t
-  const target = quality === 2 ? 0 : slow && quality !== 1 ? 0.5 : 1
-  const blend = 1 - Math.exp(-3 * Math.max(0, t - lastSurfaceTime))
-  lastSurfaceTime = t
-  conditions.value.set(
-    weather === 1 ? 0 : weather === 2 ? 1 : 0.68,
-    quality === 2 ? 0 : conditions.value.y + (target - conditions.value.y) * blend,
-  )
+  conditions.value.set(weather === 1 ? 0 : weather === 2 ? 1 : 0.68, quality === 2 ? 0 : 1)
+  return conditions.value.y
 }
 
 // Repeat per metre, slope amplitude, roughness range, rain response.
@@ -178,6 +172,7 @@ function finish(source: T.Material, mesh: T.Mesh, vehicle: boolean, outdoors: bo
     base + (packed ? '-scan-' : '-surface-') + (asphalt ? 'road' : rain ? 'beads' : vehicle ? 'car' : 'world')
   m.onBeforeCompile = (shader, renderer) => {
     original(shader, renderer)
+    if (vehicle && outdoors) shader.vertexShader = '#define YALI_RIGID_BODY\n' + shader.vertexShader
     Object.assign(shader.uniforms, {
       surfaceConditions: vehicle && !outdoors ? studioConditions : conditions,
       surfaceDetail: detailMap,

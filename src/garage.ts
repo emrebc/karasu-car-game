@@ -47,7 +47,52 @@ function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
       #include <colorspace_fragment>
     }`
   scene.add(floor)
-  let preview: ReturnType<(typeof models)[number]['createCar']> | undefined
+  type Preview = ReturnType<(typeof models)[number]['createCar']>
+  let preview: Preview | undefined
+  const cache = new Map<string, Preview>()
+  let warming: number | undefined
+  function getCar(next: (typeof models)[number]) {
+    const id = next.spec.id
+    let car = cache.get(id)
+    if (!car) {
+      car = next.createCar(scene)
+      car.root.getObjectByName('Sürücü')!.visible = false
+      applySurfaceDetail(car.root)
+      studioGlass(car.root, scene.environment!)
+      car.root.removeFromParent()
+    }
+    cache.delete(id)
+    cache.set(id, car)
+    if (cache.size > 3) {
+      const oldest = cache.keys().next().value!
+      retire(cache.get(oldest)!)
+      cache.delete(oldest)
+    }
+    return car
+  }
+  // Warm the costliest model after the selected car has been painted.
+  // Do not touch the visible canvas or keep showroom meshes while driving.
+  function warmFerrari() {
+    warming = undefined
+    if (!preview || cache.has('ferrari') || !canvas.clientWidth) return
+    const spare = getCar(findModel('ferrari'))
+    const target = new T.WebGLRenderTarget(8, 8, {
+      type: pipeline.stats.hdr ? T.HalfFloatType : T.UnsignedByteType,
+      samples: renderer.capabilities.maxSamples >= 4 ? 4 : 0,
+    })
+    const previousTarget = renderer.getRenderTarget()
+    try {
+      floor.visible = preview.root.visible = false
+      scene.add(spare.root)
+      renderer.setRenderTarget(target)
+      renderer.render(scene, cam)
+    } finally {
+      renderer.setRenderTarget(previousTarget)
+      spare.root.removeFromParent()
+      floor.visible = preview.root.visible = true
+      target.dispose()
+    }
+  }
   let model = models[0],
     angle = -2.26,
     pitch = 0.154,
@@ -80,6 +125,8 @@ function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
     cam.setViewOffset(w, h, 0, -h * 0.058, w, h)
     cam.updateProjectionMatrix()
     pipeline.render(scene, cam)
+    if (warming === undefined && !cache.has('ferrari') && cache.size === 1)
+      warming = window.setTimeout(warmFerrari, 70)
   }
   function queue() {
     if (!queued) {
@@ -119,12 +166,10 @@ function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
     show(draft: Selection) {
       const next = findModel(draft.id)
       if (!preview || next !== model) {
-        if (preview) retire(preview)
+        preview?.root.removeFromParent()
         model = next
-        preview = next.createCar(scene)
-        preview.root.getObjectByName('Sürücü')!.visible = false
-        applySurfaceDetail(preview.root)
-        studioGlass(preview.root, scene.environment)
+        preview = getCar(next)
+        scene.add(preview.root)
       }
       paintCar(preview, chosen(model.spec, draft.paints))
       setPlate(preview.root, draft.plates.get(draft.id))
@@ -148,7 +193,10 @@ function studio(canvas: HTMLCanvasElement, sky: T.Texture) {
       floor.visible = true
     },
     clear() {
-      if (preview) retire(preview)
+      window.clearTimeout(warming)
+      warming = undefined
+      for (const car of cache.values()) retire(car)
+      cache.clear()
       preview = undefined
       pipeline.release()
       renderer.renderLists.dispose()

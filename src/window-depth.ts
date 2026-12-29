@@ -165,6 +165,63 @@ export function recessedRooms() {
 // Project into a shallow box with an independently moving curtain. The
 // structural frames remain outside the projection, fixed to the facade.
 export const roomDepth = /* glsl */ `
+      }else if(cell.y==5.&&cell.x==6.){
+        // Entrance only. Trace the first wall, floor or ceiling in a hall
+        // beyond the actual door. Glass, rails and hardware remain fixed.
+        vec2 unit=clamp((fract(vMapUv*8.)-.013)/.974,0.,1.);
+        vec3 e=normalize(vViewPosition),up=viewMatrix[1].xyz;
+        vec3 face=normalize(vNormal);
+        vec3 ray=vec3(-dot(e,normalize(cross(up,face))),-dot(e,up),max(.025,abs(dot(e,face))));
+        vec3 origin=vec3((unit.x-.5)*1.94,unit.y*2.25,0.);
+        float width=1.39+room*.27;
+        vec3 limit=vec3(ray.x<0.?-width:width,ray.y<0.?0.:2.62,3.45);
+        vec3 tt=abs(limit-origin)/max(vec3(.00001),abs(ray));
+        float dist=min(tt.x,min(tt.y,tt.z));
+        vec3 hit=origin+ray*dist;
+        float side=width-abs(hit.x);
+        float corner=min(min(hit.y,2.62-hit.y),3.45-hit.z);
+        float lamp=exp(-2.2*dot(hit.xz-vec2(0.,1.72),hit.xz-vec2(0.,1.72)));
+        vec3 warm=mix(vec3(.84,.86,.81),vec3(.98,.77,.51),fract(room*51.27));
+        vec3 paint=warm*mix(.27,.66,smoothstep(.90,.94,hit.y));
+        vec3 hall=paint;
+        if(tt.y<min(tt.x,tt.z)){
+          if(ray.y<0.){
+            vec2 tile=abs(fract(hit.xz*1.72)-.5);
+            float grout=smoothstep(.48,.50,max(tile.x,tile.y));
+            hall=vec3(.38,.34,.28)*(.78+lamp-.41*grout);
+            if(hit.z<.94&&abs(hit.x)<.70)hall*=.22;
+          }else hall=warm*(.48+lamp*.86+3.*step(.93,lamp));
+          hall*=.58+.42*smoothstep(.0,.4,min(side,3.45-hit.z));
+        }else if(tt.x<tt.z){
+          // Recessed mailboxes and skirting on the side walls.
+          if(hit.z>.65&&hit.z<2.33&&hit.y>.86&&hit.y<1.66){
+            vec2 m=fract((hit.zy-vec2(.65,.86))*vec2(2.38,5.));
+            hall=vec3(.24,.21,.17)*(.38+.62*step(.04,min(m.x,m.y)));
+            if(m.x>.12&&m.x<.84&&m.y>.65&&m.y<.75)hall*=.13;
+          }
+          hall*=.49+.51*smoothstep(0.,.31,corner);
+        }else{
+          float sx=abs(hit.x-.16);
+          if(sx<.82&&hit.y<2.14){
+            hall=vec3(.24,.23,.22)*(.53+.34*sin(hit.x*3.));
+            if(sx<.014||sx>.756||hit.y>2.04)hall*=.20;
+          }
+          hall*=.36+.64*smoothstep(.0,.41,min(side,hit.y));
+        }
+        // Stairs and the side stringer sit in front of the back wall.
+        float stair=(origin.y+.72)/max(.0001,.54*ray.z-ray.y);
+        vec3 stepHit=origin+ray*stair;
+        if(stair<dist&&stepHit.z>1.333&&abs(stepHit.x-.18)<.94){
+          float riser=fract((stepHit.z-1.333)*3.33);
+          hall=vec3(.5,.45,.38)*(.32+.5*smoothstep(.36,.41,riser)+.53*step(.92,riser));
+          if(abs(stepHit.x-.18)>.88)hall*=.25;
+        }
+        float rim=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
+        hall*=mix(.47,1.,smoothstep(.025,.122,rim))*(.61+.39*exp(-.85*dist));
+        // A faint cool return remains over the warm vestibule.
+        vec3 sheen=vec3(.055,.078,.102)*(.20+.80*smoothstep(.02,1.,unit.y+ray.y));
+        diffuseColor.rgb*=hall*.59+sheen;
+        roomLight=hall*vec3(.72,.52,.27)*(.43+.72*room);
       }else if((cell.y==0.&&cell.x==0.)||(cell.y==5.&&cell.x==5.)){
         bool shop=cell.y==5.;
         vec2 p=clamp((fract(vMapUv*8.)-.013)/.974,0.,1.);

@@ -1,5 +1,5 @@
 import { mobileRender } from './mobile-render'
-import { plateJitter } from './plates'
+import { trafficJitter } from './plates'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
@@ -254,7 +254,6 @@ interface Motion {
   mode: number
   weather: number
   quality: number
-  slow: boolean
 }
 
 function buffer(depth = false) {
@@ -336,8 +335,7 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     [0.375, 1 / 18],
     [-0.4375, 7 / 18],
   ]
-  let intensity = 1,
-    tick = 0,
+  let tick = 0,
     lastMode = -1,
     lastWeather = -1,
     lastRoot: T.Object3D | undefined
@@ -353,13 +351,52 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     renderer.setRenderTarget(target)
     quad.render(renderer)
   }
-  // Warm up off-screen landmarks and motion effects with the same output
-  // colour space as the drive pass, before the setup menu is shown.
-  let warmup = mobileRender && !studio
-  function prepare(scene: T.Scene, camera: T.Camera) {
-    if (!warmup) return
-    warmup = false
-    renderer.compile(scene, camera)
+  // Match the drive pass: the default canvas would compile different
+  // tone mapping and output colour variants. Include hidden effects and
+  // off-screen landmarks, without moving the camera or stepping the game.
+  async function prewarm(scene: T.Scene, camera: T.PerspectiveCamera, landmarks: Map<number, T.Group>) {
+    const previousTarget = renderer.getRenderTarget()
+    let pending: Promise<T.Object3D>
+    try {
+      if (stats.hdr) renderer.setRenderTarget(raw)
+      pending = renderer.compileAsync(scene, camera)
+    } finally {
+      renderer.setRenderTarget(previousTarget)
+    }
+    await pending
+    // Some drivers defer native pipeline creation until the first actual
+    // draw. Exercise landmark meshes in both HDR sample counts off screen.
+    if (stats.hdr && !mobileRender && landmarks.size) {
+      const saved = new Map<T.Object3D, [boolean, boolean]>()
+      const auto = renderer.shadowMap.autoUpdate
+      try {
+        renderer.shadowMap.autoUpdate = false
+        for (const root of landmarks.values()) root.traverse((obj) => {
+          saved.set(obj, [obj.visible, obj.frustumCulled])
+          obj.visible = true
+          obj.frustumCulled = false
+        })
+        for (const samples of renderer.capabilities.maxSamples >= 4 ? [0, 4] : [0]) {
+          const small = new T.WebGLRenderTarget(8, 8, { type: raw.texture.type, samples })
+          try {
+            renderer.setRenderTarget(small)
+            renderer.render(scene, camera)
+          } finally {
+            renderer.setRenderTarget(previousTarget)
+            small.dispose()
+          }
+        }
+      } finally {
+        renderer.shadowMap.autoUpdate = auto
+        for (const [obj, [visible, culled]] of saved) {
+          obj.visible = visible
+          obj.frustumCulled = culled
+        }
+      }
+    }
+    // Three r187 defers link diagnostics and attribute/uniform discovery
+    // until first use, even after compileAsync. Cache them while loading.
+    for (const program of renderer.info.programs ?? []) program.getUniforms()
   }
   const stats = { hdr: supported, temporal: false, contact: false, blur: 0, bloom: 0, calls: 0, triangles: 0 }
   function render(scene: T.Scene, camera: T.PerspectiveCamera, m?: Motion) {
@@ -367,7 +404,6 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     if (!supported || economy) {
       if (stats.hdr) release()
       reset()
-      prepare(scene, camera)
       renderer.render(scene, camera)
       Object.assign(stats, {
         hdr: false,
@@ -400,11 +436,7 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
       lightB.setSize(lightA.width, lightA.height)
       reset()
     }
-    const fast = m?.quality !== 0 || !m.slow
-    const fade = (m?.dt ?? 0) * 5
-    intensity = m?.quality === 0 ? T.MathUtils.clamp(intensity + (fast ? fade : -fade), 0, 1) : 1
-    const doContact = !studio && intensity > 0
-    const doBloom = intensity > 0
+    const doContact = !studio
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     u.pixel.value.set(1 / w, 1 / h)
@@ -444,20 +476,19 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
       u.oldObjectVP.value.multiplyMatrices(lastVP, lastObject)
       u.rain.value = Number(m.weather === 2)
       u.shutter.value =
-        !mobileRender && intensity > 0 && !motionPreference.matches && tick > 0
-          ? intensity * T.MathUtils.smoothstep(m.speed, 7, 32) * Math.min(0.65, 0.007 / Math.max(m.dt, 0.001))
+        !mobileRender && !motionPreference.matches && tick > 0
+          ? T.MathUtils.smoothstep(m.speed, 7, 32) * Math.min(0.65, 0.007 / Math.max(m.dt, 0.001))
           : 0
     }
     u.valid.value = tick > 0 && !studio
-    u.contactGain.value = doContact ? intensity : 0
-    u.bloom.value = intensity * (studio ? 0.045 : 0.068)
+    u.contactGain.value = doContact ? 1 : 0
+    u.bloom.value = studio ? 0.045 : 0.068
     renderer.setRenderTarget(raw)
-    prepare(scene, camera)
-    if (m) plateJitter.value.copy(jitter)
+    if (m) trafficJitter.value.copy(jitter)
     try {
       renderer.render(scene, camera)
     } finally {
-      plateJitter.value.set(0, 0)
+      trafficJitter.value.set(0, 0)
     }
     let color = raw.texture
     if (m) {
@@ -474,13 +505,11 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
       next = swap
       tick++
     }
-    if (doBloom) {
-      draw(threshold, lightA, color)
-      u.stepUV.value.set(1 / lightA.width, 0)
-      draw(scatter, lightB, lightA.texture)
-      u.stepUV.value.set(0, 1 / lightA.height)
-      draw(scatter, lightA, lightB.texture)
-    }
+    draw(threshold, lightA, color)
+    u.stepUV.value.set(1 / lightA.width, 0)
+    draw(scatter, lightB, lightA.texture)
+    u.stepUV.value.set(0, 1 / lightA.height)
+    draw(scatter, lightA, lightB.texture)
     draw(display, null, color)
     if (m) {
       lastVP.copy(vp)
@@ -498,5 +527,5 @@ export function film(renderer: T.WebGLRenderer, studio = false) {
     reset()
     for (const target of [raw, previous, next, contact, lightA, lightB]) target.dispose()
   }
-  return { render, reset, release, stats }
+  return { render, reset, release, stats, prewarm }
 }

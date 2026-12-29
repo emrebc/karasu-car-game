@@ -26,7 +26,14 @@ args = argparse.ArgumentParser()
 args.add_argument(
     "--refresh", action="store_true", help="Fetch fresh map inputs and replace the local extract"
 )
+args.add_argument("--atlas", action="store_true", help="Bake the separate OpenCities driving scene")
 args = args.parse_args()
+if args.atlas:
+    import atlas_import
+    if args.refresh:
+        raise SystemExit("Use the OpenCities fetcher before --atlas")
+    OUT = atlas_import.OUT
+    OUT.mkdir(parents=True, exist_ok=True)
 CACHE.mkdir(exist_ok=True, parents=True)
 LON, LAT = 30.69, 41.11
 
@@ -39,6 +46,9 @@ def snapshot(path, obj):
 
 
 def request(name, url, data=None):
+    if args.atlas:
+        raw = atlas_import.read(name.split(".")[0])
+        return context.compact(raw) if name == "ways.json.gz" else raw
     path = CACHE / name
     if args.refresh:
         cmd = [
@@ -216,38 +226,45 @@ if args.refresh:
         if 30.655 < lon < 30.724 and 41.092 < lat < 41.132:
             subset.append([record, ring, data_row["properties"].get("height", -1)])
     snapshot(tile, subset)
-osm_count = len(buildings)
-existing = STRtree([Polygon(b["points"]).buffer(1.5) for b in buildings])
-occupied = {}
-for record, ring, height in json.loads(gzip.decompress(tile.read_bytes())):
-    p = Polygon([point(x, y) for x, y in ring]).simplify(0.3)
-    if not p.is_valid or not (35 < p.area < 4000) or not region.covers(p.centroid):
-        continue
-    if len(existing.query(p, predicate="intersects")) or paved.intersects(p) or beach.intersects(p):
-        continue
-    x1, z1, x2, z2 = p.bounds
-    cells = [
-        (i, j)
-        for i in range(int(x1 // 40), int(x2 // 40) + 1)
-        for j in range(int(z1 // 40), int(z2 // 40) + 1)
-    ]
-    if any(p.intersects(other) for cell in cells for other in occupied.get(cell, [])):
-        continue
-    for cell in cells:
-        occupied.setdefault(cell, []).append(p)
-    buildings.append(
-        {
-            "id": -record,
-            "height": height if 2.5 <= height <= 45 else 0,
-            "points": coords(p.exterior.coords[:-1]),
-            "source": "Microsoft",
-        }
-    )
-print("Microsoft additions:", len(buildings) - osm_count)
+if args.atlas:
+    buildings = atlas_import.footprints(roads, sea, region, way_tags, coords)
+else:
+    osm_count = len(buildings)
+    existing = STRtree([Polygon(b["points"]).buffer(1.5) for b in buildings])
+    occupied = {}
+    for record, ring, height in json.loads(gzip.decompress(tile.read_bytes())):
+        p = Polygon([point(x, y) for x, y in ring]).simplify(0.3)
+        if not p.is_valid or not (35 < p.area < 4000) or not region.covers(p.centroid):
+            continue
+        if len(existing.query(p, predicate="intersects")) or paved.intersects(p) or beach.intersects(p):
+            continue
+        x1, z1, x2, z2 = p.bounds
+        cells = [
+            (i, j)
+            for i in range(int(x1 // 40), int(x2 // 40) + 1)
+            for j in range(int(z1 // 40), int(z2 // 40) + 1)
+        ]
+        if any(p.intersects(other) for cell in cells for other in occupied.get(cell, [])):
+            continue
+        for cell in cells:
+            occupied.setdefault(cell, []).append(p)
+        buildings.append(
+            {
+                "id": -record,
+                "height": height if 2.5 <= height <= 45 else 0,
+                "points": coords(p.exterior.coords[:-1]),
+                "source": "Microsoft",
+            }
+        )
+    print("Microsoft additions:", len(buildings) - osm_count)
 # Keep the initial nominal road envelope above for rejecting dubious ML hits.
 # Once all accepted footprints are fixed, fit and rebake the whole street graph.
 context.widths(roads, way_tags, context_geo, buildings)
-fit_road_widths(roads, buildings)
+if args.atlas:
+    fit_road_widths(roads, [b for b in buildings if b["id"] > 0])
+    buildings = atlas_import.clear_estimates(roads, buildings, coords)
+else:
+    fit_road_widths(roads, buildings)
 for road in roads:
     if road["nominalWidth"] != road["width"]:
         road["widthEstimated"] = True
@@ -266,7 +283,7 @@ assert usable.geom_type == "Polygon" and all(usable.covers(line) for line in lin
 assign_heights(buildings, point, snapshot, args.refresh)
 if args.refresh:
     roof.stats(roof.regions(tile, buildings, point, coords, region), snapshot)
-verified = context.confirmed_candidates(
+verified = [] if args.atlas else context.confirmed_candidates(
     buildings, tile, coords, point, region, beach, paved, context_geo
 )
 print("Additional corroborated footprints:", [b["id"] for b in verified])
@@ -319,7 +336,7 @@ observed = context.attach(features, roads, lines)
 write(
     "yali.json",
     {
-        "source": "© OpenStreetMap contributors, ODbL 1.0; Microsoft Global ML Building Footprints, CDLA-Permissive-2.0",
+        "source": "OpenCities, Overture Maps Foundation, Microsoft, © OpenStreetMap contributors, ODbL 1.0" if args.atlas else "© OpenStreetMap contributors, ODbL 1.0; Microsoft Global ML Building Footprints, CDLA-Permissive-2.0",
         "snapshot": data["osm3s"]["timestamp_osm_base"],
         "boundary": coords(region.exterior.coords[:-1]),
         "roads": roads,

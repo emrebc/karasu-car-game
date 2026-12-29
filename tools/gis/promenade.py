@@ -10,7 +10,11 @@ import numpy as np
 import shapely as sh
 from shapely.geometry import Point, LineString, Polygon
 
-data, surfaces = (json.loads(Path(f'public/world/{key}.json').read_text())
+import sys
+open_beach = '--coast' in sys.argv
+atlas = open_beach or '--atlas' in sys.argv
+root = Path('.local/atlas/world' if atlas else 'public/world')
+data, surfaces = (json.loads((root / f'{key}.json').read_text())
                   for key in ('yali', 'surfaces'))
 park = Polygon(next(f['points'] for f in data['features'] if f['id'] == 391941024))
 # Ordered westbound lanes including the short unnamed connector.
@@ -18,10 +22,26 @@ ids = [1568785092, 1568693011, 996813701, 1568692993, 1568692994]
 roads = [next(r for r in data['roads'] if r['id'] == n) for n in ids]
 axis = LineString([p for r in roads for p in r['points']])
 strip = Polygon([*axis.coords, [-1775, -3500], [2255, -3500]]).buffer(0)
+harbour = next(Polygon(f['points']).buffer(0) for f in data['features'] if f['kind']=='harbour')
+# Retain the entire footprint at the protected boundaries, including untagged
+# buildings and the industrial port site. Do not modify the survey or Atlas.
+reserve = park
+if open_beach:
+    terminal = Polygon(next(f['points'] for f in data['features'] if f['id'] == 1240292931))
+    reserve = sh.union_all([park, harbour, terminal])
+    # Recover the original footprint IDs used by parkPavilion in city.ts.
+    # The eight models, plaza cutouts and planting must share a single survey.
+    earlier = json.loads(Path('public/world/yali.json').read_text())
+    assert next(f['points'] for f in earlier['features'] if f['id'] == 391941024) == list(map(list, park.exterior.coords[:-1]))
+    previous = [b for b in earlier['buildings'] if park.intersects(Polygon(b['points']))]
+    replaced = [b['id'] for b in data['buildings'] if park.intersects(Polygon(b['points']))]
+    data['buildings'] = [b for b in data['buildings'] if b['id'] not in replaced] + previous
 removed = []
 for h in data['buildings']:
     shape = Polygon(h['points'])
-    if strip.contains(shape.centroid) and not park.intersects(shape):
+    if open_beach and h.get('zone') == 'harbour':
+        continue
+    if strip.contains(shape.centroid) and not reserve.intersects(shape):
         removed.append(h['id'])
 
 
@@ -45,6 +65,11 @@ water = layer('channel')
 base = axis.buffer(13.2, single_sided=True).union(
     LineString(roads[-1]['points']).buffer(14.5, single_sided=True))
 base = base.difference(park.union(water)).difference(road)
+if atlas:
+    vacant = set(removed) if open_beach else set()
+    walls = sh.union_all([Polygon(h['points']) for h in data['buildings']
+                          if h['id'] not in vacant]).buffer(.15)
+    base = base.difference(walls)
 extra = base.difference(layer('walk')).difference(layer('median'))
 rim = base.difference(base.buffer(-.28)).difference(road.buffer(4)).intersection(extra)
 extra = extra.difference(rim)
@@ -93,7 +118,6 @@ for s in play_stations:
 
 # The public beach ends at the port. Fill the old grass setback right
 # up to the pavement, keeping the protected plaza and harbour independent.
-harbour = next(Polygon(f['points']).buffer(0) for f in data['features'] if f['kind']=='harbour')
 sand = layer('sand')
 land = strip.intersection(axis.buffer(169)).difference(park).intersection(district)
 land = land.difference(layer('parking')).difference(layer('paths'))
@@ -236,5 +260,19 @@ for a in range(10, 510, 29):
 layout = dict(lawns=triangles(sh.union_all(islands)),paths=paths,playPaths=play_paths,removed=removed, walk=triangles(extra), border=triangles(rim),
               benches=seats, stops=stops, playgrounds=play, shades=shades,
               facilities=facilities, courts=courts, sand=triangles(infill), apron=triangles(apron))
+if atlas:
+    import atlas_import
+    atlas_import.coast_layout(layout, walls)
+    if open_beach:
+        layout['removed'] = removed
+        assert len(set(removed)) == len(removed) > 0
+        assert len(layout['playgrounds']) == len(layout['playPaths']) == 6
+        assert len(layout['facilities']) == 9 and len(layout['courts']) == 10
 print({k: len(v) for k, v in layout.items()}, round(infill.area), 'm2 of new sand')
-Path('src/promenade.json').write_text(json.dumps(layout, separators=(',', ':'))+'\n')
+dest = root / 'promenade.json' if atlas else Path('src/promenade.json')
+if open_beach:
+    dest = Path('coast/promenade.json')
+    layout['lawns'] = json.loads(Path('src/promenade.json').read_text())['lawns']
+    layout['park'] = dict(buildings=previous, replaced=replaced,
+                          plaza=json.loads(Path('public/world/surfaces.json').read_text())['plaza'])
+dest.write_text(json.dumps(layout, separators=(',', ':'))+'\n')

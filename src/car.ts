@@ -22,7 +22,7 @@ export type VehicleSpec = {
   colors: readonly (readonly string[])[]
   sources: readonly string[]
 }
-type Vehicle = { root: T.Group; update: (drive: Drive, input: Controls, dt: number) => void }
+type Vehicle = { root: T.Group; body: T.Group; update: (drive: Drive, input: Controls, dt: number) => void }
 type Model = { spec: VehicleSpec; createCar: (scene: T.Scene) => Vehicle }
 export const models: Model[] = [mercedes, bmw, scirocco, ferrari, aventador, porsche, juniper]
 export const findModel = (id: string) => models.find((m) => m.spec.id === id) ?? models[0]

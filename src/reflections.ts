@@ -1,4 +1,4 @@
-import { mobileRender } from './mobile-render'
+import { mobileRender } from './mobile-render.ts'
 import * as T from 'three'
 
 // A second, low-resolution view below the road. Keep opaque city tiles and sky,
@@ -205,7 +205,7 @@ export function reflections(
     sampleTime = -1
   const previous = { value: null as T.CubeTexture | null },
     amount = { value: 1 }
-  // Fill one face per frame from a fixed point. The car keeps the previous
+  // Fill a cube from a fixed point over several frames. The car keeps the previous
   // filtered texture until the complete cube is ready, including mipmaps.
   let face = 0
   function captureFace() {
@@ -241,7 +241,9 @@ export function reflections(
     wet.value = 0
     try {
       // The first full capture also configures Three's cube face orientations.
-      if (!mobileRender || cut || !pm) probe.update(renderer, scene)
+      if (cut || !pm) probe.update(renderer, scene)
+      // A moving car needs all six directions, but each one is a full
+      // city draw. Publish only the finished cube, never a partial update.
       else captureFace()
     } finally {
       wet.value = film
@@ -338,7 +340,6 @@ export function reflections(
   return (
     t: number,
     quality: number,
-    slow: boolean,
     active: T.Group,
     wetWeather = quality !== 2,
     rear?: () => void,
@@ -357,7 +358,7 @@ export function reflections(
     const dx = probe.position.x - car.position.x,
       dz = probe.position.z - car.position.z
     const distance2 = dx * dx + dz * dz
-    const spacing = mobileRender ? (slow ? 32 : 21) : quality === 2 || slow ? 24 : quality === 1 ? 5 : 10
+    const spacing = mobileRender ? 21 : quality === 2 ? 24 : quality === 1 ? 5 : 10
     const cutProbe = changed || distance2 > (mobileRender ? 65 : 35) ** 2
     const capturing = cutProbe || face !== 0 || distance2 > spacing ** 2
     if (capturing) refresh(t, cutProbe)
@@ -370,15 +371,19 @@ export function reflections(
       camera.position.distanceToSquared(mirrorOrigin) < 0.00016 &&
       orientation.angleTo(camera.quaternion) < 0.001
     if (!mirrored) return
+    // The road shader projects world positions using the saved camera.
+    // Reuse it briefly on straight runs. Always refresh on cuts and turns.
     const cut =
       orientation.angleTo(camera.quaternion) > 0.075 ||
-      mirrorOrigin.distanceToSquared(camera.position) > 4 ||
+      mirrorOrigin.distanceToSquared(camera.position) > (mobileRender ? 4 : 16) ||
       Math.abs(mirror.aspect - camera.aspect) > 0.001 ||
       Math.abs(mirror.fov - camera.fov - 4) > 1
-    const interval = mobileRender ? (slow ? 0.12 : 0.075) : slow ? 0.05 : quality === 1 ? 0 : 0.021
+    const interval = mobileRender ? 0.075 : 0.05
     if (!cut && !changed && !levelChange) {
       if (t - last < (parked ? 0.24 : interval)) return
       if (mobileRender && capturing && t - last < 0.16) return
+      // Do not put the planar pass on the PMREM convolution frame.
+      if (capturing && !face && t - last < 0.065) return
     }
     if (cut || levelChange) {
       const longEdge = mobileRender ? 448 : quality === 1 ? 1024 : 704

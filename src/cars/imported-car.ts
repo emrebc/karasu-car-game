@@ -286,6 +286,7 @@ export function createImportedCar(
   }
   // Meshopt stores a local offset on each compressed mesh. Preserve it inside the pivot.
   const body = new T.Group()
+  body.name = 'Gövde ve süspansiyon'
   body.add(part('Body'))
   if (spec.id === 'juniper') body.add(part('Rim'))
   separateMirrors(body, spec.id)
@@ -388,7 +389,7 @@ export function createImportedCar(
     pitchRate = 0,
     rollRate = 0
   return {
-    root,
+    root, body,
     update(state: Drive, input: Controls, _dt: number) {
       root.position.set(state.x, 0, state.z)
       root.rotation.y = state.yaw

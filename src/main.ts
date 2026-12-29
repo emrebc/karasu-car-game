@@ -1,4 +1,5 @@
-import { mobileRender, MobileResolution } from './mobile-render'
+import { pathAhead } from './lookahead'
+import { mobileRender, renderDensity } from './mobile-render'
 import { teachersSource, gate66 } from './site66'
 import { loadLandmarks } from './landmarks'
 import { followOrbit } from './orbit'
@@ -49,6 +50,9 @@ export async function init(stage: (n: number, text: string) => void) {
   renderer.toneMappingExposure = 0.94
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(52, 1, 0.13, 1900)
+  // One simulation step feeds the same transforms to the cube, road,
+  // mirror, shadows and main camera. Avoid a full traversal per view.
+  scene.matrixWorldAutoUpdate = false
   const world = createWorld(scene),
     sky = skyAndSea(scene, world.coast)
   const clearance = cameraClearance(world.buildings)
@@ -241,14 +245,12 @@ export async function init(stage: (n: number, text: string) => void) {
     yaw = s.yaw,
     mode = 0,
     quality = 0,
-    ratio = 1,
+    targetWidth = 1,
     turn = 0,
     drag = false,
     avg = 16,
-    report = 0,
+    detail = 1,
     timer = 0
-  const mobileResolution = mobileRender ? new MobileResolution() : undefined
-  let slow = false
   let arrival = 0, arrivalAngle = 0, arrivalFov = 48, arrivalMargin = 1.55, leaving = false
   let boom = 0,
     previousMode = -1
@@ -318,16 +320,11 @@ export async function init(stage: (n: number, text: string) => void) {
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    const megapixels = quality === 2 ? 1 : quality === 1 ? 4 : mobileRender ? 1.05 : 2.3
-    const pixelRatio = Math.min(
-      Math.max(devicePixelRatio, quality === 1 ? 1.25 : 1),
-      Math.sqrt((megapixels * 1e6) / innerWidth / innerHeight),
-    ) * ratio
-    if (mobileRender) renderer.setDrawingBufferSize(innerWidth, innerHeight, pixelRatio)
-    else {
-      renderer.setPixelRatio(pixelRatio)
-      renderer.setSize(innerWidth, innerHeight, false)
-    }
+    const pixelRatio = renderDensity(innerWidth, innerHeight, devicePixelRatio, quality, mobileRender)
+    targetWidth = Math.floor(innerWidth * pixelRatio)
+    if (view.width !== targetWidth || view.height !== Math.floor(innerHeight * pixelRatio) ||
+        renderer.getPixelRatio() !== pixelRatio)
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, pixelRatio)
     if (menu.open) ui.full()
   }
   menu.addEventListener('close', () => {
@@ -341,7 +338,7 @@ export async function init(stage: (n: number, text: string) => void) {
   window.addEventListener('resize', resize)
   optionGroup('quality', ['Otomatik', 'Yüksek', 'Ekonomik'], (n) => {
     quality = n
-    ratio = 1
+    avg = 16
     resize()
   })
   function sound(enabled: boolean) {
@@ -585,68 +582,55 @@ export async function init(stage: (n: number, text: string) => void) {
       starter.active,
       insideCar,
       traffic.horn,
-      Math.cos(dir - s.yaw),input.brake,
+      Math.cos(dir - s.yaw),input.brake,Math.sin(dir - s.yaw),
     )
     exhaust(car.root, model.spec.id, dt, s.speed, input.throttle, weather, quality, starter.running, audio.pop)
     spray(car.root, dt, road.onRoad ? s.speed : 0, weather, quality, s.slip)
     world.update(s.x, s.z, city.plantRoots)
-    world.updateGrass(s.x, s.z, !mobileRender && quality !== 2 && (quality === 1 || !slow), t)
-    city.update(s.x, s.z)
+    world.updateGrass(s.x, s.z, !mobileRender && quality !== 2, t)
+    const ahead = pathAhead(s, mobileRender)
+    city.update(s.x, s.z, false, ahead)
     landmarks.update(s.x, s.z, night)
     gardens.update(s.x, s.z)
     fixtures.update(s.x, s.z, night)
     for (const site of recreation) site.update(s.x, s.z, night)
     light(s.x, s.z, t, weather, car.root, signals.headlights, night)
     ui.update(road.name, t)
-    slow = avg > (slow ? 18 : 22)
     updateFinish(dt, speed, s.lateralG, road.onRoad, weather)
-    setSurfaceConditions(weather, quality, slow, t)
+    detail = setSurfaceConditions(weather, quality, t)
+    scene.updateMatrixWorld()
     renderer.info.reset()
     const overlay = mirrorVisible() && !keys.has('KeyB') && !el('hud').hidden
-    reflect(t, quality, slow, car.root, weather !== 1, () =>
-      rear.capture(car.root, t, overlay || insideCar, mobileRender || slow || quality === 2),
+    reflect(t, quality, car.root, weather !== 1, () =>
+      rear.capture(car.root, t, overlay || insideCar, mobileRender || quality === 2),
     )
     pipeline.render(scene, camera, {
-      root: car.root,
+      // Reproject paint and plates in the same suspension frame.
+      root: car.body,
       spec: model.spec,
       speed,
       dt,
       mode,
       weather,
       quality,
-      slow,
     })
     if (overlay) rear.show()
-    if (!ready) {
-      ready = true
-      stage(6, 'Sürüş hazır')
-      configure(true)
-      show('settings', true)
-      el('loading').style.opacity = '0'
-      setTimeout(() => (el('loading').hidden = true), 450)
-      view.dataset.ready = '1'
-    }
-    // One interrupted frame (e.g. application switch) is not GPU pressure.
-    avg += 0.055 * ((mobileRender ? Math.min(elapsed, 50) : elapsed) - avg)
-    if (t > report) {
-      report = t + 1
-      if (t > 3 && quality === 0) {
-        // On phones avoid repeated reallocations of all history and depth targets.
-        const next = mobileResolution
-          ? mobileResolution.sample(ratio, avg)
-          : T.MathUtils.clamp(ratio + (avg > 23 ? -0.085 : avg < 17.6 ? 0.035 : 0), 0.62, 1)
-        if (next !== ratio) {
-          if (mobileRender) report = t + 4
-          ratio = next
-          resize()
-        }
-      }
-    }
+    // Frame time is diagnostic only. Never lower the selected rendering preset.
+    avg += 0.055 * (elapsed - avg)
   }
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
       inspectRoadside: () => roadside.map((o) => o.points),
+      inspectMount: () => ({
+        pitch: car.body.rotation.x,
+        roll: car.body.rotation.z,
+        fixed: ['TR plaka', 'Plaka çerçeveleri ve vidalar'].every((name) => {
+          const mesh = car.body.getObjectByName(name)
+          return mesh?.parent === car.body && mesh.matrixWorld.equals(car.body.matrixWorld)
+        }),
+      }),
       inspectDrive: () => ({
+        streaming: city.streaming(),
         materials: materialStats(),
         running: starter.running,
         starting: starter.active && !starter.running,
@@ -679,13 +663,28 @@ export async function init(stage: (n: number, text: string) => void) {
         road: road.name,
         onRoad: road.onRoad,
         avg,
-        ratio,
+        ratio: view.width / Math.max(1, targetWidth),
+        detail,
         ...pipeline.stats,
         buildings: world.buildings.length,
       }),
     })
   await Promise.all(photos)
   stage(5, 'Görüntü hazırlanıyor…')
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  // One real frame installs the lighting, probe materials and camera before
+  // compilation. Keep the simulation stopped until the first drive is ready.
+  frame(await new Promise<number>((resolve) => requestAnimationFrame(resolve)))
+  await pipeline.prewarm(scene, camera, landmarks.loaded)
+  if (!mobileRender) {
+    stage(5, 'Yoğun cepheler ekran kartına aktarılıyor…')
+    await city.prewarm(renderer)
+  }
+  ready = true
+  stage(6, 'Sürüş hazır')
+  configure(true)
+  show('settings', true)
+  el('loading').style.opacity = '0'
+  setTimeout(() => (el('loading').hidden = true), 450)
+  view.dataset.ready = '1'
   renderer.setAnimationLoop(frame)
 }

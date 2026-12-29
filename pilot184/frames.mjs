@@ -1,0 +1,20 @@
+// Matched tripod or chase camera. Eye then look-at, in game metres.
+export const frames = [
+  ['avlu', 'Ortak bahçe', 1, [745.6, 2.3, 323, 755, 3.3, 301, 67]],
+  ['kapi', 'Site girişi', 1, [742, 2.03, 332, 749, 3, 308, 61]],
+  ['sira', 'Doğu sırası', 1, [750, 2.01, 314, 767, 4.61, 316, 53]],
+  ['yakin', 'Bina girişi', 1, [761.33, 1.83, 320.14, 767.7, 2.35, 319.33, 55]],
+  ['balkon', 'Sokağa bakan balkonlar', 1, [753.1, 3.63, 340.22, 768.1, 4.9, 336.38, 45], [752, 338, -2.01]],
+  ['bati', 'Batı sırası', 1, [751, 1.9, 322, 738, 4.1, 298, 56]],
+  ['ust', 'İki sıra ve 11 blok', 1, [721, 32, 371, 754, 4, 310, 49]],
+  ['aks', '184. Sokak', 1, [742, 2.19, 333, 803, 3.14, 359, 60]],
+  ['dogu', 'Doğu kolu', 1, [866, 2.55, 367, 891, 4.2, 320, 49], [868, 365, 0.5]],
+  ['kose', 'Doğu kolundan kavşağa', 1, [897, 3.55, 310, 862, 4, 351, 58], [880, 344, 0.5]],
+  ['surus', 'Araç kamerası', 1, null, [733, 329, -2.01]],
+  ['islak', 'Yağmur altında', 2, null, [733, 329, -2.01]],
+  ['yagmur', 'Yağmurlu avlu', 2, [742, 2.03, 332, 749, 3, 308, 61]],
+  ['aksam', 'Yağmur sonrası', 0, [737, 2.3, 335, 750, 3.8, 309, 64]],
+  ['zemin', 'Islak asfalt', 0, [759, 0.87, 341.45, 741.7, 2.73, 332.16, 48], [759, 341, 1.15]],
+  ['gece-kapi', 'Akşam girişi', 1, [737, 2.3, 335, 750, 3.8, 309, 64], undefined, true],
+  ['gece', 'Gece ışıkları', 1, [745.6, 2.3, 323, 755, 3.3, 301, 67], undefined, true],
+]

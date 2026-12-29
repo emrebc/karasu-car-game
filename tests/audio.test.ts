@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Drive } from '../src/drive.ts'
 import { Motor } from '../src/audio.ts'
 import { Signals } from '../src/signals.ts'
 
@@ -45,6 +46,8 @@ function fixture(rate = 48000) {
       return {
         ...node(),
         loop: false,
+        playbackRate: { value: 1 },
+        stop() {},
         buffer: undefined as AudioBuffer | undefined,
         start() {
           if (!this.loop) clicks.push(this.buffer!.getChannelData(0))
@@ -172,4 +175,35 @@ test('Juniper skips ignition audio and the next combustion car starts normally',
   motor.resetEngine()
   motor.tick(drive, 1, false, false, 'bmw', true, true)
   assert.equal(clicks.length, 1)
+})
+
+test('Live engine bus consumes real impacts once and does not replay muted or paused contacts', () => {
+  const { motor, clicks } = fixture()
+  const pose = { x: 0, z: 0, yaw: 0 }
+  const car = new Drive(pose, [{
+    height: 3,
+    points: [[-5, -2.23], [5, -2.23], [5, -3], [-5, -3]],
+  }])
+  function hit() {
+    car.reset(pose)
+    car.speed = 15
+    car.step({ throttle: 0, brake: 0, handbrake: false, steer: 0 }, 1 / 120, true)
+    assert.ok(car.contacts.velocity > 14)
+  }
+  hit()
+  motor.enabled = false
+  motor.tick(car, 0, false)
+  motor.enabled = true
+  motor.tick(car, 0, false)
+  assert.equal(clicks.length, 0)
+  hit()
+  motor.tick(car, 0, true)
+  motor.tick(car, 0, false)
+  assert.equal(clicks.length, 0)
+  hit()
+  motor.tick(car, 0, false)
+  assert.equal(car.contacts.velocity, 0)
+  assert.equal(clicks.length, 6)
+  for (let i = 0; i < 12; i++) motor.tick(car, 0, false)
+  assert.equal(clicks.length, 6)
 })

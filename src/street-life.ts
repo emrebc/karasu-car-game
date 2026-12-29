@@ -1,3 +1,4 @@
+import { fadeAtDistance } from './stream-fade.ts'
 import { mobileRender } from './mobile-render'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -127,6 +128,7 @@ function lot(type: number) {
 export function streetLife(scene: T.Scene, existing: Building[], roots: readonly { x: number; z: number }[]) {
   const obstacles: Building[] = []
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.81 })
+  fadeAtDistance(material, 155, 197)
   const blocked = (x: number, z: number, r: number) =>
     roots.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) ||
     existing.some((o) => o.points.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r))
@@ -231,7 +233,7 @@ export function streetLife(scene: T.Scene, existing: Building[], roots: readonly
     update(x: number, z: number, night: boolean) {
       for (const batch of batches) {
         const { center, radius } = batch.boundingSphere!
-        batch.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 155) ** 2
+        batch.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 209) ** 2
       }
       pool.visible = night
       lens.emissiveIntensity = night ? 3 : 0

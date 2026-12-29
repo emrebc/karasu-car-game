@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["./*.ts", "../life/*.ts", "./trees/library.ts", "../pilot184/types.d.ts", "../src/*.d.ts"]
+}

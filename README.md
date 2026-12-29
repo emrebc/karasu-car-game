@@ -6,6 +6,18 @@ Doğu Karadeniz Caddesi'nde başlayan tek oyunculu tarayıcı sürüşü. Garajd
 
 ## Oyna
 
+[Güncel Kıyı sürümünü aç](play/Karasu-Kiyi.html). Sahil yolu boyunca kumsal açık, liman ve eski Belediye Parkı yerinde. Araç hızlandığında öndeki sokakların modelleri önceden hazırlanır. Yaya geçitlerinde freni sürücü kontrol eder. **I** tuşuyla dolaylı ışığı açıp kapatabilirsin. [Kıyı modelinin kapsamı ve görüntü seçenekleri](coast/README.md)
+
+[66 Evler ve Doğu Karadeniz Caddesi’ndeki cepheleri yakından izle](play/Yali-Yasam/Cepheler.mp4) veya [Kıyı sürümünü aç](play/Yali-Basla.html). Pencerelerin ve kapıların [derinlik modeli ile kaynakları](src/facades/README.md) burada açıklanıyor.
+
+[Kıyı sürüşünde](play/Karasu-Kiyi.html) aileler, köpek gezdirenler, sahil koşucuları ve bisikletliler var. [Araç çarpışmalarını dinle](play/Yali-Yasam/Carpisma.wav) veya [ses kaynaklarına bak](src/impacts/README.md). [Kısa oyun kaydını izle](play/Yali-Yasam/Sokakta.mp4) veya [karakterler ve yaya geçitleriyle ilgili notları oku](life/README.md). Bu sürümü yeniden oluşturmak için `npm run coast` kullan.
+
+[Kıyı sürümünde](play/Karasu-Kiyi.html) Yalı’yı gezebilir, [43 karelik 4K galeride](play/Yali-Kiyi/index.html) 184. Sokak ve 66 Evler’in ışın izlemeli çekimlerini açabilirsin. [Batı kavşağı](play/Yali-Saha/index.html) üç gerçek panorama ve yaklaşık bir 3B yüzey içerir. [Üretim ve veri kapsamı](coast/README.md) ayrı belgelenmiştir.
+
+[OpenCities ile yeniden kurulan Yalı Mahallesi](atlas/README.md) için [galerideki cephelere](play/Yali-Galeri/index.html), [3B haritaya](play/Yali-Atlas/index.html) veya [sürüşe](play/Karasu-Atlas.html) geçebilirsin.
+
+[Arazi ve ayrıntılı cepheler içeren Yalı sürümü](district/README.md) için `play/Karasu-Yali.html` dosyasını aç. [OpenCities haritasında](play/Yali-Arazi/index.html) sokakların tahmini kot değişimini inceleyebilirsin.
+
 Hazır pakette `play/Karasu.html` dosyasını güncel Chrome ile aç. Dosya yerel çalışır. Araç yol kenarında motor kapalı başlar. Her araç değişiminde yeni aracın motoru kapalıdır. Elektrikli Model Y ilk gaz veya geri hareket komutunda devreye girer. Diğer araçlarda aynı komut otomatik marşı çalıştırır. Marş bitince pedal hâlâ basılıysa araç hareket eder. Yağmurda silecekler otomatik devreye girer. İlk tuş veya dokunuş sesi etkinleştirir. Donanım hızlandırma ve WebGL 2 gerekir.
 
 | Kontrol | Eylem |
@@ -52,6 +64,9 @@ npm run dev
 - [Çevre kaplamaları ve şehir çeşitliliği](docs/MATERIALS.md) doku üretimini, mimari tasarımları ve aynı konumdaki görsel testleri açıklar.
 - `npm run portable` tek HTML dosyasını üretir. Kaynak depoda üretilmiş HTML tutulmaz.
 - `npm test` fizik ve navigasyon testlerini, `npm run verify:route` harita bütünlüğünü ve ilk beş saniyelik hızlanmayı sınar.
+- `npm run coast` sonrasında `npm run verify:stability` ile Doğu Karadeniz Caddesi’nde 200 metreyi otomatik ayarda yağmur sonrası ve yüksek ayarda yağmur altında ölçebilirsin. Test iki 100 metrelik bölümün FPS ve kare sürelerini verir. Araç 1 ile 100 metre arasındayken ilk kez kontrol edilen WebGL programlarını bildirir. Kayıtlar `test-results/stability/` altındadır.
+- `npm run verify:endurance` çevrimdışı Kıyı sürümünü 2 km boyunca sanal oyun koluyla sürer. Her 100 metrenin FPS değerini, kare sürelerini, en yüksek hızı ve çarpışma sayısını verir. Plakanın süspansiyonla hareketini ve sürüş boyunca çözünürlüğü doğrular. Yüksek ayar için `npm run verify:endurance -- --high`, çift piksel yoğunluğunu sınamak için `npm run verify:endurance -- --retina` çalıştır. Kayıtlar `test-results/endurance/` dizinine yazılır.
+- `npm run verify:stream` komutu seyrek trafikte 250 metre sürer. 120 km/sa üzerindeki kare sürelerini, yakındaki modellerin devreye girdiği mesafeyi ve hazırlık kuyruğunu ölçer. Araç yoldan çıkarsa veya yakın ayrıntılar gecikirse test hata verir. Ham ölçümler `test-results/streaming/fast.json` dosyasındadır.
 - `npm run verify:car` araç ölçülerini denetler. Her araç için 11 perspektif ve metre başına 250 piksellik dört dik izdüşüm üretir. İzdüşümler `test-results/car/ortho/` klasöründedir.
 - Tam denetim için Chrome, Playwright WebKit (`npx playwright install webkit`) ve glslangValidator gerekir. `npm run verify` üretim derlemesi, çevrimdışı sürüş, WebKit, shader ve araç stüdyosu dahil tüm kontrolleri çalıştırır. Ekran görüntüleri `test-results/` altındadır. Bu klasör Git'e girmez.
 

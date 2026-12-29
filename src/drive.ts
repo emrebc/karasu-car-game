@@ -1,3 +1,4 @@
+import { ContactSounds } from './impacts/contact.ts'
 // Planar, single-track vehicle dynamics. The browser advances this in fixed
 // 1/120 s increments. SI units except crank rpm. Positive steering turns right.
 export type Controls = {
@@ -40,6 +41,7 @@ export class Drive {
   slip = 0
   travel = 0
   impact = 0
+  readonly contacts = new ContactSounds()
   private brakeHold = 0
   private rearLock = 0
   private sliding = false
@@ -91,6 +93,7 @@ export class Drive {
     this.speed = this.lateralSpeed = this.turnRate = this.steering = 0
     this.lateralG = this.longitudinalG = this.throttle = this.brakeHold = this.rearLock = 0
     this.sliding = false
+    this.contacts.clear()
     this.shift = this.slip = this.travel = this.impact = 0
     this.rpm = this.electric ? 0 : 850
     this.gear = 1
@@ -248,6 +251,8 @@ export class Drive {
             lateral = c * nx - a * nz,
             lever = lateral * offset
           const closing = this.speed * longitudinal + this.lateralSpeed * lateral + this.turnRate * lever
+          const tangent = longitudinal * (this.lateralSpeed + this.turnRate * offset) - lateral * this.speed
+          this.contacts.collect(-closing, abs(tangent), -lateral, -longitudinal, false)
           if (closing >= 0) continue
           const impulse = (-1.12 * closing) / (1 + (lever * lever) / 1.64)
           this.speed += longitudinal * impulse

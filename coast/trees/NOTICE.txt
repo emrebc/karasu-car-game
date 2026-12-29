@@ -1,0 +1,35 @@
+Yalı Mahallesi | Bitki örtüsü
+
+Dal ve yaprak geometrileri, kabuk ve yaprak dokuları
+TreeGen Studio / threejs-tree-gen 2.28.0, SamG-Coder and contributors
+https://github.com/SamG-Coder/ProcThreeTree/releases/tag/v2.28.0
+Kaynak sürümü 478bc102ddba6151a5f59dba212fcb350ad288f1
+
+Karasu için üretilen beş model uyarlanmış dal ve taç ölçüleri, yaprak kartları,
+iki ayrıntı seviyesi, uzak plan görünümleri ve rüzgâr hareketi kullanır.
+Pinus nigra, Platanus orientalis, Tilia tomentosa, Hydrangea macrophylla ve
+Nerium oleander görsel tasarım seçimleridir. Türler arazide doğrulanmadı.
+Mevcut OpenCities ve Atlas verisindeki konum ve örtü yüksekliği düzeltmeleri
+korunur. Bu verilerin kaynakları Atlas atıf dosyasında ayrıca belirtilir.
+
+MIT License
+
+Copyright (c) 2026 SamG-Coder and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

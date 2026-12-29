@@ -116,15 +116,14 @@ export function elevation(
       for (const u of [0, w - 0.33]) {
         for (let k = 0; k < Math.floor((height - upper) / 0.44); k++) {
           const width = k % 2 ? 0.215 : 0.33
-          panel(
-            u === 0 ? 0 : w - width,
-            upper + k * 0.44,
-            0.151,
-            width,
-            0.409,
-            plan.kind === 'brick' ? 0xe7d6bf : accent,
-            65,
-          )
+          const edge = u === 0 ? 0 : w - width
+          const base = upper + k * 0.44
+          const tint = plan.kind === 'brick' ? 0xe7d6bf : accent
+          // A projecting quoin with a short return and a shaded lower bed.
+          const front = k % 2 ? 0.198 : 0.183
+          const rear = plan.kind === 'brick' ? 0.166 : 0
+          box(edge, base, rear, width, 0.409, front - rear, tint, true)
+          panel(edge, base, front + 0.002, width, 0.409, tint, 65)
         }
       }
     }

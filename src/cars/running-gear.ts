@@ -90,9 +90,10 @@ function silhouette(spinner: T.Group, hub: T.Group, radius: number, side: number
       path.moveTo(xy[a + 1], xy[a + 2])
       path.lineTo(xy[j + 1], xy[j + 2])
       path.lineTo(xy[k + 1], xy[k + 2])
-      path.closePath()
     }
   })
+  // fill() closes each triangular subpath implicitly. Explicit closePath()
+  // repeatedly scans the growing path on dense wheels in Chromium.
   ctx.fillStyle = 'white'
   ctx.fill(path)
   const map = new T.CanvasTexture(c)

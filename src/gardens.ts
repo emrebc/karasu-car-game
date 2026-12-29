@@ -1,3 +1,4 @@
+import { fadeAtDistance } from './stream-fade.ts'
 import * as T from 'three'
 import { leaf, mask } from './materials'
 import { wallClearance, type StreetSegment } from './city-siting'
@@ -327,6 +328,7 @@ export function createGardens(
     alphaTest: 0.34,
     alphaToCoverage: true,
   })
+  for (const material of [stone, leaves]) fadeAtDistance(material, 260, 310)
   const sectors = new Map<number, Bed[]>()
   for (const bed of beds) {
     const cell = Math.floor(bed.x / 106)
@@ -346,7 +348,7 @@ export function createGardens(
   function update(x: number, z: number) {
     position.set(x, 0, z)
     for (const t of tiles) {
-      const visible = t.box.distanceToPoint(position) < 260
+      const visible = t.box.distanceToPoint(position) < 320
       for (const m of t.meshes) m.visible = visible
     }
   }

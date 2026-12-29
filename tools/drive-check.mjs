@@ -1,4 +1,14 @@
 import { pathToFileURL } from 'node:url'
+const coast = process.argv.includes('--coast')
+const atlas = coast || process.argv.includes('--atlas')
+const extended = atlas || process.argv.includes('--district')
+const game = coast
+  ? 'play/Karasu-Kiyi.html'
+  : atlas
+    ? 'play/Karasu-Atlas.html'
+    : extended
+      ? 'play/Karasu-Yali.html'
+      : 'play/Karasu.html'
 const portable = process.argv.includes('--portable')
 // Browser test against the packaged game. No external map or test server required.
 import { chromium, webkit } from 'playwright'
@@ -19,7 +29,7 @@ try {
         args: ['--enable-gpu'],
       })
   const page = await browser.newPage({ viewport: { width: 1440, height: 810 }, hasTouch: false })
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(extended ? 90000 : 18000)
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (msg) => {
@@ -35,9 +45,7 @@ try {
   }
   const press = (key) => page.keyboard.press(key)
   if (portable) await page.context().setOffline(true)
-  await page.goto(
-    (portable ? pathToFileURL('play/Karasu.html').href : server.resolvedUrls.local[0]) + '?test',
-  )
+  await page.goto((portable ? pathToFileURL(game).href : server.resolvedUrls.local[0]) + '?test')
   await page.waitForSelector('[data-ready]').catch((err) => {
     console.error(errors)
     throw err
@@ -74,6 +82,22 @@ try {
   await page.click('#applyCar')
   const start = await inspect()
   assert.ok(start.onRoad && start.buildings > 1000)
+  if (atlas) {
+    assert.equal(start.buildings, coast ? 2824 : 2942)
+    assert.ok(start.trees > 800 && start.atlasCounts[0][0] > 500 && start.atlasCounts[1][1] > 25)
+    if (coast) {
+      console.log('Kablo açıklıkları', start.spans)
+      assert.ok(start.spans > 0)
+      assert.ok(start.life.passages.length >= 80 && start.life.passages.includes(103) && start.life.passages.includes(102))
+      assert.ok(start.life.longer > 900 && start.life.companions > 20)
+      const roles = start.life.routines
+      assert.ok(roles.ride >= 45 && roles.jog >= 55 && roles.family >= 150 && roles.pet >= 120 && roles.errand >= 140)
+      assert.ok(start.life.pedestrians.some(p=>p.child) && start.life.pedestrians.some(p=>p.pet))
+      assert.ok(start.life.pedestrians.length >= 5 && start.life.pedestrians.every(p=>Number.isFinite(p.yaw)))
+      console.log('Yaya geçitleri, uzatılan yollar, yan yana yürüyüş',start.life.passages.length,start.life.longer,start.life.companions)
+    }
+    console.log('OpenCities', start.buildings, start.trees, start.atlasCounts)
+  }
   if (!apple && !portable) {
     const objects = await page.evaluate(() => window.inspectRoadside())
     assert.ok(objects.length > 0)
@@ -237,7 +261,10 @@ try {
   assert.ok(await page.isDisabled('#zoomOut'))
   const query = page.locator('#mapSearch')
   await query.fill('koctas satso')
-  assert.match(await page.locator('#mapResults a').first().getAttribute('href'), /^https:\/\/ticaret\.satso\.org\.tr\/firma\//)
+  assert.match(
+    await page.locator('#mapResults a').first().getAttribute('href'),
+    /^https:\/\/ticaret\.satso\.org\.tr\/firma\//,
+  )
   assert.equal(await page.locator('#mapResults button').count(), 0)
   await query.fill('karasu anaokulu')
   await page.locator('#mapResults button').first().click()
@@ -298,14 +325,16 @@ try {
   if (dest.mode === 0) {
     await page.click('#mapOpen')
     await query.fill('66 evler')
-    await page.locator('#mapResults button').filter({hasText:'66 Evler Öğretmenler Sitesi'}).click()
+    await page.locator('#mapResults button').filter({ hasText: '66 Evler Öğretmenler Sitesi' }).click()
     await page.click('#confirmTravel')
-    await page.waitForFunction(() => window.inspectDrive().road === '184. Sokak' && window.inspectDrive().fov > 68)
+    await page.waitForFunction(
+      () => window.inspectDrive().road === '184. Sokak' && window.inspectDrive().fov > 68,
+    )
     await page.waitForTimeout(450)
     const visit = await inspect()
-    assert(visit.onRoad && Math.hypot(visit.x-741.94,visit.z-333.5)<1)
-    const boom = Math.hypot(visit.cameraX-visit.x,visit.cameraZ-visit.z)
-    assert(boom>1 && boom<3.95, 'Avoid opposite lamp post and balconies')
+    assert(visit.onRoad && Math.hypot(visit.x - 741.94, visit.z - 333.5) < 1)
+    const boom = Math.hypot(visit.cameraX - visit.x, visit.cameraZ - visit.z)
+    assert(boom > 1 && boom < 3.95, 'Avoid opposite lamp post and balconies')
     await shot('site-arrival')
   }
   await press('r')

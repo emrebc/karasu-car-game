@@ -36,9 +36,9 @@ function socket(mesh: T.Mesh, toBody: T.Matrix4, sign: number): Seat {
   return [c.y, c.z + sign * (outside + 0.0018), Math.atan(sign * slope)]
 }
 
-// Only the beauty pass supplies a projection offset. Plates have no history
-// and must never inherit subpixel shifts from the surrounding TAA samples.
-export const plateJitter = { value: new T.Vector2() }
+// Traffic skips temporal history, so its whole shell uses one correction.
+// The player's plate shares the body transform and its temporal samples.
+export const trafficJitter = { value: new T.Vector2() }
 
 export function drawPlate(canvas: HTMLCanvasElement, text: string) {
   canvas.width = 1040
@@ -201,27 +201,12 @@ export function mountPlates(body: T.Group, id: string) {
     mergeGeometries(faces),
     new T.MeshStandardMaterial({ map: registration(), roughness: 0.72 }),
   )
-  for (const mesh of [plate, frame]) {
-    mesh.material.customProgramCacheKey = () => (mesh === plate ? 'registration' : 'plateHolder')
-    mesh.material.onBeforeCompile = (s) => {
-      s.uniforms.plateJitter = plateJitter
-      s.vertexShader =
-        'uniform vec2 plateJitter;\n' +
-        s.vertexShader.replace(
-          '#include <project_vertex>',
-          '#include <project_vertex>\ngl_Position.xy -= 2.*plateJitter*gl_Position.w;',
-        )
-      if (mesh === plate)
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <map_fragment>',
-          'diffuseColor.rgb *= texture2D(map,vMapUv,-.54).rgb;',
-        )
-      if (mesh.material.userData.exterior)
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          '#include <opaque_fragment>\ngl_FragColor.a=.5;',
-        )
-    }
+  plate.material.customProgramCacheKey = () => 'registration'
+  plate.material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <map_fragment>',
+      'diffuseColor.rgb *= texture2D(map,vMapUv,-.54).rgb;',
+    )
   }
   frame.name = 'Plaka çerçeveleri ve vidalar'
   plate.name = 'TR plaka'

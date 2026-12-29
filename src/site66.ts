@@ -1,3 +1,4 @@
+import { wall, opening, casement, portal, type Opening } from './facades/openings.ts'
 import type { Frontage, Layers, facade, placeLabel } from './city'
 import type { Building } from './world'
 
@@ -45,10 +46,18 @@ export function rowPlan(h: Building) {
   return { n, west, entrance: long[west ? 1 : 0].i }
 }
 
-function landing(f: Frame, u: number, close: boolean) {
+function landing(l: Layers, f: Frame, u: number, close: boolean, holes: Opening[], seed: number) {
   const { box, panel } = f
-  box(u - 1.13, 0.08, 0, 2.26, 2.64, 0.19, 0x877561, true)
-  panel(u - 0.865, 0.31, 0.201, 1.73, 2.17, 0x363d3e, 17)
+  if (close) {
+    const cut = opening(u - 0.865, 0.35, 1.73, 2.13)
+    holes.push(cut)
+    wall(l, f, opening(u - 1.13, 0.08, 2.26, 2.64), [cut], 0.19, 0x877561, 24)
+    for (const edge of [u - 1.13, u + 1.13]) box(edge - 0.02, 0.08, 0, 0.04, 2.64, 0.19, 0x877561, true)
+    portal(l, f, cut, seed, 0.19)
+  } else {
+    box(u - 1.13, 0.08, 0, 2.26, 2.64, 0.19, 0x877561, true)
+    panel(u - 0.865, 0.31, 0.201, 1.73, 2.17, 0x363d3e, 17)
+  }
   box(u - 1.39, 2.61, 0.075, 2.78, 0.173, 1.41, cream, true)
   box(u - 1.42, 2.78, 0.07, 2.84, 0.057, 1.45, 0x994d36, true)
   for (let i = 0; i < 2; i++)
@@ -59,28 +68,7 @@ function landing(f: Frame, u: number, close: boolean) {
     box(u + a, 1.56, 0.35, 0.148, 0.32, 0.06, iron, true)
     panel(u + a + 0.027, 1.605, 0.42, 0.094, 0.2, 0xffe4b3, 24, undefined, 2)
   }
-  box(u - 0.032, 0.33, 0.206, 0.064, 2.17, 0.062, iron)
-  box(u + 0.094, 1.16, 0.283, 0.03, 0.37, 0.044, 0xbda777)
   for (let k = 0; k < 5; k++) panel(u - 1.29, 1.02 + 0.059 * k, 0.099, 0.122, 0.048, 0x594f44)
-}
-
-function windowBay(
-  l: Layers,
-  f: Frame,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  close: boolean,
-  code: number,
-) {
-  const { panel, box } = f
-  panel(x - 0.083, y - 0.091, 0.039, w + 0.166, h + 0.19, 0x938679)
-  panel(x, y, 0.064, w, h, 0xf7f7f7, code, l.glass)
-  if (!close) return
-  box(x - 0.12, y - 0.094, 0, w + 0.24, 0.08, 0.226, cream, true)
-  panel(x + w * 0.54, y, 0.088, 0.048, h, cream)
-  for (const a of [x - 0.067, x + w]) box(a, y - 0.02, 0.021, 0.067, h + 0.06, 0.099, cream, true)
 }
 
 function loggia(
@@ -224,8 +212,31 @@ export function buildSite66(
       count = long ? n : 3,
       step = w / count
     if (!long) shortSides.push(at(w / 2, roofY + 2.16, -6.6))
-    panel(0, -0.08, 0, w, roofY + 0.14, plaster, 57)
-    panel(0, 0.008, 0.014, w, 0.54, 0x887866, 30)
+    const holes: Opening[] = []
+    const paint: { rect: Opening; tint: number }[] = []
+    const seed = front.house.id! + j * 109
+    function windowBay(x: number, y: number, width: number, height: number, code: number) {
+      if (detail !== 2) {
+        panel(x - 0.083, y - 0.091, 0.039, width + 0.166, height + 0.19, 0x938679)
+        panel(x, y, 0.064, width, height, 0xf7f7f7, code, l.glass)
+        return
+      }
+      const cut = opening(x, y, width, height)
+      holes.push(cut)
+      casement(
+        l,
+        f,
+        cut,
+        seed,
+        holes.length,
+        code,
+        width > 2.12 ? 3 : 2,
+        cream,
+        false,
+        height < 1.7 && y > 3,
+        code === 16 ? 0.028 : 0,
+      )
+    }
     box(-0.14, roofY - 0.16, -0.05, w + 0.28, 0.25, 0.55, cream, true)
     box(-0.15, roofY + 0.064, 0.41, w + 0.3, 0.119, 0.117, 0x703e30, true)
     for (let k = 0; k < count; k++) {
@@ -237,8 +248,8 @@ export function buildSite66(
         box(u + 0.011, 0.19, 0, 0.16, roofY - 0.19, 0.136, cream, true)
         if (exposed) box(u + 0.143, 0.23, 0.15, 0.074, roofY - 0.29, 0.084, 0x716455, true)
         if (inside) {
-          panel(mid - 1.03, 2.92, 0.028, 2.06, roofY - 3.03, tone, 53)
-          landing(f, mid, exposed)
+          paint.push({ rect: opening(mid - 1.03, 2.92, 2.06, roofY - 3.03), tint: tone })
+          landing(l, f, mid, exposed, holes, seed + k)
           if (detail) {
             const left = mid - 0.814
             l.solid.quad(
@@ -261,19 +272,10 @@ export function buildSite66(
       for (let level = 0; level < 3; level++) {
         const y = 0.32 + rise * level
         if (inside) {
-          if (level) windowBay(l, f, mid - 0.618, y + 0.33, 1.236, 1.986, exposed, 16)
+          if (level) windowBay(mid - 0.618, y + 0.33, 1.236, 1.986, 16)
           for (const dir of [-1, 1]) {
             const width = step * 0.218
-            windowBay(
-              l,
-              f,
-              mid + dir * step * 0.322 - width / 2,
-              y + 0.81,
-              width,
-              1.54,
-              exposed,
-              2 + 2 * ((k + level) % 4),
-            )
+            windowBay(mid + dir * step * 0.322 - width / 2, y + 0.81, width, 1.54, 2 + 2 * ((k + level) % 4))
           }
         } else {
           const balcony = long || k !== 1
@@ -281,15 +283,18 @@ export function buildSite66(
           if (balcony) {
             const span = step * 0.55
             const left = u + 0.2
-            windowBay(l, f, left + 0.188, y + 0.1, span - 0.376, 2.24, exposed, 10 + 2 * code)
+            windowBay(left + 0.188, y + 0.1, span - 0.376, 2.24, 10 + 2 * code)
             loggia(l, f, left, y, span, rise, exposed, tone, level > 0 && (k * 3 + j + level) % 5 === 1)
-            windowBay(l, f, u + step * 0.68, y + 0.82, step * 0.247, 1.47, exposed, 2 + code * 2)
+            windowBay(u + step * 0.68, y + 0.82, step * 0.247, 1.47, 2 + code * 2)
           } else {
-            windowBay(l, f, mid - 1.18, y + 0.79, 2.36, 1.53, exposed, 6)
+            windowBay(mid - 1.18, y + 0.79, 2.36, 1.53, 6)
           }
         }
       }
     }
+    wall(l, f, opening(0, -0.08, w, roofY + 0.14), holes, 0, plaster, 57)
+    wall(l, f, opening(0, 0.008, w, 0.54), holes, 0.014, 0x887866, 30)
+    for (const { rect, tint } of paint) wall(l, f, rect, holes, 0.028, tint, 53)
     if (detail) for (const y of [3.26, 6.24]) box(0, y, 0, w, 0.089, 0.139, cream, true)
   }
   for (let j = 0; j < 4; j++) {

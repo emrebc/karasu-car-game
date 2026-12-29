@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Yalı · Batı kavşağı | Karasu</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{--base:#101c22;--line:#ffffff29;--leaf:#d5fa8a;--sub:#b2c3cb;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f7f9f6;background:var(--base)}
+    body{margin:0;display:grid;height:100dvh;grid-template-rows:auto minmax(160px,1fr) auto;overflow:auto}
+    button,a{font:inherit;color:inherit;cursor:pointer}
+    button{background:none;border:1px solid var(--line);border-radius:8px;padding:9px 15px}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--leaf);outline-offset:3px}
+    button:hover{background:#ffffff15}
+    header,footer,.line,nav,.tools,.buttons{display:flex;align-items:center;gap:12px}
+    header,footer{padding:15px clamp(14px,2.5vw,42px)}
+    header{justify-content:space-between}
+    .brand{color:var(--leaf);height:35px;width:35px}
+    h1,h2,p{margin:0}
+    h1{font-size:20px;font-weight:610;letter-spacing:-.5px}
+    small{display:block;color:var(--sub);font-size:12px}
+    code,.tiny{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.045em}
+    .tiny{text-transform:uppercase;color:var(--leaf);font-weight:600}
+    main{position:relative;overflow:hidden;background:#192932}
+    canvas{height:100%;width:100%;display:block;touch-action:none;cursor:grab}
+    canvas:active{cursor:grabbing}
+    .overlay{position:absolute;pointer-events:none;background:#0d1922de;box-shadow:0 1px 7px #0002;border:1px solid #fff2;border-radius:12px}
+    #tag{top:19px;left:2.5vw;padding:11px 16px}
+    #tag b{display:block;font-size:18px;font-weight:550;letter-spacing:-.3px}
+    #pill{right:2.5vw;bottom:18px;padding:8px 12px;font-size:12px}
+    #chart{position:absolute;bottom:18px;left:2.5vw;width:134px;padding:8px 8px 5px}
+    #chart svg{display:block;width:100%}
+    #loading{top:50%;left:50%;transform:translate(-50%,-50%);padding:15px 20px;white-space:pre-line}
+    footer{flex-direction:column;align-items:stretch}
+    .tools{justify-content:space-between}
+    nav{gap:7px}
+    nav button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 12px 6px 6px}
+    nav img{width:54px;height:44px;object-fit:cover;border-radius:5px}
+    nav span{font-size:14px;font-weight:550}
+    nav small{margin-bottom:1px;font-size:10px;font-weight:600;letter-spacing:1px}
+    button[aria-pressed="true"]{border-color:var(--leaf);background:#c5f37414;color:var(--leaf)}
+    button[aria-pressed="true"] small{color:var(--leaf)}
+    .buttons{gap:6px}
+    .buttons button{padding:8px 10px;min-width:36px}
+    label{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:7px}
+    input{accent-color:var(--leaf);width:clamp(70px,9vw,130px)}
+    .credits{border-top:1px solid var(--line);padding-top:11px;justify-content:space-between}
+    dialog{background:#15252c;color:inherit;border:1px solid var(--line);border-radius:18px;max-width:min(90vw,580px);padding:26px}
+    dialog::backdrop{background:#081017ac}
+    dialog p{margin:15px 0}
+    dialog a{color:var(--leaf)}
+    dialog button{float:right}
+    details{margin-top:15px}
+    summary{cursor:pointer}
+    pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+    [hidden]{display:none!important}
+    @media(max-width:1080px){
+     nav img{width:38px;height:35px}nav button{padding:5px 8px;gap:6px}
+     .wide{display:none}
+    }
+    @media(max-width:880px){
+     .tools{flex-wrap:wrap;justify-content:center;gap:10px}
+     nav{width:100%;justify-content:center}nav button{flex:1;justify-content:center}
+     .buttons{width:100%;justify-content:center}
+     input{width:20vw}
+     #chart{width:105px}
+    }
+    @media(max-width:630px){
+     nav img,#chart,.detail,.brand{display:none}
+     h1{font-size:17px}header small,footer small{font-size:10px}nav span{font-size:12px}
+     header,footer{padding:10px;gap:9px}
+     nav button{padding:7px 2px}
+     .credits{justify-content:center;text-align:center;padding-top:8px}
+     #tag{top:10px;padding:8px 12px}
+     #tag b{font-size:15px}
+     #pill{bottom:10px;padding:6px 8px;font-size:11px}
+     .buttons{gap:4px}
+     .buttons button{min-width:30px;padding:7px 8px}
+    }
+    @media(max-height:570px){
+     header,footer{padding:6px 12px}h1{font-size:15px}
+     .tools{flex-wrap:nowrap}
+     nav img,#chart,nav small,.detail,.wide,.brand{display:none}
+     nav button{padding:7px 3px}
+     nav span{font-size:12px}
+     .credits{padding-top:0;border:0}
+     .buttons{width:auto}
+     #tag{top:9px;padding:6px 11px}
+     #tag b{font-size:14px}
+     #pill{bottom:8px}
+    }
+  </style>
+  <header>
+    <div class="line">
+      <svg class="brand" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="22" cy="22" r="17" stroke-dasharray="24 3" />
+        <path d="M22 0v9M22 35v9M0 22h9M35 22h9" />
+        <path d="M15 28l7-17 7 17-7-4z" fill="currentColor" stroke="none" />
+      </svg>
+      <div>
+        <h1>Yalı · Batı kavşağı</h1>
+        <small>Karasu, Sakarya &nbsp; / &nbsp; 29 Mayıs 2026</small>
+      </div>
+    </div>
+    <div class="line">
+      <div class="wide" style="text-align:right">
+        <div class="tiny">Gaussian Splat Lite 2.0</div>
+        <small id="count"></small>
+      </div>
+      <button id="info">Kaynaklar</button>
+    </div>
+  </header>
+  <main>
+    <canvas aria-label="Etkileşimli üç boyutlu kavşak görüntüsü"></canvas>
+    <div id="tag" class="overlay">
+      <div id="kind" class="tiny"></div>
+      <b id="name"></b><small id="coords"></small>
+    </div>
+    <div class="overlay" id="chart">
+      <svg
+        viewBox="0 0 124 144"
+        role="img"
+        aria-label="Kuzey yukarıda, üç çekim konumu ve yüzeyin yaklaşık yönü"
+      ></svg>
+    </div>
+    <div id="pill" class="overlay">Fotoğrafa dayalı model · Derinlik yaklaşık</div>
+    <div class="overlay" id="loading" role="status">3B görünüm hazırlanıyor…</div>
+  </main>
+  <footer>
+    <div class="tools">
+      <nav aria-label="Görüş noktaları"></nav>
+      <div class="buttons">
+        <label
+          ><span id="action">Yana kay</span
+          ><input id="shift" type="range" min="-100" max="100" value="0"
+        /></label>
+        <button id="minus" aria-label="Uzaklaş">−</button
+        ><button id="plus" aria-label="Yaklaş">+</button>
+        <button id="reset" title="İlk açıya dön">Sıfırla</button>
+      </div>
+    </div>
+    <div class="line credits">
+      <small class="detail"
+        >Bakış için sürükle &nbsp; · &nbsp; Yakınlaşmak için kaydır &nbsp; · &nbsp; 1–4 ile görünüm
+        seç</small
+      >
+      <small>Panoramax © burakonder · Uyarlama CC BY-SA 4.0</small>
+    </div>
+  </footer>
+  <dialog>
+    <button id="close">Kapat</button>
+    <div class="tiny">Yalı / Saha kaydı</div>
+    <h2>Batı kavşağı</h2>
+    <p>
+      29 Mayıs 2026 tarihinde çekilmiş üç GoPro MAX2 panoraması kullanıldı. Çekim noktaları Yalı
+      sınırı içinde, mahallenin batı ucunda. Bu görüntüler 184. Sokak veya 66 Evler'i göstermiyor.
+    </p>
+    <p>
+      Her çekimdeki aynı 12 ayrıntıdan kamera konumları ve dikey beton yüzey birlikte kestirildi.
+      «Yüzey» görünümü üç bakışın renklerini ön yüzde birleştiriyor. Görünen yan yüz ve üst bölüm
+      fotoğraflardan yaklaşık olarak modellendi. 7680 × 3840 kaynak görüntülerdeki karesel ortalama
+      izdüşüm hatası @@RMS@@ piksel. GPS yatay hassasiyet etiketi 4 m.
+    </p>
+    <p>
+      Yol düzlemi, sütunlar, levhalar ve uzak çevre yaklaşık derinlikte gösterilir. Örtülü bölümler
+      görünmez. Yana kayınca kenarlarda boşluklar oluşabilir. Bu çalışma ölçüm ve boyut doğrulaması
+      için uygun değildir.
+    </p>
+    <p>
+      <strong>Fotoğraflar ve uyarlama</strong><br />© burakonder / Panoramax. Yeniden izdüşüm,
+      kırpma, çoklu bakışta renk birleştirme ve üç boyutlu Gauss örneklerine dönüşüm. Fotoğraflar ve
+      bunlardan türetilen veriler
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"
+        >CC BY-SA 4.0</a
+      >
+      kapsamındadır.
+    </p>
+    <div id="links"></div>
+    <p>
+      Görüntüleyici
+      <a
+        href="https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite"
+        target="_blank"
+        rel="noopener"
+        >Gaussian Splat Lite 2.0</a
+      >
+      ve Three.js r188 ile çevrimdışı çalışır. Kaynak bağlantıları internet gerektirir.
+    </p>
+    <details>
+      <summary>Yazılım lisansları</summary>
+      <pre id="licenses"></pre>
+    </details>
+  </dialog>
+  <script type="application/json" id="dataset">
+    @@DATA@@
+  </script>
+  <script>
+    @@VIEW@@
+  </script>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yalı Mahallesi · Karasu</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;gap:26px;padding:clamp(20px,4vh,50px) 5.5vw;background:#0b161b;color:#fff;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body::before,#view{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+body::before{content:"";background:linear-gradient(180deg,#08121478,transparent 23%,transparent 33%,#09101655 54%,#071117f5),linear-gradient(90deg,#10191b54,transparent 68%);z-index:1;pointer-events:none}
+a,button{font:inherit;color:inherit;cursor:pointer;border:none;text-decoration:none;padding:0;background:none}
+a:focus-visible,button:focus-visible{outline:3px solid #a4f8df;outline-offset:5px}
+header,footer,.mark,nav,nav a,.turns,button{display:flex;align-items:center}
+header,main,footer{position:relative;z-index:2}
+header,footer{justify-content:space-between;gap:14px}
+header{font-size:13px;text-shadow:0 2px 14px #0009}
+.mark{font-size:15px;font-weight:700;gap:13px;letter-spacing:.01em}
+.mark svg{width:45px;color:#c1f4e2}
+header a{padding:10px 15px;border-radius:32px;background:#101e2470;backdrop-filter:blur(12px)}
+main{margin-top:auto;padding-bottom:3vh}
+p{font-size:13px;font-weight:650;letter-spacing:.18em;color:#c1f4e2;margin:0 0 16px}
+h1{font-size:clamp(58px,7.5vw,128px);line-height:1.04;letter-spacing:-.058em;margin:0;font-weight:650;text-wrap:balance}
+nav{margin-top:clamp(24px,4.3vh,56px);gap:15px;flex-wrap:wrap}
+nav a{border-radius:13px;padding:18px 22px;font-size:16px;font-weight:550;gap:13px;background:#273137a6;backdrop-filter:blur(18px);border:1px solid #fff4}
+nav a:first-child{background:#c1f4e2;color:#0d2822;border-color:transparent;font-weight:650}
+nav a:hover,header a:hover,button:hover{background:white;color:#101e24;text-shadow:none}
+nav svg,button svg{width:23px;height:23px}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+footer{padding-top:20px;border-top:1px solid #ffffff4d;font-size:14px}
+.turns{gap:10px}
+button{border-radius:50%;border:1px solid #fff7;justify-content:center;width:43px;height:43px}
+#frame{margin-right:13px;font-variant-numeric:tabular-nums;font-size:13px}
+#spot{font-weight:550}
+small{display:block;color:#e0e6e9;font-size:11px;margin-top:7px}
+@media(max-width:700px){body{padding:22px 6vw;gap:18px}.mark{font-size:13px;gap:7px}.mark svg{width:32px}main{padding:0}header a{padding:9px 12px}h1{font-size:clamp(44px,11vw,68px)}nav{display:grid;gap:10px}nav a{font-size:15px;padding:13px 17px}p{font-size:11px;margin-bottom:10px}#frame{display:none}button{width:36px;height:36px}footer{font-size:13px;padding-top:14px}small{line-height:1.35;font-size:10px}}
+@media(max-height:500px) and (min-width:701px){nav{gap:8px}nav a{gap:7px}body{padding-block:12px;gap:13px}main{padding:0}h1{font-size:46px}nav{margin-top:14px}nav a{font-size:13px;padding:10px 15px}footer{padding:10px 0 0}p{margin-bottom:6px}}
+@media(max-height:500px) and (min-width:701px){nav a{padding-inline:9px;gap:5px}nav svg{width:18px}nav a:not(:first-child) svg{display:none}nav{gap:6px}}
+@media(max-height:740px) and (max-width:700px){nav a{padding-block:9px}main h1{font-size:40px}nav{gap:7px;margin-top:18px}}
+</style>
+<img id="view" alt="" src="Yali-Yasam/Konut.jpg">
+<header>
+<div class="mark"><svg viewBox="0 0 48 42"><path d="M2 30 16 22 26 28 45 17M2 37 16 29 26 35 45 24M2 23 16 15 26 21 45 10M8 19V9l8-5 8 5v10M32 17V8l7-4v9"/></svg>Karasu · Sakarya</div>
+<a href="Yali-Yasam/Kaynaklar.txt">Kaynaklar</a>
+</header>
+<main>
+<p>KARADENİZ KIYISI</p>
+<h1>Yalı Mahallesi</h1>
+<nav aria-label="Yalı Mahallesi'ni keşfet">
+<a href="Karasu-Kiyi.html"><svg viewBox="0 0 24 24"><path d="m3 11 2-6h14l2 6v7H3ZM3 11h18M5 18v2m14-2v2M6 14h2m8 0h2"/></svg>Sürüşe başla</a>
+<a href="Yali-Yasam/Cepheler.mp4"><svg viewBox="0 0 24 24"><path d="M4 21V4h16v17M2 21h20M12 4v17M4 10h16M9 14v2m6-2v2"/></svg>Cepheler</a>
+<a href="Yali-Yasam/Sokakta.mp4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg>Sokak hayatı</a>
+<a href="Yali-Yasam/Carpisma.wav"><svg viewBox="0 0 24 24"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></svg>Çarpışma sesleri</a>
+<a href="Yali-Kiyi/index.html"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.3"/></svg>4K galeri</a>
+<a href="Yali-Saha/index.html"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10"/></svg>Batı kavşağı · 3B</a>
+</nav>
+</main>
+<footer>
+<div><span id="spot" aria-live="polite">66 Evler · Avlu</span>
+<small>OpenCities · © OpenStreetMap contributors · Overture Maps · ODbL · Copernicus · WRI / Meta</small></div>
+<div class="turns"><span id="frame">01 / 06</span>
+<button aria-label="Önceki görünüm"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+<button aria-label="Sonraki görünüm"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></div>
+</footer>
+<script>
+const shots=[['Konut','66 Evler · Avlu'],['184-gezi','184. Sokak · Yağmur sonrası'],['site-threert','66 Evler · Işın izleme'],['kirilan','Karadeniz · Kumsal'],['piri-yagmur','Piri Reis Caddesi · Yağmur'],['kiyi-aksam','Batı Karadeniz Caddesi · Akşam']]
+let i=0
+function change(step){
+ i=(i+step+shots.length)%shots.length
+ document.getElementById('view').src=(i===0?'Yali-Yasam/':'Yali-Kiyi/Render/')+shots[i][0]+'.jpg'
+ document.getElementById('spot').textContent=shots[i][1]
+ document.getElementById('frame').textContent='0'+(i+1)+' / '+String(shots.length).padStart(2,'0')
+}
+document.querySelectorAll('button').forEach((el,n)=>el.onclick=()=>change(n?1:-1))
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')change(1);if(e.key==='ArrowLeft')change(-1)})
+</script>
+</html>

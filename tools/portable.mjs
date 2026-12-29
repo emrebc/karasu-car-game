@@ -1,13 +1,30 @@
 import { build } from 'vite'
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
-const dir = '.local/portable'
+const coast = process.argv.includes('--coast')
+const atlas = coast || process.argv.includes('--atlas')
+const district = atlas || process.argv.includes('--district')
+const dir = coast
+  ? '.local/coast/portable'
+  : atlas
+    ? '.local/atlas/portable'
+    : district
+      ? '.local/yali/portable'
+      : '.local/portable'
 await build({
   base: './',
+  plugins: coast
+    ? [(await import('../coast/plugin.mjs')).coastPlugin()]
+    : atlas
+      ? [(await import('../atlas/plugin.mjs')).atlasPlugin()]
+      : district
+        ? [(await import('../district/plugin.mjs')).cityPlugin()]
+        : [],
   build: {
     outDir: dir,
     emptyOutDir: true,
-    assetsInlineLimit: (file, data) => file.endsWith('basis_transcoder.wasm') || data.length < 100000,
+    assetsInlineLimit: (file, data) =>
+      file.endsWith('basis_transcoder.wasm') || data.length < 100000 || (district && file.endsWith('.webp')),
     rolldownOptions: { output: { codeSplitting: false } },
   },
 })
@@ -52,7 +69,9 @@ for (const name of [
       ? await sharp('public/' + name)
           .jpeg({ quality: 83, chromaSubsampling: '4:4:4' })
           .toBuffer()
-      : await readFile('public/' + name)
+      : await readFile(
+          (atlas && name.startsWith('world/') && name.endsWith('json') ? dir + '/' : 'public/') + name,
+        )
   packed[name] = data.toString('base64')
 }
 await inline(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (s) => '<style>' + s + '</style>')
@@ -80,7 +99,7 @@ await inline(
 )
 const svg = 'data:image/svg+xml;base64,' + (await readFile('public/mark.svg')).toString('base64')
 html = html.replaceAll(/(?:\.\/)?mark\.svg/g, svg)
-const licenses = []
+const licenses = [await readFile('src/impacts/NOTICE.txt', 'utf8'), 'BuildingGeneratorThreeJS · https://github.com/achrefelouafi/BuildingGeneratorThreeJS', await readFile('src/facades/BuildingGeneratorThreeJS-LICENSE.txt','utf8')]
 for (const name of [
   'NOTICE.txt',
   'traffic/NOTICE.txt',
@@ -90,9 +109,27 @@ for (const name of [
   'world/CDLA-Permissive-2.0.txt',
 ])
   licenses.push(await readFile('public/' + name, 'utf8'))
+if (district)
+  for (const name of [
+    'pilot184/JakSim-LICENSE.txt',
+    'district/terrain-attribution.txt',
+    ...['n8ao', 'three-fenestra', 'three-hex-tiling'].map((n) => 'pilot184/node_modules/' + n + '/LICENSE'),
+  ])
+    licenses.push(name + '\n' + (await readFile(name, 'utf8')))
+if (coast)
+  for (const f of ['coast/NOTICE.txt', 'coast/trees/NOTICE.txt', 'life/NOTICE.txt', 'life/people/NOTICE.txt'])
+    licenses.push(await readFile(f, 'utf8'))
+if (atlas)
+  for (const f of ['atlas/NOTICE.txt', 'atlas/street/STREET.md']) licenses.push(await readFile(f, 'utf8'))
 await mkdir('play', { recursive: true })
 await writeFile(
-  'play/Karasu.html',
+  coast
+    ? 'play/Karasu-Kiyi.html'
+    : atlas
+      ? 'play/Karasu-Atlas.html'
+      : district
+        ? 'play/Karasu-Yali.html'
+        : 'play/Karasu.html',
   html.replace(
     '</body>',
     () => '<script type="text/plain" id="licenses">' + licenses.join('\n') + '</script></body>',

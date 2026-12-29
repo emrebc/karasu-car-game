@@ -1,0 +1,14 @@
+{
+  "name": "karasu-184-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "cd .. && node pilot184/render.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "n8ao": "2.1.2",
+    "three-fenestra": "0.3.0",
+    "three-hex-tiling": "0.1.5"
+  }
+}
